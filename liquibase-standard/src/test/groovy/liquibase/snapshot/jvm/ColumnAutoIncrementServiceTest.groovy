@@ -84,7 +84,8 @@ class ColumnAutoIncrementServiceTest extends Specification {
                 "    pa.attname as COLUMN_NAME, " +
                 "    COALESCE(pg_sequence_last_value(c.oid::regclass) + s.seqincrement, " +
                 "      s.seqstart) AS START_VALUE, " +
-                "    s.seqincrement AS INCREMENT_BY " +
+                "    s.seqincrement AS INCREMENT_BY, " +
+                "    pa.attidentity::text AS IDENTITY_KIND " +
                 "FROM pg_class c " +
                 "    JOIN pg_sequence s on c.oid = s.seqrelid " +
                 "    JOIN pg_namespace ns on c.relnamespace = ns.oid " +
@@ -98,5 +99,42 @@ class ColumnAutoIncrementServiceTest extends Specification {
         "public"        | "public"
         "a'b"           | "a''b"
         "x' OR '1'='1"  | "x'' OR ''1''=''1"
+    }
+
+    @Unroll
+    def "PostgreSQL attidentity '#identityKind' is read as generation type #expected"() {
+        given:
+        Map<String, Object> row = [
+                SCHEMA_NAME : "public",
+                TABLE_NAME  : "t",
+                COLUMN_NAME : "id",
+                START_VALUE : 5L,
+                INCREMENT_BY: 2L,
+                IDENTITY_KIND: identityKind
+        ]
+
+        when:
+        def info = ColumnAutoIncrementService.toAutoIncrementInformation(row)
+
+        then:
+        info.generationType == expected
+        info.startWith == 5G.toBigInteger()
+        info.incrementBy == 2G.toBigInteger()
+
+        where:
+        identityKind | expected
+        "a"          | "ALWAYS"
+        "d"          | "BY DEFAULT"
+        ""           | null
+        " "          | null
+        null         | null
+    }
+
+    def "rows without an identity kind (other databases, PostgreSQL before 10) keep the generation type unset"() {
+        when:
+        def info = ColumnAutoIncrementService.toAutoIncrementInformation([START_VALUE: 1L, INCREMENT_BY: 1L])
+
+        then:
+        info.generationType == null
     }
 }
