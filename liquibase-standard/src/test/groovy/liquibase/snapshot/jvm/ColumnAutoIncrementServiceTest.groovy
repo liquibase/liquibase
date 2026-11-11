@@ -92,7 +92,7 @@ class ColumnAutoIncrementServiceTest extends Specification {
                 "    JOIN pg_depend d ON c.oid = d.objid " +
                 "    JOIN pg_class td ON td.oid = d.refobjid " +
                 "    JOIN pg_attribute pa ON  pa.attrelid=td.oid AND pa.attnum=d.refobjsubid " +
-                "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + expectedSchema + "'"
+                "WHERE c.relkind = 'S' AND d.deptype IN ('a', 'i') AND ns.nspname = '" + expectedSchema + "'"
 
         where:
         schemaName      | expectedSchema
