@@ -79,9 +79,11 @@ public final class TypedValueNotation {
         try {
             type = Class.forName(typeName, false, TypedValueNotation.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError e) {
+            // The cause is not chained, so the CLI reports this message and not the bare class name.
+            Scope.getCurrentScope().getLog(TypedValueNotation.class).fine("Cannot load " + typeName, e);
             throw new TypedValueNotationException("The value notation '!{" + typeName + "}' names a class that is not on the classpath. "
                     + "If " + typeName + " comes from a Liquibase extension, install that extension and run the command again. "
-                    + "Otherwise remove the '!{" + typeName + "}' suffix to use the text as a plain value.", e);
+                    + "Otherwise remove the '!{" + typeName + "}' suffix to use the text as a plain value.");
         }
         if (isBuiltIn(type)) {
             return type;

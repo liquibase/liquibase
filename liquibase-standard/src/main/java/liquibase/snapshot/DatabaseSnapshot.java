@@ -701,13 +701,15 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         try {
             type = Class.forName(typeName, false, DatabaseSnapshot.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError e) {
+            // The cause is not chained, so the CLI reports this message and not the bare class name.
+            Scope.getCurrentScope().getLog(DatabaseSnapshot.class).fine("Cannot load " + typeName, e);
             throw new UnsupportedSnapshotObjectTypeException("The snapshot names '" + typeName + "' as an object type, but that class is not on the classpath. "
                     + "The snapshot was probably taken with an extension that is not installed here. Install the extension that provides "
-                    + typeName + " and run the command again, or regenerate the snapshot.", e);
+                    + typeName + " and run the command again, or regenerate the snapshot.");
         }
         if (!DatabaseObject.class.isAssignableFrom(type)) {
             throw new UnsupportedSnapshotObjectTypeException("The snapshot names '" + typeName + "' as an object type, but it is not a Liquibase database object type. "
-                    + "Regenerate the snapshot, or remove the '" + typeName + "' entry from the snapshot's objects section.");
+                    + "Regenerate the snapshot, or remove the '" + typeName + "' entry from the snapshot.");
         }
         return (Class<? extends DatabaseObject>) type;
     }
