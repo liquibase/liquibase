@@ -110,7 +110,7 @@ public abstract class AbstractPostgresDatabase extends AbstractJdbcDatabase {
     @Override
     public String escapeObjectName(String objectName, Class<? extends DatabaseObject> objectType) {
         if ((quotingStrategy == ObjectQuotingStrategy.LEGACY) && hasMixedCase(objectName)) {
-            return "\"" + objectName + "\"";
+            return quoteObject(objectName, objectType);
         } else if (objectType != null && LiquibaseColumn.class.isAssignableFrom(objectType)) {
             return (objectName != null && !objectName.isEmpty()) ? objectName.trim() : objectName;
         }
