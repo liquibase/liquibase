@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a21c78-44b5-7867-828c-0c359cf867e1",
-  "CreatedAt": "2026-11-27T10:06:13.685552281Z",
+  "ReportID": "01a22beb-b90f-79c6-8eff-87a2a3a30783",
+  "CreatedAt": "2026-11-30T10:06:38.351643832Z",
   "ArtifactID": "sha256:247cdc41f455dbe9d6f0d1558ad816bd12b012a8d8bc6d1239265416b7219e65",
   "ArtifactName": "liquibase/liquibase:4.19.0",
   "ArtifactType": "container_image",
@@ -13551,7 +13551,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-111497"
           ],
           "PublishedDate": "2026-10-22T14:17:37.19Z",
-          "LastModifiedDate": "2026-11-24T15:17:09.4Z"
+          "LastModifiedDate": "2026-11-27T14:16:59.643Z"
         },
         {
           "VulnerabilityID": "CVE-2023-4911",
