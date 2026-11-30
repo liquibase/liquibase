@@ -4,6 +4,7 @@ import liquibase.Contexts
 import liquibase.LabelExpression
 import liquibase.Liquibase
 import liquibase.Scope
+import liquibase.database.ObjectQuotingStrategy
 import liquibase.database.core.PostgresDatabase
 import liquibase.database.jvm.JdbcConnection
 import liquibase.extension.testing.testsystem.DatabaseTestSystem
@@ -27,8 +28,10 @@ class SqlPreconditionPostgresIntegrationTest extends Specification {
         given:
         def connection = DriverManager.getConnection(postgres.connectionUrl, postgres.username, postgres.password)
         def database = new PostgresDatabase()
+        database.objectQuotingStrategy = ObjectQuotingStrategy.LEGACY
         def quotedSchema = database.quoteObject(schemaName, Schema)
         connection.createStatement().withCloseable { statement ->
+            statement.execute("SET SEARCH_PATH TO public")
             statement.execute("CREATE SCHEMA ${quotedSchema}")
             statement.execute("CREATE TABLE ${quotedSchema}.precheck_data (id INT)")
             statement.execute("INSERT INTO ${quotedSchema}.precheck_data VALUES (1)")
@@ -95,7 +98,9 @@ class SqlPreconditionPostgresIntegrationTest extends Specification {
                         ["Precheck_8102", true],
                         ["precheck@8102", false],
                         ["precheck-8102", false],
-                        ['precheck"8102', false]
+                        ['precheck"8102', false],
+                        ['Precheck"8102', false],
+                        ['Precheck"8102', true]
                 ]
         ].combinations()
         schemaName = schemaCase[0]
