@@ -1,6 +1,5 @@
 package liquibase.database.core;
 
-import liquibase.GlobalConfiguration;
 import liquibase.Scope;
 import liquibase.database.Database;
 import liquibase.database.OfflineConnection;
@@ -18,7 +17,7 @@ public class DatabaseUtils {
      *
      * @param defaultCatalogName Catalog name and schema name are similar concepts.
      *                           Used if defaultCatalogName is null.
-     * @param defaultSchemaName  Catalog name and schema name are similar concepts.
+     * @param defaultSchemaName  Unescaped schema name. Catalog name and schema name are similar concepts.
      *                           Catalog is used with Oracle, DB2 and MySQL, and takes
      *                           precedence over the schema name.
      * @param database           Which Database object is affected by the initialization.
@@ -41,15 +40,8 @@ public class DatabaseUtils {
                 String searchPath = executor.queryForObject(new RawParameterizedSqlStatement("SHOW SEARCH_PATH"), String.class);
 
                 if (!searchPath.equals(defaultCatalogName) && !searchPath.equals(defaultSchemaName) && !searchPath.equals("\"" + defaultSchemaName + "\"") && !searchPath.startsWith(defaultSchemaName + ",") && !searchPath.startsWith("\"" + defaultSchemaName + "\",")) {
-                    //
-                    // Escape the default schema name if preserve schema case is set or if the schema name contains an @ symbol
-                    //
-                    String finalSearchPath;
-                    if (Boolean.TRUE.equals(GlobalConfiguration.PRESERVE_SCHEMA_CASE.getCurrentValue()) || defaultSchemaName.contains("@")) {
-                        finalSearchPath = pgDataBase.quoteObject(defaultSchemaName, Schema.class);
-                    } else {
-                        finalSearchPath = defaultSchemaName;
-                    }
+                    // Escape the raw name once, honoring preserve-case and all special identifiers.
+                    String finalSearchPath = pgDataBase.escapeObjectName(defaultSchemaName, Schema.class);
 
                     String quotedSearchPath = null;
                     if (StringUtils.isNotEmpty(searchPath)) {
