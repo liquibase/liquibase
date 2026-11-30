@@ -2,6 +2,7 @@ package liquibase.database.core
 
 import liquibase.Scope
 import liquibase.database.DatabaseConnection
+import liquibase.database.ObjectQuotingStrategy
 import liquibase.executor.Executor
 import liquibase.executor.ExecutorService
 import liquibase.precondition.core.SqlPrecondition
@@ -12,6 +13,7 @@ class DatabaseUtilsTest extends Specification {
     def "PostgreSQL #operation quotes schema #schemaName exactly once with preserveCase=#preserveCase and autoCommit=#autoCommit"() {
         given:
         def database = new PostgresDatabase()
+        database.objectQuotingStrategy = ObjectQuotingStrategy.LEGACY
         database.connection = Stub(DatabaseConnection) {
             getAutoCommit() >> autoCommit
         }
@@ -55,7 +57,9 @@ class DatabaseUtilsTest extends Specification {
                         ["PrecheckSchema", true, '"PrecheckSchema"'],
                         ["precheck@schema", false, '"precheck@schema"'],
                         ["precheck-schema", false, '"precheck-schema"'],
-                        ['precheck"schema', false, '"precheck""schema"']
+                        ['precheck"schema', false, '"precheck""schema"'],
+                        ['Precheck"schema', false, '"Precheck""schema"'],
+                        ['Precheck"schema', true, '"Precheck""schema"']
                 ]
         ].combinations()
         schemaName = schemaCase[0]
