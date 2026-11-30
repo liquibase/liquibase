@@ -12,8 +12,6 @@ import liquibase.exception.*;
 import liquibase.executor.ExecutorService;
 import liquibase.precondition.AbstractPrecondition;
 import liquibase.statement.core.RawParameterizedSqlStatement;
-import liquibase.structure.core.Catalog;
-import liquibase.structure.core.Schema;
 
 public class SqlPrecondition extends AbstractPrecondition {
 
@@ -76,8 +74,7 @@ public class SqlPrecondition extends AbstractPrecondition {
             if (database instanceof PostgresDatabase) {
                 // SET LOCAL SEARCH_PATH expires at transaction boundaries, which can occur
                 // before either changelog-level or changeset-level preconditions are checked.
-                DatabaseUtils.initializeDatabase(database.escapeObjectName(database.getDefaultCatalogName(), Catalog.class),
-                        database.escapeObjectName(database.getDefaultSchemaName(), Schema.class), database);
+                DatabaseUtils.initializeDatabase(database.getDefaultCatalogName(), database.getDefaultSchemaName(), database);
             }
             Object oResult = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database).queryForObject(new RawParameterizedSqlStatement(getSql().replaceFirst(";$","")), String.class);
             if (oResult == null) {

@@ -10,6 +10,7 @@ import liquibase.extension.testing.testsystem.DatabaseTestSystem
 import liquibase.extension.testing.testsystem.TestSystemFactory
 import liquibase.extension.testing.testsystem.spock.LiquibaseIntegrationTest
 import liquibase.sdk.resource.MockResourceAccessor
+import liquibase.structure.core.Schema
 import spock.lang.Shared
 import spock.lang.Specification
 
@@ -22,17 +23,17 @@ class SqlPreconditionPostgresIntegrationTest extends Specification {
     private DatabaseTestSystem postgres = (DatabaseTestSystem) Scope.currentScope
             .getSingleton(TestSystemFactory).getTestSystem("postgresql")
 
-    def "sqlCheck uses the API default schema with globalCheck=#globalCheck and runInTransaction=#runInTransaction"() {
+    def "sqlCheck uses schema #schemaName with preserveCase=#preserveCase, globalCheck=#globalCheck and runInTransaction=#runInTransaction"() {
         given:
         def connection = DriverManager.getConnection(postgres.connectionUrl, postgres.username, postgres.password)
-        connection.createStatement().withCloseable { statement ->
-            statement.execute("CREATE SCHEMA precheck_8102")
-            statement.execute("CREATE TABLE precheck_8102.precheck_data (id INT)")
-            statement.execute("INSERT INTO precheck_8102.precheck_data VALUES (1)")
-        }
         def database = new PostgresDatabase()
+        def quotedSchema = database.quoteObject(schemaName, Schema)
+        connection.createStatement().withCloseable { statement ->
+            statement.execute("CREATE SCHEMA ${quotedSchema}")
+            statement.execute("CREATE TABLE ${quotedSchema}.precheck_data (id INT)")
+            statement.execute("INSERT INTO ${quotedSchema}.precheck_data VALUES (1)")
+        }
         database.connection = new JdbcConnection(connection)
-        database.defaultSchemaName = "precheck_8102"
         def globalPreconditions = globalCheck ? '''
             <preConditions>
                 <sqlCheck expectedResult="1">SELECT COUNT(*) FROM precheck_data</sqlCheck>
@@ -60,11 +61,14 @@ class SqlPreconditionPostgresIntegrationTest extends Specification {
         def resourceAccessor = new MockResourceAccessor(["precheck.xml": changelog.toString()])
 
         when:
-        new Liquibase("precheck.xml", resourceAccessor, database).update(new Contexts(), new LabelExpression())
+        Scope.child(["liquibase.preserveSchemaCase": preserveCase], {
+            database.defaultSchemaName = schemaName
+            new Liquibase("precheck.xml", resourceAccessor, database).update(new Contexts(), new LabelExpression())
+        } as Scope.ScopedRunner)
 
         then:
         connection.createStatement().withCloseable { statement ->
-            statement.executeQuery("SELECT COUNT(*) FROM precheck_8102.precheck_data").withCloseable { result ->
+            statement.executeQuery("SELECT COUNT(*) FROM ${quotedSchema}.precheck_data").withCloseable { result ->
                 assert result.next()
                 result.getInt(1)
             }
@@ -76,16 +80,25 @@ class SqlPreconditionPostgresIntegrationTest extends Specification {
                 connection.rollback()
             }
             connection.autoCommit = true
-            connection.createStatement().withCloseable { it.execute("DROP SCHEMA IF EXISTS precheck_8102 CASCADE") }
+            connection.createStatement().withCloseable { it.execute("DROP SCHEMA IF EXISTS ${quotedSchema} CASCADE") }
             connection.close()
         }
         resourceAccessor?.close()
 
         where:
-        globalCheck | runInTransaction
-        false       | true
-        false       | false
-        true        | true
-        true        | false
+        [globalCheck, runInTransaction, schemaCase] << [
+                [false, true],
+                [false, true],
+                [
+                        ["precheck_8102", false],
+                        ["precheck_8102", true],
+                        ["Precheck_8102", true],
+                        ["precheck@8102", false],
+                        ["precheck-8102", false],
+                        ['precheck"8102', false]
+                ]
+        ].combinations()
+        schemaName = schemaCase[0]
+        preserveCase = schemaCase[1]
     }
 }
