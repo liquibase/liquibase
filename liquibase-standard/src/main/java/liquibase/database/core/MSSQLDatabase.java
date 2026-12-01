@@ -536,6 +536,9 @@ public class MSSQLDatabase extends AbstractJdbcDatabase {
 
     @Override
     public String escapeDataTypeName(String dataTypeName) {
+        if (dataTypeName == null) {
+            return null;
+        }
         int indexOfPeriod = dataTypeName.indexOf('.');
 
         if (indexOfPeriod < 0) {
@@ -561,6 +564,9 @@ public class MSSQLDatabase extends AbstractJdbcDatabase {
 
     @Override
     public String unescapeDataTypeName(String dataTypeName) {
+        if (dataTypeName == null) {
+            return null;
+        }
         int indexOfPeriod = dataTypeName.indexOf('.');
 
         if (indexOfPeriod < 0) {
