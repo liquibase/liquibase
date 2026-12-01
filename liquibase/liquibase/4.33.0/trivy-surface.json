@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a22bec-5be9-798c-b6fe-da4c8331b3a0",
-  "CreatedAt": "2026-11-30T10:07:20.0416281Z",
+  "ReportID": "01a23113-a563-7c27-88c2-b294e24ebb72",
+  "CreatedAt": "2026-12-01T10:08:20.835797698Z",
   "ArtifactID": "sha256:d2ad381244ad087ec0c44faacfed4eef39240c2965f37afa23519688cb8ad01e",
   "ArtifactName": "liquibase/liquibase:4.33.0",
   "ArtifactType": "container_image",

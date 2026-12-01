@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a22bec-1b09-7432-b18d-0c74b7cc1dd8",
-  "CreatedAt": "2026-11-30T10:07:03.43327621Z",
+  "ReportID": "01a23113-9506-75a0-90ad-05ae2aee57d1",
+  "CreatedAt": "2026-12-01T10:08:16.646370347Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -641,7 +641,8 @@
             "ghsa": 4,
             "nvd": 4,
             "oracle-oval": 3,
-            "redhat": 3
+            "redhat": 3,
+            "ubuntu": 2
           },
           "CVSS": {
             "ghsa": {

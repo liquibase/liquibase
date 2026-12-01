@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a22beb-5cce-7516-8672-be32efd84b0a",
-  "CreatedAt": "2026-11-30T10:06:14.734334481Z",
+  "ReportID": "01a23112-de95-7e34-b183-c60ff1a11a93",
+  "CreatedAt": "2026-12-01T10:07:29.941932214Z",
   "ArtifactID": "sha256:d7ae000ac2ac1bd8ae9053162f5af221a6d76c1ac882a838b454e8fddbb1c582",
   "ArtifactName": "liquibase/liquibase:4.7.0",
   "ArtifactType": "container_image",
@@ -26448,7 +26448,8 @@
             "ghsa": 4,
             "nvd": 4,
             "oracle-oval": 3,
-            "redhat": 3
+            "redhat": 3,
+            "ubuntu": 2
           },
           "CVSS": {
             "ghsa": {
