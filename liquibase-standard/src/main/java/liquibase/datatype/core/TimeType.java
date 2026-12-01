@@ -33,7 +33,7 @@ public class TimeType extends LiquibaseDataType {
             Object[] parameters = getParameters();
 
             // If the scale for time is the database default anyway, omit it.
-            if ((parameters.length >= 1) && parameters[0].toString().matches("\\d+")
+            if ((parameters.length >= 1) && parameters[0].toString().matches("[+-]?\\d+")
                     && (Integer.parseInt(parameters[0].toString()) == (database.getDefaultScaleForNativeDataType("time")))) {
                 parameters = new Object[0];
             }
@@ -50,7 +50,7 @@ public class TimeType extends LiquibaseDataType {
             }
             if (supportsParameters && (getParameters().length > 0)) {
                 String parameter = getParameters()[0].toString();
-                if (!parameter.matches("\\d+")) {
+                if (!parameter.matches("[+-]?\\d+")) {
                     return new DatabaseDataType(getName(), getParameters());
                 }
                 if (Integer.parseInt(parameter) <= 6) {
@@ -95,7 +95,7 @@ public class TimeType extends LiquibaseDataType {
             return new Object[0];
         }
         String firstParameter = parameters[0].toString();
-        if (!firstParameter.matches("\\d+")) {
+        if (!firstParameter.matches("[+-]?\\d+")) {
             return parameters;
         }
         return Integer.parseInt(firstParameter) <= 6 ? parameters : new Object[0];

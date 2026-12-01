@@ -30,14 +30,15 @@ public class TimestampType extends DateTimeType {
     public DatabaseDataType toDatabaseDataType(Database database) {
         String originalDefinition = StringUtil.trimToEmpty(getRawDefinition());
         // Quoted identifiers (e.g. "timestamptz" from a snapshot) must not hide aliases.
-        String checkDefinition = originalDefinition.replaceFirst("^[\\[\"`]+", "").replaceFirst("[\\]\"`]+$", "");
+        String checkDefinition = originalDefinition.replaceFirst("^[\\[\"`']+", "").replaceFirst("[\\]\"`']+$", "");
         if (database instanceof MySQLDatabase) {
             // MySQL uses plain TIMESTAMP which automatically converts to/from UTC
             // All timestamp types (with or without timezone) map to TIMESTAMP
             String lowerDef = checkDefinition.toLowerCase(Locale.US);
 
             if (isNativeMySqlTimestampDefinitionWithColumnAttributes(lowerDef)) {
-                return new DatabaseDataType(getRawDefinition());
+                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
+                return new DatabaseDataType(clampMySqlNativeTimestampDefinition(getRawDefinition(), maxFractionalDigits));
             }
 
             if (lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
@@ -49,7 +50,7 @@ public class TimestampType extends DateTimeType {
                     || lowerDef.startsWith("timestamp")) {
                 // Return TIMESTAMP with parameters if present, clamped to the MySQL maximum
                 Object[] parameters = getParameters();
-                if (parameters.length > 0 && parameters[0].toString().matches("\\d+")) {
+                if (parameters.length > 0 && parameters[0].toString().matches("[+-]?\\d+")) {
                     int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
                     int precision = Integer.parseInt(parameters[0].toString());
                     if (maxFractionalDigits == 0) {
@@ -77,7 +78,7 @@ public class TimestampType extends DateTimeType {
                 return new DatabaseDataType(database.escapeDataTypeName("timestamp"));
             }
             Object[] parameters = getParameters();
-            if (parameters.length >= 1 && parameters[0].toString().matches("\\d+")) {
+            if (parameters.length >= 1 && parameters[0].toString().matches("[+-]?\\d+")) {
                 final int paramValue = Integer.parseInt(parameters[0].toString());
                 // If the scale for datetime2 is the database default anyway, omit it.
                 // If the scale is 8, omit it since it's not a valid value for datetime2
@@ -97,7 +98,7 @@ public class TimestampType extends DateTimeType {
             if ((parameters != null) && (parameters.length > 1)) {
                 parameters = new Object[] {parameters[1]};
             }
-            if ((parameters != null) && (parameters.length > 0) && parameters[0].toString().matches("\\d+")) {
+            if ((parameters != null) && (parameters.length > 0) && parameters[0].toString().matches("[+-]?\\d+")) {
                 int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
                 int precision = Integer.parseInt(parameters[0].toString());
                 if (precision > maxFractionalDigits) {
@@ -215,6 +216,38 @@ public class TimestampType extends DateTimeType {
         }
 
         return super.toDatabaseDataType(database);
+    }
+
+    private String clampMySqlNativeTimestampDefinition(String definition, int maxFractionalDigits) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("(?i)^(timestamp)\\s*\\(([+-]?\\d+)\\)(.*)$")
+                .matcher(definition);
+        if (!matcher.matches()) {
+            return definition;
+        }
+        int precision = Integer.parseInt(matcher.group(2));
+        if (precision <= maxFractionalDigits) {
+            return definition;
+        }
+        String attributes = matcher.group(3);
+        java.util.regex.Matcher timestampFunction = java.util.regex.Pattern
+                .compile("(?i)(DEFAULT|ON UPDATE)(\\s+)CURRENT_TIMESTAMP\\s*\\(\\s*\\d+\\s*\\)")
+                .matcher(attributes);
+        StringBuffer normalizedAttributes = new StringBuffer();
+        while (timestampFunction.find()) {
+            String replacement = timestampFunction.group(1) + timestampFunction.group(2)
+                    + (maxFractionalDigits == 0
+                        ? "CURRENT_TIMESTAMP"
+                        : "CURRENT_TIMESTAMP(" + maxFractionalDigits + ")");
+            timestampFunction.appendReplacement(normalizedAttributes, replacement);
+        }
+        timestampFunction.appendTail(normalizedAttributes);
+        attributes = normalizedAttributes.toString();
+
+        if (maxFractionalDigits == 0) {
+            return matcher.group(1) + attributes;
+        }
+        return matcher.group(1) + "(" + maxFractionalDigits + ")" + attributes;
     }
 
     /**

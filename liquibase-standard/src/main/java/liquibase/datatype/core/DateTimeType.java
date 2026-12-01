@@ -133,7 +133,7 @@ public class DateTimeType extends LiquibaseDataType {
 
             Object[] params = getParameters();
             String precisionValue = params[0].toString();
-            if (!precisionValue.matches("\\d+")) {
+            if (!precisionValue.matches("[+-]?\\d+")) {
                 return new DatabaseDataType(getName(), params);
             }
             Integer precision = Integer.valueOf(precisionValue);

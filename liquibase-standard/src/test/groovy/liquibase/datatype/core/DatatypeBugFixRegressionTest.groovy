@@ -142,6 +142,47 @@ class DatatypeBugFixRegressionTest extends Specification {
                 .toDatabaseDataType(new liquibase.database.core.DB2Database()).toString() == "timestamp(12)"
     }
 
+    def "mssql signed timestamp precision above seven is normalized"() {
+        expect:
+        DataTypeFactory.getInstance().fromDescription("timestamp(+8)", new MSSQLDatabase())
+                .toDatabaseDataType(new MSSQLDatabase()).toString() == "datetime2"
+    }
+
+    def "timestamp comments keep their current_timestamp text"() {
+        given:
+        def database = new MySQLDatabase()
+        def type = new TimestampType()
+        type.finishInitialization("timestamp(12) COMMENT 'CURRENT_TIMESTAMP(12)'")
+        type.addParameter(12)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp(6) COMMENT 'CURRENT_TIMESTAMP(12)'"
+    }
+
+    @Unroll
+    def "signed mysql precision #definition is clamped"() {
+        given:
+        def database = new MySQLDatabase()
+
+        expect:
+        DataTypeFactory.getInstance().fromDescription(definition, database)
+                .toDatabaseDataType(database).toString() == expected
+
+        where:
+        definition    | expected
+        "datetime(+12)" | "datetime(6)"
+        "time(+7)"      | "time"
+    }
+
+    def "mysql native timestamp attributes use the clamped precision"() {
+        given:
+        def database = new MySQLDatabase()
+        def type = DataTypeFactory.getInstance().fromDescription("timestamp(12) DEFAULT CURRENT_TIMESTAMP(12)", database)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp(6) DEFAULT CURRENT_TIMESTAMP(6)"
+    }
+
     def "mysql without fractional precision support drops the precision"() {
         given:
         def database = new MySQLDatabase()
@@ -160,6 +201,50 @@ class DatatypeBugFixRegressionTest extends Specification {
 
         expect:
         type.toDatabaseDataType(new liquibase.database.core.PostgresDatabase()).toString() == "TIMESTAMP(6) WITH TIME ZONE"
+    }
+
+    @Unroll
+    def "mysql native timestamp attributes keep valid precision and clamp excessive ones"() {
+        given:
+        def database = new MySQLDatabase()
+
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription(definition, database)
+
+        then:
+        type.toDatabaseDataType(database).toString() == expected
+
+        where:
+        definition              | expected
+        "timestamp(3) NULL"     | "timestamp(3) NULL"
+        "timestamp(12) NULL"    | "timestamp(6) NULL"
+    }
+
+    def "mysql signed excessive precision is clamped"() {
+        given:
+        def database = mysql564()
+
+        expect:
+        DataTypeFactory.getInstance().fromDescription("timestamp(+12)", database)
+                .toDatabaseDataType(database).toString() == "timestamp(6)"
+    }
+
+    def "db2 signed excessive precision is clamped"() {
+        given:
+        def database = new liquibase.database.core.DB2Database()
+
+        expect:
+        DataTypeFactory.getInstance().fromDescription("timestamp(+13)", database)
+                .toDatabaseDataType(database).toString() == "timestamp(12)"
+    }
+
+    def "single-quoted postgres timestamp alias keeps time zone semantics"() {
+        given:
+        def database = new liquibase.database.core.PostgresDatabase()
+
+        expect:
+        DataTypeFactory.getInstance().fromDescription("'timestamptz'", database)
+                .toDatabaseDataType(database).toString() == "TIMESTAMP WITH TIME ZONE"
     }
 
     private static MySQLDatabase mysql564() {
