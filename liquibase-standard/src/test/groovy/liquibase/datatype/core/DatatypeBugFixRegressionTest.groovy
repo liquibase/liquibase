@@ -76,6 +76,33 @@ class DatatypeBugFixRegressionTest extends Specification {
         "b'0'"  | "FALSE"
     }
 
+    def "postgres b-quoted literals stay bit literals for BIT columns"() {
+        expect:
+        new BooleanType().objectToSql("b'1'", new liquibase.database.core.PostgresDatabase()) == 'b\'1\'::"bit"'
+        new BooleanType().objectToSql("b'0'", new liquibase.database.core.PostgresDatabase()) == 'b\'0\'::"bit"'
+    }
+
+    def "h2 int with a leading plus keeps its precision mapping"() {
+        expect:
+        DataTypeFactory.getInstance().fromDescription("int(+3)", new H2Database())
+                .toDatabaseDataType(new H2Database()).toString() == "TINYINT"
+    }
+
+    @Unroll
+    def "timestamp precision above the database maximum is clamped on #database"() {
+        given:
+        def type = DataTypeFactory.getInstance().fromDescription("timestamp(12)", database)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == expected
+
+        where:
+        database                 | expected
+        new H2Database()         | "TIMESTAMP(9)"
+        new liquibase.database.core.PostgresDatabase() | "TIMESTAMP(6) WITHOUT TIME ZONE"
+        new MySQLDatabase()      | "timestamp(6)"
+    }
+
     def "mssql timestamp with a non numeric precision falls back to the opaque parameter"() {
         given:
         def type = new TimestampType()

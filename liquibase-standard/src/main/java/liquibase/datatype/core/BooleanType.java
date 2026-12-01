@@ -110,9 +110,15 @@ public class BooleanType extends LiquibaseDataType {
         if (value instanceof String) {
             String originalValue = ((String) value).toLowerCase(Locale.US);
             value = ((String) value).replaceAll("'", "");
-            if ("true".equals(((String) value).toLowerCase(Locale.US)) || "1".equals(value) || "b'1'".equals(originalValue) || "t".equals(((String) value).toLowerCase(Locale.US)) || ((String) value).toLowerCase(Locale.US).equals(this.getTrueBooleanValue(database).toLowerCase(Locale.US))) {
+            if ("true".equals(((String) value).toLowerCase(Locale.US)) || "1".equals(value)
+                    || ("b'1'".equals(originalValue) && !(database instanceof AbstractPostgresDatabase))
+                    || "t".equals(((String) value).toLowerCase(Locale.US))
+                    || ((String) value).toLowerCase(Locale.US).equals(this.getTrueBooleanValue(database).toLowerCase(Locale.US))) {
                 returnValue = this.getTrueBooleanValue(database);
-            } else if ("false".equals(((String) value).toLowerCase(Locale.US)) || "0".equals(value) || "b'0'".equals(originalValue) || "f".equals(((String) value).toLowerCase(Locale.US)) || ((String) value).toLowerCase(Locale.US).equals(this.getFalseBooleanValue(database).toLowerCase(Locale.US))) {
+            } else if ("false".equals(((String) value).toLowerCase(Locale.US)) || "0".equals(value)
+                    || ("b'0'".equals(originalValue) && !(database instanceof AbstractPostgresDatabase))
+                    || "f".equals(((String) value).toLowerCase(Locale.US))
+                    || ((String) value).toLowerCase(Locale.US).equals(this.getFalseBooleanValue(database).toLowerCase(Locale.US))) {
                 returnValue = this.getFalseBooleanValue(database);
             } else if (database instanceof AbstractPostgresDatabase && Pattern.matches("b?([01])\\1*(::bit|::\"bit\")?", (String) value)) {
                 returnValue = "b'" 

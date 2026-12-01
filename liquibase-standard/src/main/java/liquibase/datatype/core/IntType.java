@@ -71,7 +71,7 @@ public class IntType extends LiquibaseDataType {
 
         if (database instanceof H2Database && getParameters().length > 0) {
             String parameter = getParameters()[0].toString();
-            if (parameter.matches("-?\\d+")) {
+            if (parameter.matches("[+-]?\\d+")) {
                 int intParameter = Integer.parseInt(parameter);
                 if (intParameter >= 1 && intParameter <= 3) {
                     return new DatabaseDataType("TINYINT");

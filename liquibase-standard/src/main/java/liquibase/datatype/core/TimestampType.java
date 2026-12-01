@@ -45,8 +45,17 @@ public class TimestampType extends DateTimeType {
                     || lowerDef.startsWith("timestamp with time zone")
                     || lowerDef.startsWith("timestamp with timezone")
                     || lowerDef.startsWith("timestamp")) {
-                // Return TIMESTAMP with parameters if present
+                // Return TIMESTAMP with parameters if present, clamped to the MySQL maximum
                 Object[] parameters = getParameters();
+                if (parameters.length > 0 && parameters[0].toString().matches("\\d+")) {
+                    int precision = Integer.parseInt(parameters[0].toString());
+                    if (precision > 6) {
+                        Scope.getCurrentScope().getLog(getClass()).warning(
+                                "MySQL does not support a timestamp precision of '" + precision
+                                        + "' - resetting to the maximum of '6'");
+                        parameters = new Object[]{6};
+                    }
+                }
                 return new DatabaseDataType("timestamp", parameters);
             }
 
@@ -181,8 +190,12 @@ public class TimestampType extends DateTimeType {
         // Firebird doesn't support TIMESTAMP(precision) syntax, so let it fall through to super
         if (getParameters().length > 0
                 && !(database instanceof SybaseASADatabase)
-                && !(database instanceof AbstractPostgresDatabase)
                 && !(database instanceof FirebirdDatabase)) {
+            if (database instanceof AbstractPostgresDatabase) {
+                // PostgreSQL needs an explicit time zone clause; forward the clamped precision
+                // instead of letting DateTimeType re-read the original parameter.
+                type.addAdditionalInformation("WITHOUT TIME ZONE");
+            }
             return type;
         }
 
