@@ -38,7 +38,66 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
 
     @Override
     public void append(ChangeSet changeSet, File changeLogFile) throws IOException {
-        //To change body of implemented methods use File | Settings | File Templates.
+        Map<String, Object> root = readChangeLogRoot(changeLogFile);
+
+        List<Object> children = (List<Object>) root.get("databaseChangeLog");
+        if (children == null) {
+            children = new ArrayList<>();
+            root.put("databaseChangeLog", children);
+        }
+        children.add(toMap(changeSet));
+
+        writeAtomically(changeLogFile, yaml.dumpAsMap(root) + "\n");
+    }
+
+    protected Map<String, Object> readChangeLogRoot(File changeLogFile) throws IOException {
+        Map<String, Object> root;
+        if (changeLogFile.exists() && changeLogFile.length() > 0) {
+            try (Reader reader = new InputStreamReader(new FileInputStream(changeLogFile),
+                    GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue())) {
+                root = yaml.load(reader);
+            }
+        } else {
+            root = new LinkedHashMap<>();
+        }
+        return root == null ? new LinkedHashMap<>() : root;
+    }
+
+    protected void writeAtomically(File target, String content) throws IOException {
+        java.nio.file.Path targetPath = target.getAbsoluteFile().toPath();
+        if (java.nio.file.Files.isSymbolicLink(targetPath)) {
+            targetPath = targetPath.toRealPath();
+        }
+        File absoluteTarget = targetPath.toFile();
+        File directory = absoluteTarget.getParentFile();
+        if (directory == null) {
+            directory = new File(".");
+        }
+        File tempFile = File.createTempFile(absoluteTarget.getName() + ".", ".tmp", directory);
+        try {
+            if (absoluteTarget.exists()) {
+                try {
+                    java.nio.file.Files.setPosixFilePermissions(tempFile.toPath(),
+                            java.nio.file.Files.getPosixFilePermissions(absoluteTarget.toPath()));
+                } catch (UnsupportedOperationException | IOException ignored) {
+                    // Non-POSIX filesystem: keep the platform default permissions.
+                }
+            }
+            try (Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tempFile),
+                    GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()))) {
+                writer.write(content);
+            }
+            java.nio.file.Files.move(tempFile.toPath(), absoluteTarget.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            java.nio.file.Files.move(tempFile.toPath(), absoluteTarget.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            if (tempFile.exists()) {
+                tempFile.delete();
+            }
+        }
     }
 
 

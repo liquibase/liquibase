@@ -7,10 +7,14 @@ import liquibase.serializer.core.yaml.YamlChangeLogSerializer;
 import liquibase.util.StringUtil;
 
 import java.io.BufferedWriter;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.math.BigDecimal;
 
 public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
 
@@ -29,6 +33,84 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
         }
         writer.write("]}");
         writer.flush();
+    }
+
+    @Override
+    public void append(ChangeSet changeSet, File changeLogFile) throws IOException {
+        Map<String, Object> root = readChangeLogRoot(changeLogFile);
+        List<Object> children = (List<Object>) root.get("databaseChangeLog");
+        if (children == null) {
+            children = new ArrayList<>();
+            root.put("databaseChangeLog", children);
+        }
+        children.add(toMap(changeSet));
+
+        writeAtomically(changeLogFile, toJson(root));
+    }
+
+    private String toJson(Object value) {
+        if (value == null) {
+            return "null";
+        }
+        if (value instanceof Number) {
+            try {
+                return new BigDecimal(value.toString()).toPlainString();
+            } catch (NumberFormatException e) {
+                return "\"" + escapeJson(value.toString()) + "\"";
+            }
+        }
+        if (value instanceof Boolean) {
+            return value.toString();
+        }
+        if (value instanceof Map) {
+            StringBuilder mapJson = new StringBuilder("{");
+            boolean first = true;
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+                if (!first) {
+                    mapJson.append(',');
+                }
+                first = false;
+                mapJson.append('"').append(escapeJson(String.valueOf(entry.getKey()))).append("\":");
+                mapJson.append(toJson(entry.getValue()));
+            }
+            return mapJson.append('}').toString();
+        }
+        if (value instanceof Iterable) {
+            StringBuilder listJson = new StringBuilder("[");
+            boolean first = true;
+            for (Object item : (Iterable<?>) value) {
+                if (!first) {
+                    listJson.append(',');
+                }
+                first = false;
+                listJson.append(toJson(item));
+            }
+            return listJson.append(']').toString();
+        }
+        return "\"" + escapeJson(value.toString()) + "\"";
+    }
+
+    private String escapeJson(String value) {
+        StringBuilder escaped = new StringBuilder(value.length() + 8);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\': escaped.append("\\\\"); break;
+                case '"': escaped.append("\\\""); break;
+                case '\n': escaped.append("\\n"); break;
+                case '\r': escaped.append("\\r"); break;
+                case '\t': escaped.append("\\t"); break;
+                case '\b': escaped.append("\\b"); break;
+                case '\f': escaped.append("\\f"); break;
+                default:
+                    if (c < 0x20 || c == 0x85 || c == 0x2028 || c == 0x2029) {
+                        escaped.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        escaped.append(c);
+                    }
+            }
+        }
+        return escaped.toString();
     }
 
     @Override
