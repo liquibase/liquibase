@@ -750,6 +750,9 @@ public class StringUtil {
         if (string == null) {
             return null;
         }
+        if (maxLength < 3) {
+            throw new IllegalArgumentException("maxLength must be at least 3: " + maxLength);
+        }
         if (string.length() > maxLength) {
             return string.substring(0, maxLength - 3) + "...";
         }
@@ -1167,6 +1170,9 @@ public class StringUtil {
      * chunkSize, the resultant list will contain only a single entry.
      */
     public static List<String> splitToChunks(String input, int chunkSize) {
+        if (chunkSize <= 0) {
+            throw new IllegalArgumentException("chunkSize must be greater than zero: " + chunkSize);
+        }
         int length = input.length();
         if (length < chunkSize) {
             return Collections.singletonList(input);
