@@ -2,6 +2,7 @@ package liquibase.datatype
 
 import liquibase.database.core.*
 import liquibase.datatype.core.*
+import liquibase.exception.UnexpectedLiquibaseException
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -351,5 +352,306 @@ class DataTypeFactoryTest extends Specification {
         new BigDecimal("10000000.0") | new MockDatabase() | DecimalType  | "10000000"
         new BigDecimal("10000000.1") | new MockDatabase() | DecimalType  | "10000000.1"
         "10000000"                   | new MockDatabase() | VarcharType  | "'10000000'"
+    }
+
+    def "fromDescription returns null for a null definition"() {
+        expect:
+        DataTypeFactory.getInstance().fromDescription(null, new MockDatabase()) == null
+        DataTypeFactory.getInstance().fromDescription(null, null) == null
+    }
+
+    def "fromDescription turns property placeholders into unknown types without parsing them"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription('${column.type}', new MockDatabase())
+
+        then:
+        type instanceof UnknownType
+        type.name == '${column.type}'
+        type.getParameters().length == 0
+    }
+
+    @Unroll("#featureName: '#definition' on #database")
+    def "fromDescription strips the identity keyword"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription(definition, database)
+
+        then:
+        type.class == expectedType
+        type instanceof IntType || type instanceof BigIntType ? type.isAutoIncrement() == autoIncrement : !autoIncrement
+
+        where:
+        definition        | database           | expectedType  | autoIncrement
+        "int identity"    | new MockDatabase() | IntType       | true
+        "INT IDENTITY"    | new MockDatabase() | IntType       | true
+        "bigint identity" | new MockDatabase() | BigIntType    | true
+        "smallint identity" | new MockDatabase() | SmallIntType | false
+        "varchar identity"  | new MockDatabase() | VarcharType  | false
+    }
+
+    @Unroll("#featureName: '#definition'")
+    def "fromDescription unquotes delimited identifier types"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription(definition, new MockDatabase())
+
+        then:
+        type instanceof IntType
+        type.name == "int"
+
+        where:
+        definition << ['"int"', "[int]", "`int`", "'int'"]
+    }
+
+    def "fromDescription does not unquote identifiers with more than one closing quote"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription('"int"x"', new MockDatabase())
+
+        then:
+        type instanceof UnknownType
+        type.name == '"int"x"'
+    }
+
+    @Unroll("#featureName: '#definition'")
+    def "fromDescription keeps types with a varying/long prefix together"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription(definition, new MockDatabase())
+
+        then:
+        type.class == expectedType
+
+        where:
+        definition            | expectedType
+        "character varying(10)" | VarcharType
+        "long varchar"        | ClobType
+        "long nvarchar"       | ClobType
+        "long binary"         | BlobType
+        "long varbinary"      | BlobType
+        "bit varying(10)"     | UnknownType
+    }
+
+    def "fromDescription keeps INTERVAL definitions as unknown types"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription("INTERVAL DAY TO SECOND", new MockDatabase())
+
+        then:
+        type instanceof UnknownType
+        type.name == "INTERVAL DAY TO SECOND"
+    }
+
+    def "fromDescription records trailing additional information"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription("int foo", new MockDatabase())
+
+        then:
+        type instanceof IntType
+        type.additionalInformation == "foo"
+    }
+
+    def "fromDescription works without a database"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription("int(2)", null)
+
+        then:
+        type instanceof IntType
+        type.getParameters().toList() == ["2"]
+    }
+
+    def "fromDescription rejects embedded information without a value"() {
+        when:
+        DataTypeFactory.getInstance().fromDescription("int{autoIncrement}", new MockDatabase())
+
+        then:
+        thrown(UnexpectedLiquibaseException)
+    }
+
+    def "fromDescription ignores empty parameter entries"() {
+        when:
+        def emptyParameter = DataTypeFactory.getInstance().fromDescription("decimal(10,)", new MockDatabase())
+        def emptyBraces = DataTypeFactory.getInstance().fromDescription("int{}", new MockDatabase())
+
+        then:
+        emptyParameter instanceof DecimalType
+        emptyParameter.getParameters().toList() == ["10"]
+        emptyBraces instanceof IntType
+        emptyBraces.getParameters().length == 0
+    }
+
+    @Unroll("#featureName: '#definition' on #database")
+    def "fromDescription trims BYTE from char parameters except on Oracle"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription(definition, database)
+
+        then:
+        type.getParameters().toList() == expectedParameters
+
+        where:
+        definition              | database            | expectedParameters
+        "char(10 BYTE)"         | new H2Database()    | ["10"]
+        "char(10 BYTE)"         | new OracleDatabase()| ["10 BYTE"]
+        "varchar(10 BYTE)"      | new H2Database()    | ["10"]
+    }
+
+    def "fromDescription applies only known constructor properties"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription("int{autoIncrement:true}", new MockDatabase())
+
+        then:
+        type instanceof IntType
+        type.isAutoIncrement()
+    }
+
+    def "from(DataType) handles null and non-null values"() {
+        given:
+        def factory = DataTypeFactory.getInstance()
+
+        expect:
+        factory.from((liquibase.structure.core.DataType) null, new MockDatabase()) == null
+
+        when:
+        def type = factory.from(new liquibase.structure.core.DataType("int"), new MockDatabase())
+
+        then:
+        type instanceof IntType
+    }
+
+    def "from(DatabaseDataType) handles null and non-null values"() {
+        given:
+        def factory = DataTypeFactory.getInstance()
+
+        expect:
+        factory.from((DatabaseDataType) null, new MockDatabase()) == null
+
+        when:
+        def type = factory.from(new DatabaseDataType("varchar(10)"), new MockDatabase())
+
+        then:
+        type instanceof VarcharType
+        type.getParameters().toList() == ["10"]
+    }
+
+    def "fromObject unwraps ValueNumeric values"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromObject(
+                new liquibase.change.ColumnConfig.ValueNumeric("1", 1), new MockDatabase())
+
+        then:
+        type instanceof IntType
+    }
+
+    @Unroll("#featureName: on #database")
+    def "boolean literals are database specific"() {
+        given:
+        def factory = DataTypeFactory.getInstance()
+
+        expect:
+        factory.getTrueBooleanValue(database) == expectedTrue
+        factory.getFalseBooleanValue(database) == expectedFalse
+
+        where:
+        database           | expectedTrue | expectedFalse
+        new MockDatabase() | "TRUE"       | "FALSE"
+        new H2Database()   | "TRUE"       | "FALSE"
+    }
+
+    def "a registered type that does not support the database falls back to UnknownType"() {
+        given:
+        def factory = new DataTypeFactory()
+        factory.register(new UnsupportedDataType())
+
+        when:
+        def type = factory.fromDescription("unsupportedtype", new MockDatabase())
+
+        then:
+        type instanceof UnknownType
+        type.name == "unsupportedtype"
+    }
+
+    def "the registry keeps looking for a supporting type when the first match does not support the database"() {
+        given:
+        def factory = new DataTypeFactory()
+        factory.register(new UnsupportedDualDataType())
+        factory.register(new SupportedDataType())
+
+        when:
+        def type = factory.fromDescription("dualtype", new MockDatabase())
+
+        then:
+        type instanceof SupportedDataType
+    }
+
+    def "unregister removes all mappings of a type name"() {
+        given:
+        def factory = new DataTypeFactory()
+        factory.register(new SupportedDataType())
+
+        expect:
+        factory.fromDescription("dualtype", new MockDatabase()) instanceof SupportedDataType
+
+        when:
+        factory.unregister("dualtype")
+        def type = factory.fromDescription("dualtype", new MockDatabase())
+
+        then:
+        type instanceof UnknownType
+    }
+}
+
+class UnsupportedDataType extends LiquibaseDataType {
+
+    UnsupportedDataType() {
+        super("unsupportedtype", 0, 0)
+    }
+
+    @Override
+    boolean supports(liquibase.database.Database database) {
+        return false
+    }
+
+    @Override
+    int getPriority() {
+        return 10
+    }
+
+    @Override
+    liquibase.change.core.LoadDataChange.LOAD_DATA_TYPE getLoadTypeName() {
+        return liquibase.change.core.LoadDataChange.LOAD_DATA_TYPE.STRING
+    }
+}
+
+class SupportedDataType extends LiquibaseDataType {
+
+    SupportedDataType() {
+        super("dualtype", 0, 0)
+    }
+
+    @Override
+    int getPriority() {
+        return 1
+    }
+
+    @Override
+    liquibase.change.core.LoadDataChange.LOAD_DATA_TYPE getLoadTypeName() {
+        return liquibase.change.core.LoadDataChange.LOAD_DATA_TYPE.STRING
+    }
+}
+
+class UnsupportedDualDataType extends LiquibaseDataType {
+
+    UnsupportedDualDataType() {
+        super("dualtype", 0, 0)
+    }
+
+    @Override
+    boolean supports(liquibase.database.Database database) {
+        return false
+    }
+
+    @Override
+    int getPriority() {
+        return 10
+    }
+
+    @Override
+    liquibase.change.core.LoadDataChange.LOAD_DATA_TYPE getLoadTypeName() {
+        return liquibase.change.core.LoadDataChange.LOAD_DATA_TYPE.STRING
     }
 }
