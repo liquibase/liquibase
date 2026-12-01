@@ -29,10 +29,12 @@ public class TimestampType extends DateTimeType {
     @Override
     public DatabaseDataType toDatabaseDataType(Database database) {
         String originalDefinition = StringUtil.trimToEmpty(getRawDefinition());
+        // Quoted identifiers (e.g. "timestamptz" from a snapshot) must not hide aliases.
+        String checkDefinition = originalDefinition.replaceFirst("^[\\[\"`]+", "").replaceFirst("[\\]\"`]+$", "");
         if (database instanceof MySQLDatabase) {
             // MySQL uses plain TIMESTAMP which automatically converts to/from UTC
             // All timestamp types (with or without timezone) map to TIMESTAMP
-            String lowerDef = originalDefinition.toLowerCase(Locale.US);
+            String lowerDef = checkDefinition.toLowerCase(Locale.US);
 
             if (isNativeMySqlTimestampDefinitionWithColumnAttributes(lowerDef)) {
                 return new DatabaseDataType(getRawDefinition());
@@ -48,12 +50,15 @@ public class TimestampType extends DateTimeType {
                 // Return TIMESTAMP with parameters if present, clamped to the MySQL maximum
                 Object[] parameters = getParameters();
                 if (parameters.length > 0 && parameters[0].toString().matches("\\d+")) {
+                    int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
                     int precision = Integer.parseInt(parameters[0].toString());
-                    if (precision > 6) {
+                    if (maxFractionalDigits == 0) {
+                        parameters = new Object[0];
+                    } else if (precision > maxFractionalDigits) {
                         Scope.getCurrentScope().getLog(getClass()).warning(
                                 "MySQL does not support a timestamp precision of '" + precision
-                                        + "' - resetting to the maximum of '6'");
-                        parameters = new Object[]{6};
+                                        + "' - resetting to the maximum of '" + maxFractionalDigits + "'");
+                        parameters = new Object[]{maxFractionalDigits};
                     }
                 }
                 return new DatabaseDataType("timestamp", parameters);
@@ -68,7 +73,7 @@ public class TimestampType extends DateTimeType {
         }
         if (database instanceof MSSQLDatabase) {
             if (!Boolean.TRUE.equals(GlobalConfiguration.CONVERT_DATA_TYPES.getCurrentValue())
-                    && originalDefinition.toLowerCase(Locale.US).startsWith("timestamp")) {
+                    && checkDefinition.toLowerCase(Locale.US).startsWith("timestamp")) {
                 return new DatabaseDataType(database.escapeDataTypeName("timestamp"));
             }
             Object[] parameters = getParameters();
@@ -92,6 +97,16 @@ public class TimestampType extends DateTimeType {
             if ((parameters != null) && (parameters.length > 1)) {
                 parameters = new Object[] {parameters[1]};
             }
+            if ((parameters != null) && (parameters.length > 0) && parameters[0].toString().matches("\\d+")) {
+                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
+                int precision = Integer.parseInt(parameters[0].toString());
+                if (precision > maxFractionalDigits) {
+                    Scope.getCurrentScope().getLog(getClass()).warning(
+                            "DB2 does not support a timestamp precision of '" + precision
+                                    + "' - resetting to the maximum of '" + maxFractionalDigits + "'");
+                    parameters = new Object[]{maxFractionalDigits};
+                }
+            }
             return new DatabaseDataType(database.escapeDataTypeName("timestamp"), parameters);
         }
 
@@ -102,7 +117,7 @@ public class TimestampType extends DateTimeType {
          */
 
         // Check if this is a timezone-aware timestamp specification
-        String lowerDef = originalDefinition.toLowerCase(Locale.US);
+        String lowerDef = checkDefinition.toLowerCase(Locale.US);
         boolean isTimezoneAware = lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
                 || lowerDef.startsWith("timestamptz")
                 || lowerDef.contains(" with time zone")

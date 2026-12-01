@@ -134,6 +134,34 @@ class DatatypeBugFixRegressionTest extends Specification {
         -1        | "INTEGER"
     }
 
+    def "db2 timestamp precision is clamped to the database maximum"() {
+        expect:
+        DataTypeFactory.getInstance().fromDescription("timestamp(13)", new liquibase.database.core.DB2Database())
+                .toDatabaseDataType(new liquibase.database.core.DB2Database()).toString() == "timestamp(12)"
+        DataTypeFactory.getInstance().fromDescription("timestamp(12)", new liquibase.database.core.DB2Database())
+                .toDatabaseDataType(new liquibase.database.core.DB2Database()).toString() == "timestamp(12)"
+    }
+
+    def "mysql without fractional precision support drops the precision"() {
+        given:
+        def database = new MySQLDatabase()
+        database.setConnection(new RegressionMySql55Connection())
+        def type = DataTypeFactory.getInstance().fromDescription("timestamp(6)", database)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp"
+    }
+
+    def "quoted postgres timestamp alias keeps time zone semantics and clamps precision"() {
+        given:
+        def type = new TimestampType()
+        type.finishInitialization('"timestamptz"')
+        type.addParameter(12)
+
+        expect:
+        type.toDatabaseDataType(new liquibase.database.core.PostgresDatabase()).toString() == "TIMESTAMP(6) WITH TIME ZONE"
+    }
+
     private static MySQLDatabase mysql564() {
         def database = new MySQLDatabase()
         database.setConnection(new RegressionMySql564Connection())
@@ -156,5 +184,23 @@ class RegressionMySql564Connection extends MockDatabaseConnection {
     @Override
     int getDatabaseMinorVersion() {
         return 6
+    }
+}
+
+class RegressionMySql55Connection extends MockDatabaseConnection {
+
+    @Override
+    String getDatabaseProductVersion() {
+        return "5.5.0"
+    }
+
+    @Override
+    int getDatabaseMajorVersion() {
+        return 5
+    }
+
+    @Override
+    int getDatabaseMinorVersion() {
+        return 5
     }
 }
