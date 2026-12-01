@@ -192,7 +192,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
 
     public String getLogicalFilePath() {
         String returnPath = logicalFilePath;
-        if (logicalFilePath == null) {
+        if (StringUtils.isEmpty(logicalFilePath)) {
             returnPath = physicalFilePath;
         }
         if (returnPath == null) {
@@ -207,7 +207,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     }
 
     public String getFilePath() {
-        if (logicalFilePath == null) {
+        if (StringUtils.isEmpty(logicalFilePath)) {
             return physicalFilePath;
         } else {
             return getLogicalFilePath();
