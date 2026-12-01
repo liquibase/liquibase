@@ -146,6 +146,9 @@ public abstract class AbstractDatabaseConnectionCommandStep extends AbstractHelp
     }
 
     private static String removeQueryParameters(String jdbcUrl) throws URISyntaxException {
+        if (jdbcUrl == null) {
+            return null;
+        }
         String jdbcPrefix = "jdbc:";
         boolean startsWithJdbc = jdbcUrl.startsWith(jdbcPrefix);
         String cleanedUri = jdbcUrl.replaceFirst(jdbcPrefix, StringUtils.EMPTY);
