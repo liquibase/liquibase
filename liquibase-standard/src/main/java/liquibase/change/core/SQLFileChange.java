@@ -118,7 +118,7 @@ public class SQLFileChange extends AbstractSQLChange {
             throw new IOException(e.getMessage(), e);
         }
         ResourceAccessor resourceAccessor = Scope.getCurrentScope().getResourceAccessor();
-        if (relative) {
+        if (relative && (getChangeSet() != null) && (getChangeSet().getChangeLog() != null)) {
             return resourceAccessor.get(getChangeSet().getChangeLog().getPhysicalFilePath()).resolveSibling(path);
         } else {
             return resourceAccessor.getExisting(path);
