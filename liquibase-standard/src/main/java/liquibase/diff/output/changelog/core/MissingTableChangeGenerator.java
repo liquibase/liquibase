@@ -235,10 +235,10 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
                 BigInteger incrementBy = autoIncrementInfo.getIncrementBy();
                 String generationType = autoIncrementInfo.getGenerationType();
                 Boolean defaultOnNull = autoIncrementInfo.getDefaultOnNull();
-                if (!startWith.equals(BigInteger.ONE)) {
+                if ((startWith != null) && !BigInteger.ONE.equals(startWith)) {
                     columnConfig.setStartWith(startWith);
                 }
-                if (!incrementBy.equals(BigInteger.ONE)) {
+                if ((incrementBy != null) && !BigInteger.ONE.equals(incrementBy)) {
                     columnConfig.setIncrementBy(incrementBy);
                 }
                 if (StringUtil.isNotEmpty(generationType)) {
