@@ -15,6 +15,7 @@ import liquibase.util.StringUtil;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class IndexComparator implements DatabaseObjectComparator {
@@ -30,7 +31,7 @@ public class IndexComparator implements DatabaseObjectComparator {
     public String[] hash(DatabaseObject databaseObject, Database accordingTo, DatabaseObjectComparatorChain chain) {
         List<String> hashes = new ArrayList<>();
         if (databaseObject.getName() != null) {
-            hashes.add(databaseObject.getName().toLowerCase());
+            hashes.add(databaseObject.getName().toLowerCase(Locale.US));
         }
 
         Relation table = ((Index) databaseObject).getRelation();
