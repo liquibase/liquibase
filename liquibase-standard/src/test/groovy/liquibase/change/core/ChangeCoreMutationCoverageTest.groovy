@@ -210,6 +210,8 @@ class ChangeCoreMutationCoverageTest extends Specification {
         def change = new LoadDataChange()
         def first = new LoadDataColumnConfig()
         first.setName("first")
+        first.setHeader("header")
+        first.setIndex(1)
         def second = new LoadDataColumnConfig()
         second.setName("second")
         change.setColumns([first, second])
@@ -219,7 +221,9 @@ class ChangeCoreMutationCoverageTest extends Specification {
 
         then:
         noExceptionThrown()
-        errors != null
+        errors.warningMessages.size() == 1
+        errors.warningMessages[0].contains("column[1] (name:'first')")
+        errors.warningMessages[0].contains("'index' ignored")
     }
 
     def "load data with a missing file and failOnError=false still reports the failure"() {
