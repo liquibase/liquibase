@@ -155,8 +155,7 @@ class MissingDataChangeGeneratorTest extends Specification {
         def dataRs = Mock(ResultSet) {
             getMetaData() >> metaData
             next() >>> [true, false]
-            getObject(1) >> "secret"
-            getObject(2) >> "visible"
+            getObject(1) >> "visible"
         }
         def stmt = Mock(Statement) {
             executeQuery(_) >> { String sql ->
@@ -182,6 +181,7 @@ class MissingDataChangeGeneratorTest extends Specification {
 
         then:
         changes[0].columns*.name == ["name"]
+        changes[0].columns[0].value == "visible"
         capturedSql.find { !it.contains("WHERE 1=0") }.contains("SELECT name FROM schema.test_table")
     }
 

@@ -189,15 +189,15 @@ class MissingTableChangeGeneratorTest extends Specification {
         def change = generate(table, fullControl(), new MockDatabase())
 
         then:
-        change.columns[0].defaultValueObject != null
+        change.columns[0]."${field}" == expected
 
         where:
-        kind        | type        | value
-        "string"    | "varchar"   | "abc"
-        "number"    | "int"       | 42
-        "boolean"   | "boolean"   | true
-        "date"      | "date"      | new java.util.Date(0)
-        "function"  | "varchar"   | new liquibase.statement.DatabaseFunction("NOW()")
+        kind        | type        | value                                                    | field                  | expected
+        "string"    | "varchar"   | "abc"                                                    | "defaultValue"         | "abc"
+        "number"    | "int"       | 42                                                       | "defaultValueNumeric"  | 42
+        "boolean"   | "boolean"   | true                                                     | "defaultValueBoolean"  | true
+        "date"      | "date"      | new java.util.Date(0)                                    | "defaultValueDate"     | new java.util.Date(0)
+        "function"  | "varchar"   | new liquibase.statement.DatabaseFunction("NOW()")        | "defaultValueComputed" | new liquibase.statement.DatabaseFunction("NOW()")
     }
 
     @Unroll
