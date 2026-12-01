@@ -10,7 +10,6 @@ import liquibase.database.core.*;
 import liquibase.datatype.DataTypeInfo;
 import liquibase.datatype.DatabaseDataType;
 import liquibase.datatype.LiquibaseDataType;
-import liquibase.exception.DatabaseIncapableOfOperation;
 import liquibase.util.StringUtil;
 import liquibase.util.grammar.ParseException;
 
@@ -30,35 +29,6 @@ public class TimestampType extends DateTimeType {
     @Override
     public DatabaseDataType toDatabaseDataType(Database database) {
         String originalDefinition = StringUtil.trimToEmpty(getRawDefinition());
-        // If a fractional precision is given, check is the DBMS supports the length
-        if (getParameters().length > 0) {
-            Integer desiredLength = null;
-            try {
-                desiredLength = Integer.parseInt(String.valueOf(getParameters()[0]));
-            } catch (NumberFormatException e) {
-                // That is ok, we won't touch the parameter in this case.
-            }
-
-            if (desiredLength != null) {
-                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
-                if (maxFractionalDigits < desiredLength) {
-                    throw new DatabaseIncapableOfOperation(
-                            String.format(
-                                    "Using a TIMESTAMP data type with a fractional precision of %d", desiredLength
-                            ),
-                            String.format(
-                                    "A timestamp datatype with %d fractional digits was requested, but %s " +
-                                            "only supports %d digits.",
-                                    desiredLength,
-                                    database.getDatabaseProductName(),
-                                    maxFractionalDigits
-                            ),
-                            database
-                    );
-                }
-            }
-        }
-
         if (database instanceof MySQLDatabase) {
             // MySQL uses plain TIMESTAMP which automatically converts to/from UTC
             // All timestamp types (with or without timezone) map to TIMESTAMP
@@ -88,12 +58,12 @@ public class TimestampType extends DateTimeType {
             return super.toDatabaseDataType(database);
         }
         if (database instanceof MSSQLDatabase) {
-            if (Boolean.TRUE.equals(!GlobalConfiguration.CONVERT_DATA_TYPES.getCurrentValue())
+            if (!Boolean.TRUE.equals(GlobalConfiguration.CONVERT_DATA_TYPES.getCurrentValue())
                     && originalDefinition.toLowerCase(Locale.US).startsWith("timestamp")) {
                 return new DatabaseDataType(database.escapeDataTypeName("timestamp"));
             }
             Object[] parameters = getParameters();
-            if (parameters.length >= 1) {
+            if (parameters.length >= 1 && parameters[0].toString().matches("\\d+")) {
                 final int paramValue = Integer.parseInt(parameters[0].toString());
                 // If the scale for datetime2 is the database default anyway, omit it.
                 // If the scale is 8, omit it since it's not a valid value for datetime2

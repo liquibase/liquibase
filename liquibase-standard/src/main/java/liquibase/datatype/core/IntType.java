@@ -70,15 +70,19 @@ public class IntType extends LiquibaseDataType {
         }
 
         if (database instanceof H2Database && getParameters().length > 0) {
-            int intParameter = Integer.parseInt(getParameters()[0].toString());
-            if(intParameter >= 1 && intParameter <= 3) {
-                return new DatabaseDataType("TINYINT");
-            } else if (intParameter > 3 && intParameter <= 5) {
-                return new DatabaseDataType("SMALLINT");
-            } else if (intParameter > 5 && intParameter <= 10) {
+            String parameter = getParameters()[0].toString();
+            if (parameter.matches("-?\\d+")) {
+                int intParameter = Integer.parseInt(parameter);
+                if (intParameter >= 1 && intParameter <= 3) {
+                    return new DatabaseDataType("TINYINT");
+                } else if (intParameter > 3 && intParameter <= 5) {
+                    return new DatabaseDataType("SMALLINT");
+                } else if (intParameter > 5 && intParameter <= 10) {
+                    return new DatabaseDataType("INTEGER");
+                } else if (intParameter > 10) {
+                    return new DatabaseDataType("BIGINT");
+                }
                 return new DatabaseDataType("INTEGER");
-            } else if (intParameter > 10) {
-                return new DatabaseDataType("BIGINT");
             }
         }
         return super.toDatabaseDataType(database);

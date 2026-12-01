@@ -33,8 +33,8 @@ public class TimeType extends LiquibaseDataType {
             Object[] parameters = getParameters();
 
             // If the scale for time is the database default anyway, omit it.
-            if ((parameters.length >= 1) &&
-                    (Integer.parseInt(parameters[0].toString()) == (database.getDefaultScaleForNativeDataType("time")))) {
+            if ((parameters.length >= 1) && parameters[0].toString().matches("\\d+")
+                    && (Integer.parseInt(parameters[0].toString()) == (database.getDefaultScaleForNativeDataType("time")))) {
                 parameters = new Object[0];
             }
             return new DatabaseDataType(database.escapeDataTypeName("time"), parameters);
@@ -48,12 +48,16 @@ public class TimeType extends LiquibaseDataType {
             } catch (Exception ignore) {
                 //assume supports parameters
             }
-            if (supportsParameters && (getParameters().length > 0) && (Integer.parseInt(getParameters()[0].toString()
-            ) <= 6)) {
-                return new DatabaseDataType(getName(), getParameters());
-            } else {
-                return new DatabaseDataType(getName());
+            if (supportsParameters && (getParameters().length > 0)) {
+                String parameter = getParameters()[0].toString();
+                if (!parameter.matches("\\d+")) {
+                    return new DatabaseDataType(getName(), getParameters());
+                }
+                if (Integer.parseInt(parameter) <= 6) {
+                    return new DatabaseDataType(getName(), getParameters());
+                }
             }
+            return new DatabaseDataType(getName());
         }
         if (database instanceof OracleDatabase) {
             return new DatabaseDataType("DATE");
@@ -87,7 +91,14 @@ public class TimeType extends LiquibaseDataType {
 
     Object[] getValidatedParameters() {
         Object[] parameters = getParameters();
-        return (parameters.length > 0 && (Integer.parseInt(getParameters()[0].toString()) <= 6)) ? parameters : new Object[0];
+        if (parameters.length == 0) {
+            return new Object[0];
+        }
+        String firstParameter = parameters[0].toString();
+        if (!firstParameter.matches("\\d+")) {
+            return parameters;
+        }
+        return Integer.parseInt(firstParameter) <= 6 ? parameters : new Object[0];
     }
 
     @Override

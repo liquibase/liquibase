@@ -1,0 +1,133 @@
+package liquibase.datatype.core
+
+import liquibase.database.MockDatabaseConnection
+import liquibase.database.core.H2Database
+import liquibase.database.core.InformixDatabase
+import liquibase.database.core.MSSQLDatabase
+import liquibase.database.core.MySQLDatabase
+import liquibase.database.core.PostgresDatabase
+import liquibase.datatype.DataTypeFactory
+import spock.lang.Specification
+import spock.lang.Unroll
+
+/**
+ * Regression tests for the defects found while decomposing the data-type
+ * execution paths.  Each feature fails on the parent commit and passes with
+ * the fixes from the same commit.
+ */
+class DatatypeBugFixRegressionTest extends Specification {
+
+    def "blob string values are escaped"() {
+        expect:
+        new BlobType().objectToSql("O'Reilly", new H2Database()) == "'O''Reilly'"
+    }
+
+    @Unroll
+    def "non numeric #dataType precision does not crash on #database"() {
+        when:
+        def type = DataTypeFactory.getInstance().fromDescription(definition, database)
+        def result = type.toDatabaseDataType(database).toString()
+
+        then:
+        noExceptionThrown()
+        result == expected
+
+        where:
+        dataType    | definition         | database                 | expected
+        "int"       | "int(abc)"         | new H2Database()         | "INT(abc)"
+        "varchar"   | "varchar(abc)"     | new InformixDatabase()   | "VARCHAR(abc)"
+        "time"      | "time(abc)"        | new MSSQLDatabase()      | "time(abc)"
+        "time"      | "time(abc)"        | new PostgresDatabase()   | "time(abc) WITHOUT TIME ZONE"
+        "time"      | "time(abc)"        | mysql564()               | "time(abc)"
+        "datetime"  | "datetime(abc)"    | mysql564()               | "datetime(abc)"
+        "timestamp" | "timestamp(abc)"   | new MSSQLDatabase()      | "datetime2(abc)"
+    }
+
+    def "unknown mssql datetimeoffset without a raw definition does not crash"() {
+        given:
+        def type = new UnknownType("datetimeoffset")
+        type.addParameter(7)
+
+        when:
+        def result = type.toDatabaseDataType(new MSSQLDatabase()).toString()
+
+        then:
+        noExceptionThrown()
+        result == "datetimeoffset(7)"
+    }
+
+    @Unroll
+    def "unknown type objectToSql preserves null semantics for #value"() {
+        expect:
+        new UnknownType("custom").objectToSql(value, new H2Database()) == null
+
+        where:
+        value << [null, "null", "NULL"]
+    }
+
+    @Unroll
+    def "b-quoted boolean literals are converted for #value"() {
+        expect:
+        new BooleanType().objectToSql(value, new H2Database()) == expected
+
+        where:
+        value   | expected
+        "b'1'"  | "TRUE"
+        "b'0'"  | "FALSE"
+    }
+
+    def "mssql timestamp with a non numeric precision falls back to the opaque parameter"() {
+        given:
+        def type = new TimestampType()
+        type.addParameter("abc")
+        type.finishInitialization("timestamp(abc)")
+
+        expect:
+        type.toDatabaseDataType(new MSSQLDatabase()).toString() == "datetime2(abc)"
+    }
+
+    def "timestamp precision above the database maximum is reduced instead of throwing"() {
+        given:
+        def type = new TimestampType()
+        type.addParameter(12)
+
+        expect:
+        type.toDatabaseDataType(new H2Database()).toString() == "TIMESTAMP(9)"
+    }
+
+    @Unroll
+    def "h2 int precision #precision is normalised to #expected"() {
+        expect:
+        DataTypeFactory.getInstance().fromDescription("int($precision)", new H2Database())
+                .toDatabaseDataType(new H2Database()).toString() == expected
+
+        where:
+        precision | expected
+        0         | "INTEGER"
+        -1        | "INTEGER"
+    }
+
+    private static MySQLDatabase mysql564() {
+        def database = new MySQLDatabase()
+        database.setConnection(new RegressionMySql564Connection())
+        return database
+    }
+}
+
+class RegressionMySql564Connection extends MockDatabaseConnection {
+
+    @Override
+    String getDatabaseProductVersion() {
+        return "5.6.4"
+    }
+
+    @Override
+    int getDatabaseMajorVersion() {
+        return 5
+    }
+
+    @Override
+    int getDatabaseMinorVersion() {
+        return 6
+    }
+}
