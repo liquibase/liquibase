@@ -362,6 +362,16 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
         String columnTypeName = (String) columnMetadataResultSet.get("TYPE_NAME");
 
         if (database instanceof MSSQLDatabase) {
+            if (Boolean.TRUE.equals(columnMetadataResultSet.getBoolean("IS_USER_DEFINED"))
+                    && StringUtil.trimToNull(columnMetadataResultSet.getString("TYPE_SCHEMA")) != null) {
+                // Alias/CLR types belong to their own schema, not necessarily the table's schema.
+                // Their underlying length and precision must not be appended to the type reference.
+                // Raw metadata names are identifiers, even when they contain parentheses.
+                MSSQLDatabase mssqlDatabase = (MSSQLDatabase) database;
+                return new DataType(mssqlDatabase.quoteObject(
+                        columnMetadataResultSet.getString("TYPE_SCHEMA"), Schema.class) + "."
+                        + mssqlDatabase.quoteObject(columnTypeName, DatabaseObject.class));
+            }
             if ("numeric() identity".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "numeric";
             } else if ("decimal() identity".equalsIgnoreCase(columnTypeName)) {
@@ -407,12 +417,21 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
                         .append("WHERE TABLE_SCHEMA = ?\n")
                         .append("AND TABLE_NAME = ?\n")
                         .append("AND COLUMN_NAME = ?");
+                String catalogName = column.getSchema() == null ? null
+                        : StringUtil.trimToNull(column.getSchema().getCatalogName());
+                if (catalogName == null && column.getSchema() != null) {
+                    catalogName = StringUtil.trimToNull(column.getSchema().getName());
+                }
+                if (catalogName == null) {
+                    catalogName = database.getDefaultCatalogName();
+                }
                 String enumValue = Scope.getCurrentScope().getSingleton(ExecutorService.class)
                         .getExecutor("jdbc", database)
-                        .queryForObject(new RawParameterizedSqlStatement(sql.toString(), column.getSchema().getName(), column.getRelation().getName(), column.getName()), String.class);
+                        .queryForObject(new RawParameterizedSqlStatement(sql.toString(), catalogName, column.getRelation().getName(), column.getName()), String.class);
 
-                enumValue = enumValue.replace("enum(", "ENUM(");
-                enumValue = enumValue.replace("set(", "SET(");
+                // Normalize only the type keyword, never text inside quoted members.
+                enumValue = enumValue.replaceFirst("^enum\\(", "ENUM(");
+                enumValue = enumValue.replaceFirst("^set\\(", "SET(");
 
                 return new DataType(enumValue);
             } catch (DatabaseException e) {
@@ -439,6 +458,8 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
             if ((decimalDigits != null) && decimalDigits.equals(0)) {
                 if (dataType == Types.TIME && database instanceof AbstractPostgresDatabase) {
                     //that is allowed
+                } else if (database instanceof MSSQLDatabase && "datetime2".equalsIgnoreCase(columnTypeName)) {
+                    // Zero fractional precision is explicit; omitting it would default to seven.
                 } else {
                     decimalDigits = null;
                 }
