@@ -39,11 +39,35 @@ class UtilMutationKiller2Test extends Specification {
         TableOutput.computeMaxWidths([["a", null], [null, "bb"]]) == [1, 2]
     }
 
-    def "local host helpers return usable values"() {
-        expect:
-        NetUtil.getLocalHostAddress() != null
-        NetUtil.getLocalHostName() != null && !NetUtil.getLocalHostName().isEmpty()
-        NetUtil.isIPV4Compatible() == (NetUtil.getLocalHostAddress().contains("."))
+    def "local host helpers use the cached local address deterministically"() {
+        given:
+        def localHostField = NetUtil.getDeclaredField("localHost")
+        localHostField.accessible = true
+        def hostNameField = NetUtil.getDeclaredField("hostName")
+        hostNameField.accessible = true
+        def previousHost = localHostField.get(null)
+        def previousName = hostNameField.get(null)
+        def ipv4 = java.net.InetAddress.getByAddress("localhost", [127, 0, 0, 1] as byte[])
+        def ipv6 = java.net.InetAddress.getByAddress("localhost", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] as byte[])
+
+        when:
+        localHostField.set(null, ipv4)
+        hostNameField.set(null, null)
+        def address = NetUtil.getLocalHostAddress()
+        def name = NetUtil.getLocalHostName()
+        def ipv4Compatible = NetUtil.isIPV4Compatible()
+        localHostField.set(null, ipv6)
+        def ipv6Compatible = NetUtil.isIPV4Compatible()
+
+        then:
+        address == "127.0.0.1"
+        name == "localhost"
+        ipv4Compatible
+        !ipv6Compatible
+
+        cleanup:
+        localHostField.set(null, previousHost)
+        hostNameField.set(null, previousName)
     }
 
     @Unroll
@@ -81,7 +105,7 @@ class UtilMutationKiller2Test extends Specification {
 
     def "md5 stream handles larger payloads"() {
         given:
-        def payload = ("b" * 10000).getBytes("UTF-8")
+        def payload = ("b" * 50000).getBytes("UTF-8")
 
         expect:
         MD5Util.computeMD5(new ByteArrayInputStream(payload)) == MD5Util.computeMD5(new String(payload, "UTF-8"))

@@ -104,16 +104,15 @@ class StringUtilEdgeCoverageTest extends Specification {
         def result = StringUtil.processMultiLineSQL(sql, stripComments, splitStatements, endDelimiter)
 
         then:
-        result.length == expectedLength
-        result.every { it == it.trim() && !it.isEmpty() }
+        result as List == expected
 
         where:
-        sql                                      | stripComments | splitStatements | endDelimiter | expectedLength
-        "select 1;"                              | false         | true            | ";"          | 1
-        "select 1;\nselect 2;"                   | false         | true            | ";"          | 2
-        "select 1 -- comment\n;"                 | true          | true            | ";"          | 1
-        "select 1 /* comment */;"                | false         | true            | ";"          | 1
-        "select 1"                               | false         | false           | null         | 1
+        sql                                      | stripComments | splitStatements | endDelimiter | expected
+        "select 1;"                              | false         | true            | ";"          | ["select 1"]
+        "select 1;\nselect 2;"                   | false         | true            | ";"          | ["select 1", "select 2"]
+        "select 1 -- comment\n;"                 | true          | true            | ";"          | ["select 1"]
+        "select 1 /* comment */;"                | false         | true            | ";"          | ["select 1 /* comment */"]
+        "select 1"                               | false         | false           | null         | ["select 1"]
     }
 
     def "wrap keeps long words but wraps on spaces"() {
