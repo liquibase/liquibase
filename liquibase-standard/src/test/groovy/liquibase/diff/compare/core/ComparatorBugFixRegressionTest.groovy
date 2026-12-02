@@ -34,6 +34,7 @@ class ComparatorBugFixRegressionTest extends Specification {
 
         then:
         new DefaultDatabaseObjectComparator().hash(table, database, chain)[0] == "id"
+        new DefaultDatabaseObjectComparator().hash(new Table().setName("\u0131d"), database, chain)[0] == "id"
         new PrimaryKeyComparator().hash(primaryKey, database, chain)[0] == "id"
         new IndexComparator().hash(index, database, chain)[0] == "id"
         new UniqueConstraintComparator().hash(uniqueConstraint, database, chain)[0] == "id"
