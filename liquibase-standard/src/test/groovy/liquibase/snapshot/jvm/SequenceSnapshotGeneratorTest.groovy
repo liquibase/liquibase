@@ -25,12 +25,11 @@ class SequenceSnapshotGeneratorTest extends Specification {
 
         when:
         SqlStatement sqlStatement = sequenceSnapshotGenerator.getSelectSequenceStatement(schema, database)
-        String sql = ((RawParameterizedSqlStatement) sqlStatement).getSql()
+        def parameters = ((RawParameterizedSqlStatement) sqlStatement).getParameters()
 
         then:
-        String ownerEqualsClause = "SEQUENCE_OWNER = "
-        String actualSequenceOwner = sql.substring(sql.indexOf(ownerEqualsClause) + ownerEqualsClause.size() + 1, sql.length() - 1)
-        actualSequenceOwner == expectedSequenceOwner
+        parameters.size() == 1
+        parameters[0] == expectedSequenceOwner
 
         where:
         changesetCatalog | expectedSequenceOwner
