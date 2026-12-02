@@ -18,6 +18,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.*;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ResultSetCache {
@@ -77,7 +78,7 @@ public class ResultSetCache {
                     if (bulkQueried && resultSetExtractor.bulkContainsSchema(schemaKey)) {
                         String rowSchema = CatalogAndSchema.CatalogAndSchemaCase.ORIGINAL_CASE.
                                 equals(resultSetExtractor.database.getSchemaAndCatalogCase())?resultSetExtractor.getSchemaKey(row):
-                                resultSetExtractor.getSchemaKey(row).toLowerCase();
+                                resultSetExtractor.getSchemaKey(row).toLowerCase(Locale.US);
                         cache = cacheBySchema.computeIfAbsent(rowSchema, k -> new HashMap<>());
                     }
                     if (!cache.containsKey(rowKey)) {
@@ -172,14 +173,14 @@ public class ResultSetCache {
                         equals(database.getSchemaAndCatalogCase())) {
                     return (catalog + "." + schema);
                 }
-                return (catalog + "." + schema).toLowerCase();
+                return (catalog + "." + schema).toLowerCase(Locale.US);
             } else {
                 if ((catalog == null) && (schema != null)) {
                     if (CatalogAndSchema.CatalogAndSchemaCase.ORIGINAL_CASE.
                             equals(database.getSchemaAndCatalogCase())) {
                         return schema;
                     }
-                    return schema.toLowerCase();
+                    return schema.toLowerCase(Locale.US);
                 } else {
                     if (catalog == null) {
                         return "all";
@@ -188,7 +189,7 @@ public class ResultSetCache {
                             equals(database.getSchemaAndCatalogCase())) {
                         return catalog;
                     }
-                    return catalog.toLowerCase();
+                    return catalog.toLowerCase(Locale.US);
                 }
             }
         }
@@ -200,7 +201,7 @@ public class ResultSetCache {
                 return key;
             }
             if (!database.isCaseSensitive()) {
-                return key.toLowerCase();
+                return key.toLowerCase(Locale.US);
             }
             return key;
         }
