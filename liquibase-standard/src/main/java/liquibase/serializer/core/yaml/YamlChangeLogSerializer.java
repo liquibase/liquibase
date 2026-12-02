@@ -55,7 +55,11 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
         if (changeLogFile.exists() && changeLogFile.length() > 0) {
             try (Reader reader = new InputStreamReader(new FileInputStream(changeLogFile),
                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue())) {
-                root = yaml.load(reader);
+                Object loaded = yaml.load(reader);
+                if (loaded != null && !(loaded instanceof Map)) {
+                    throw new IOException("Changelog " + changeLogFile + " must contain a map at the root");
+                }
+                root = (Map<String, Object>) loaded;
             }
         } else {
             root = new LinkedHashMap<>();

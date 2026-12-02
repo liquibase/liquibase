@@ -42,7 +42,11 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
     @Override
     public void append(ChangeSet changeSet, File changeLogFile) throws IOException {
         Map<String, Object> root = readChangeLogRoot(changeLogFile);
-        List<Object> children = (List<Object>) root.get("databaseChangeLog");
+        Object childrenValue = root.get("databaseChangeLog");
+        if (childrenValue != null && !(childrenValue instanceof List)) {
+            throw new IOException("Changelog " + changeLogFile + " has a non-list databaseChangeLog value");
+        }
+        List<Object> children = (List<Object>) childrenValue;
         if (children == null) {
             children = new ArrayList<>();
             root.put("databaseChangeLog", children);
@@ -56,12 +60,15 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
         if (value == null) {
             return "null";
         }
+        if (value instanceof BigDecimal) {
+            return ((BigDecimal) value).toPlainString();
+        }
         if (value instanceof Number) {
-            try {
-                return new BigDecimal(value.toString()).toPlainString();
-            } catch (NumberFormatException e) {
-                return "\"" + escapeJson(value.toString()) + "\"";
+            String number = value.toString();
+            if (number.matches("0[0-9]+")) {
+                return new BigDecimal(number).toPlainString();
             }
+            return number;
         }
         if (value instanceof Boolean) {
             return value.toString();
