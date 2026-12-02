@@ -274,7 +274,7 @@ public class AddColumnGenerator extends AbstractSqlGenerator<AddColumnStatement>
                     refColName = ((ForeignKeyConstraint) constraint).getReferencedColumnNames();
                 }
 
-                if (refSchemaName == null && refTableName.indexOf(".") > 0) {
+                if (refSchemaName == null && refTableName != null && refTableName.indexOf(".") > 0) {
                     refSchemaName = refTableName.split("\\.")[0];
                     refTableName = refTableName.split("\\.")[1];
                 }
