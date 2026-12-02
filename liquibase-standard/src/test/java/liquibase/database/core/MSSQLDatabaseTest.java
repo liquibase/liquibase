@@ -142,6 +142,12 @@ public class MSSQLDatabaseTest extends AbstractJdbcDatabaseTest {
         assertEquals("MySchema.[MyUDT]", database.escapeDataTypeName("MySchema.[MyUDT]"));
         assertEquals("[MySchema].MyUDT", database.escapeDataTypeName("[MySchema].MyUDT"));
         assertEquals("[MySchema].[MyUDT]", database.escapeDataTypeName("[MySchema].[MyUDT]"));
+        assertEquals("[custom.types].OrderCode", database.escapeDataTypeName("[custom.types].OrderCode"));
+        assertEquals("[custom.types].[Order.Code]", database.escapeDataTypeName("[custom.types].[Order.Code]"));
+        assertEquals("[custom]].types].[Order.Code]", database.escapeDataTypeName("[custom]].types].[Order.Code]"));
+        assertEquals("[Order.Code]", database.escapeDataTypeName("[Order.Code]"));
+        assertEquals("\"custom.types\".\"Order.Code\"", database.escapeDataTypeName("\"custom.types\".\"Order.Code\""));
+        assertEquals("\"custom\"\".types\".OrderCode", database.escapeDataTypeName("\"custom\"\".types\".OrderCode"));
     }
 
     @Test

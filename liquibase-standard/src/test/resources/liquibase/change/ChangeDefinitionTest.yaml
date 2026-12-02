@@ -185,9 +185,8 @@ addNotNullConstraint: |
     Description: Name of the database catalog
     Supported: all
   columnDataType string 
-    Description: Current data type of the column
+    Description: Current data type of the column. If omitted, it is read from the database when required. Specify explicitly for offline SQL generation or when the column does not yet exist.
     Supported: all
-    Required For: informix,mariadb,mssql,mysql
   columnName string 
     Description: Name of the column to add the constraint to
     Supported: all
@@ -614,9 +613,8 @@ dropNotNullConstraint: |
     Description: Name of the database catalog
     Supported: all
   columnDataType string 
-    Description: Current data type of the column
+    Description: Current data type of the column. If omitted, it is read from the database when required. Specify explicitly for offline SQL generation or when the column does not yet exist.
     Supported: all
-    Required For: informix,mariadb,mssql,mysql
   columnName string 
     Description: Name of the column to drop the constraint from
     Supported: all

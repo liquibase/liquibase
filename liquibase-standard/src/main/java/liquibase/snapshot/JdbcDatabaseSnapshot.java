@@ -717,6 +717,8 @@ public class JdbcDatabaseSnapshot extends DatabaseSnapshot {
                         "CASE WHEN c.is_identity = 'true' THEN 'YES' ELSE 'NO' END as IS_AUTOINCREMENT, " +
                         "{REMARKS_COLUMN_PLACEHOLDER}" +
                         "t.name AS TYPE_NAME, " +
+                        "type_schema.name AS TYPE_SCHEMA, " +
+                        "t.is_user_defined AS IS_USER_DEFINED, " +
                         "dc.name as COLUMN_DEF_NAME, " +
                         "dc.definition as COLUMN_DEF, " +
                         // data type mapping from https://msdn.microsoft.com/en-us/library/ms378878(v=sql.110).aspx
@@ -764,6 +766,7 @@ public class JdbcDatabaseSnapshot extends DatabaseSnapshot {
                         "c.is_computed as IS_COMPUTED " +
                         "FROM " + databasePrefix + "sys.columns c " +
                         "inner join " + databasePrefix + "sys.types t on c.user_type_id=t.user_type_id " +
+                        "inner join " + databasePrefix + "sys.schemas type_schema on t.schema_id=type_schema.schema_id " +
                         "{REMARKS_JOIN_PLACEHOLDER}" +
                         "left outer join " + databasePrefix + "sys.default_constraints dc on dc.parent_column_id = c.column_id AND dc.parent_object_id=c.object_id AND type_desc='DEFAULT_CONSTRAINT' " +
                         "WHERE object_schema_name(c.object_id" + dbIdParam + ")='" + ((AbstractJdbcDatabase) database).getJdbcSchemaName(catalogAndSchema) + "'";
