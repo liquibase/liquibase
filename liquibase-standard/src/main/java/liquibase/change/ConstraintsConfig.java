@@ -174,7 +174,10 @@ public class ConstraintsConfig extends AbstractLiquibaseSerializable implements 
     }
 
     /**
-     * Returns the check constraint to use on this column. Returns null if not specified
+     * Returns the configured check constraint, or null if not specified.
+     * The standard addColumn and createTable change types do not support this attribute and reject it during validation.
+     * Use the sql change type with database-specific CHECK constraint SQL, or the addCheckConstraint change type
+     * in Liquibase Secure on supported databases.
      */
     public String getCheckConstraint() {
         return checkConstraint;
