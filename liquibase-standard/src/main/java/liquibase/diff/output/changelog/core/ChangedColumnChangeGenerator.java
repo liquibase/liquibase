@@ -272,6 +272,8 @@ public class ChangedColumnChangeGenerator extends AbstractChangeGenerator implem
                             } else {
                                 change.setDefaultValueComputed(((DatabaseFunction) value));
                             }
+                        } else {
+                            change.setDefaultValue(value.toString());
                         }
                     }
                 } else if (value instanceof Date) {
