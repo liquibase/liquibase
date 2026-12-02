@@ -588,7 +588,8 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
         }
 
         if (database instanceof SybaseASADatabase) {
-            String defaultValue = (String) columnMetadataResultSet.get(COLUMN_DEF_COL);
+            Object defaultValueObject = columnMetadataResultSet.get(COLUMN_DEF_COL);
+            String defaultValue = defaultValueObject == null ? null : defaultValueObject.toString();
             if (defaultValue != null) {
                 // SQL Anywhere returns `CURRENT DATE` (without underscore), which no other RDBMS would understand
                defaultValue = defaultValue.replaceAll("(?i)\\bCURRENT\\s+DATE\\b", "{fn CURDATE()}");
