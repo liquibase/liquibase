@@ -277,7 +277,7 @@ public class ObjectUtil {
         try {
             if (Enum.class.isAssignableFrom(targetClass)) {
                 try {
-                    return (T) Enum.valueOf((Class<Enum>) targetClass, object.toString().toUpperCase());
+                    return (T) Enum.valueOf((Class<Enum>) targetClass, object.toString().toUpperCase(java.util.Locale.ENGLISH));
                 } catch (Exception e) {
                     SortedSet<String> values = new TreeSet<>();
                     for (Enum value : ((Class<Enum>) targetClass).getEnumConstants()) {
