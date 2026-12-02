@@ -27,7 +27,14 @@ public final class DefaultDatabaseObjectComparator implements DatabaseObjectComp
         if (name == null) {
             name = "null";
         }
-        return new String[] {name.toLowerCase(Locale.US)};
+        return new String[] {caseFold(name)};
+    }
+
+    private String caseFold(String value) {
+        StringBuilder folded = new StringBuilder(value.length());
+        value.codePoints().forEach(codePoint ->
+                folded.appendCodePoint(Character.toLowerCase(Character.toUpperCase(codePoint))));
+        return folded.toString();
     }
 
     @Override
