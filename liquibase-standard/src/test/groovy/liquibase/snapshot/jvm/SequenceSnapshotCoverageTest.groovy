@@ -42,7 +42,7 @@ class SequenceSnapshotCoverageTest extends Specification {
     def "oracle sequence query uses the default catalog when absent"() {
         given:
         def database = new OracleDatabase()
-        database.setDefaultCatalogName("default_cat")
+        database.setDefaultCatalogName("DEFAULT_CAT")
 
         when:
         def statement = new SequenceSnapshotGenerator().getSelectSequenceStatement(new Schema(null, "schema"), database)
