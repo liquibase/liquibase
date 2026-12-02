@@ -12,6 +12,7 @@ import liquibase.structure.core.DataType;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 public final class DefaultDatabaseObjectComparator implements DatabaseObjectComparator {
@@ -26,7 +27,7 @@ public final class DefaultDatabaseObjectComparator implements DatabaseObjectComp
         if (name == null) {
             name = "null";
         }
-        return new String[] {name.toLowerCase()};
+        return new String[] {name.toLowerCase(Locale.US)};
     }
 
     @Override
