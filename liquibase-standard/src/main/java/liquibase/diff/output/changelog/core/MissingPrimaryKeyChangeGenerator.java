@@ -50,6 +50,9 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
         List<Change> returnList = new ArrayList<>();
 
         PrimaryKey pk = (PrimaryKey) missingObject;
+        if (pk.getTable() == null) {
+            return null;
+        }
 
         AddPrimaryKeyChange change = createAddPrimaryKeyChange();
         change.setTableName(pk.getTable().getName());
