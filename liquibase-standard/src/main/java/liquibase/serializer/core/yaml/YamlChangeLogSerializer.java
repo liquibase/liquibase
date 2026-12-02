@@ -40,7 +40,11 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
     public void append(ChangeSet changeSet, File changeLogFile) throws IOException {
         Map<String, Object> root = readChangeLogRoot(changeLogFile);
 
-        List<Object> children = (List<Object>) root.get("databaseChangeLog");
+        Object childrenValue = root.get("databaseChangeLog");
+        if (childrenValue != null && !(childrenValue instanceof List)) {
+            throw new IOException("Changelog " + changeLogFile + " has a non-list databaseChangeLog value");
+        }
+        List<Object> children = (List<Object>) childrenValue;
         if (children == null) {
             children = new ArrayList<>();
             root.put("databaseChangeLog", children);

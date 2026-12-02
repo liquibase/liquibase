@@ -63,6 +63,10 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
         if (value instanceof BigDecimal) {
             return ((BigDecimal) value).toPlainString();
         }
+        if ((value instanceof Double && !Double.isFinite((Double) value))
+                || (value instanceof Float && !Float.isFinite((Float) value))) {
+            throw new IllegalArgumentException("Non-finite number cannot be serialized as JSON: " + value);
+        }
         if (value instanceof Number) {
             String number = value.toString();
             if (number.matches("0[0-9]+")) {
