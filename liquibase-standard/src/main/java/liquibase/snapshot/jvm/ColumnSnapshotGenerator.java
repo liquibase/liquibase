@@ -411,10 +411,12 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
                         .getExecutor("jdbc", database)
                         .queryForObject(new RawParameterizedSqlStatement(sql.toString(), column.getSchema().getName(), column.getRelation().getName(), column.getName()), String.class);
 
-                enumValue = enumValue.replace("enum(", "ENUM(");
-                enumValue = enumValue.replace("set(", "SET(");
+                if (enumValue != null) {
+                    enumValue = enumValue.replace("enum(", "ENUM(");
+                    enumValue = enumValue.replace("set(", "SET(");
 
-                return new DataType(enumValue);
+                    return new DataType(enumValue);
+                }
             } catch (DatabaseException e) {
                 Scope.getCurrentScope().getLog(getClass()).warning("Error fetching enum values", e);
             }
