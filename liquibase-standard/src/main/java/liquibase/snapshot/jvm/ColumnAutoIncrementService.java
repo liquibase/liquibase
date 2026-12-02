@@ -22,6 +22,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,7 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ColumnAutoIncrementService {
 
-    private Map<String, Column.AutoIncrementInformation> autoIncrementColumns;
+    private final Map<Database, Map<String, Map<String, Column.AutoIncrementInformation>>> autoIncrementColumnsByDatabase =
+            Collections.synchronizedMap(new IdentityHashMap<>());
 
 
     /**
@@ -45,31 +48,40 @@ public class ColumnAutoIncrementService {
      * @return Map with the sequence name and auto increment details
      */
     public Map<String, Column.AutoIncrementInformation> obtainSequencesInformation(Database database, Schema schema, DatabaseSnapshot snapshot) {
-        if (autoIncrementColumns != null) {
-            return autoIncrementColumns;
-        } else {
-            autoIncrementColumns = new ConcurrentHashMap<>();
-            Executor executor = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database);
-            try {
-                String query = this.getQueryForDatabaseAndSchema(database, schema);
-                List<Map<String, ?>> rows = executor.queryForList(new RawParameterizedSqlStatement(query));
-                for (Map<String, ?> row : rows) {
-                    String schemaName = (String) row.get("SCHEMA_NAME");
-                    String tableName = (String) row.get("TABLE_NAME");
-                    String columnName = (String) row.get("COLUMN_NAME");
-                    Long startValue = (Long) row.get("START_VALUE");
-                    Long incrementBy = (Long) row.get("INCREMENT_BY");
+        String cacheKey = String.valueOf(schema.getCatalogName()) + "|" + String.valueOf(schema.getName());
+        Map<String, Map<String, Column.AutoIncrementInformation>> schemaCache;
+        synchronized (autoIncrementColumnsByDatabase) {
+            schemaCache = autoIncrementColumnsByDatabase.computeIfAbsent(database, ignored -> new ConcurrentHashMap<>());
+        }
+        Map<String, Column.AutoIncrementInformation> cached = schemaCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
 
-                    Column.AutoIncrementInformation info = new Column.AutoIncrementInformation(startValue, incrementBy);
-                    autoIncrementColumns.put(String.format("%s.%s.%s", schemaName, tableName, columnName), info);
-                }
-                snapshot.setScratchData("autoIncrementColumns", autoIncrementColumns);
-            } catch (DatabaseException e) {
-                Scope.getCurrentScope().getLog(getClass()).info("Could not read identity information", e);
-            } catch (LiquibaseException e) {
-                Scope.getCurrentScope().getLog(getClass()).fine(e.getMessage());
-                return autoIncrementColumns;
+        Map<String, Column.AutoIncrementInformation> autoIncrementColumns = new ConcurrentHashMap<>();
+        Executor executor = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database);
+        try {
+            String query = this.getQueryForDatabaseAndSchema(database, schema);
+            List<Map<String, ?>> rows = executor.queryForList(new RawParameterizedSqlStatement(query));
+            for (Map<String, ?> row : rows) {
+                String schemaName = (String) row.get("SCHEMA_NAME");
+                String tableName = (String) row.get("TABLE_NAME");
+                String columnName = (String) row.get("COLUMN_NAME");
+                Long startValue = (Long) row.get("START_VALUE");
+                Long incrementBy = (Long) row.get("INCREMENT_BY");
+
+                Column.AutoIncrementInformation info = new Column.AutoIncrementInformation(startValue, incrementBy);
+                autoIncrementColumns.put(String.format("%s.%s.%s", schemaName, tableName, columnName), info);
             }
+            schemaCache.put(cacheKey, autoIncrementColumns);
+            snapshot.setScratchData("autoIncrementColumns", autoIncrementColumns);
+        } catch (DatabaseException e) {
+            schemaCache.put(cacheKey, autoIncrementColumns);
+            Scope.getCurrentScope().getLog(getClass()).info("Could not read identity information", e);
+        } catch (LiquibaseException e) {
+            Scope.getCurrentScope().getLog(getClass()).fine(e.getMessage());
+            schemaCache.put(cacheKey, autoIncrementColumns);
+            return autoIncrementColumns;
         }
         return autoIncrementColumns;
     }
