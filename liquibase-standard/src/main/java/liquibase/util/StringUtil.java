@@ -795,10 +795,6 @@ public class StringUtil {
         }
 
         int length = string.length();
-        if (length == 1) {
-            return string;
-        }
-
         StringBuilder outString = new StringBuilder(length);
         char[] charString = string.toCharArray();
         for (int i = 0; i < charString.length; i++) {
