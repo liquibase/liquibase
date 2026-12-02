@@ -113,7 +113,10 @@ public abstract class JdbcSnapshotGenerator implements SnapshotGenerator {
             objectName = objectName.trim();
         }
         if (database instanceof AbstractPostgresDatabase) {
-            return objectName.replaceAll("\"", "");
+            if (objectName.length() >= 2 && objectName.startsWith("\"") && objectName.endsWith("\"")) {
+                objectName = objectName.substring(1, objectName.length() - 1).replace("\"\"", "\"");
+            }
+            return objectName;
         }
         return objectName;
     }
