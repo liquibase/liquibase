@@ -345,10 +345,12 @@ public class MSSQLDatabase extends AbstractJdbcDatabase {
             return super.isSystemObject(example);
         }
 
-        if ((example instanceof Table) && "sys".equals(example.getSchema().getName())) {
+        String schemaName = example.getSchema().getName();
+        boolean sysSchema = isCaseSensitive() ? "sys".equals(schemaName) : "sys".equalsIgnoreCase(schemaName);
+        if ((example instanceof Table) && sysSchema) {
             return true;
         }
-        if ((example instanceof View) && "sys".equals(example.getSchema().getName())) {
+        if ((example instanceof View) && sysSchema) {
             return true;
         }
         return super.isSystemObject(example);
