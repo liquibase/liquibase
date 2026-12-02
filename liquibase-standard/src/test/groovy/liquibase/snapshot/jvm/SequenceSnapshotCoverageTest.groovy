@@ -45,10 +45,11 @@ class SequenceSnapshotCoverageTest extends Specification {
         database.setDefaultCatalogName("default_cat")
 
         when:
-        def sql = new SequenceSnapshotGenerator().getSelectSequenceStatement(new Schema(null, "schema"), database).sql
+        def statement = new SequenceSnapshotGenerator().getSelectSequenceStatement(new Schema(null, "schema"), database)
 
         then:
-        sql.contains("SEQUENCE_OWNER = 'DEFAULT_CAT'")
+        statement.sql.contains("SEQUENCE_OWNER = ?")
+        statement.parameters == ["DEFAULT_CAT"]
     }
 
     def "postgres sequence query uses current schema when schema is absent"() {
