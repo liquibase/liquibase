@@ -141,8 +141,9 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                     } else if (value instanceof byte[]) {
                         if (referenceDatabase instanceof InformixDatabase) {
                             column.setValue(new String((byte[]) value, GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()));
+                        } else {
+                            column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
                         }
-                        column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
                     } else { // fall back to simple string
                         column.setValue(value.toString());
                     }
