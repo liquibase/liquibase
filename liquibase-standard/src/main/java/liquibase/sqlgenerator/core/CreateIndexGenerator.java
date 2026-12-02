@@ -123,7 +123,11 @@ public class CreateIndexGenerator extends AbstractSqlGenerator<CreateIndexStatem
             buffer.append("CLUSTER ");
         }
 	    buffer.append(database.escapeTableName(statement.getTableCatalogName(), statement.getTableSchemaName(), statement.getTableName())).append("(");
-	    Iterator<AddColumnConfig> iterator = Arrays.asList(statement.getColumns()).iterator();
+	    AddColumnConfig[] statementColumns = statement.getColumns();
+	    if (statementColumns == null) {
+	        statementColumns = new AddColumnConfig[0];
+	    }
+	    Iterator<AddColumnConfig> iterator = Arrays.asList(statementColumns).iterator();
         List <AddColumnConfig> includedColumns = new LinkedList<>();
 	    if(database instanceof MSSQLDatabase) {
 	        List <AddColumnConfig> normalColumns = new LinkedList<>();
