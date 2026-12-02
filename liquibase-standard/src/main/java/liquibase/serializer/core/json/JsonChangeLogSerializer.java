@@ -73,6 +73,9 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
         if (value instanceof Boolean) {
             return value.toString();
         }
+        if (value instanceof java.util.Date) {
+            return "\"" + escapeJson(new liquibase.util.ISODateFormat().format((java.util.Date) value)) + "\"";
+        }
         if (value instanceof Map) {
             StringBuilder mapJson = new StringBuilder("{");
             boolean first = true;
