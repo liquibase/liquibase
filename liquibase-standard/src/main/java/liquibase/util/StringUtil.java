@@ -595,6 +595,16 @@ public class StringUtil {
                 out.append("&#");
                 out.append(Integer.toString(c, 10));
                 out.append(';');
+            } else if (c == '&') {
+                out.append("&amp;");
+            } else if (c == '<') {
+                out.append("&lt;");
+            } else if (c == '>') {
+                out.append("&gt;");
+            } else if (c == '"') {
+                out.append("&quot;");
+            } else if (c == '\'') {
+                out.append("&#39;");
             } else {
                 out.append(c);
             }
