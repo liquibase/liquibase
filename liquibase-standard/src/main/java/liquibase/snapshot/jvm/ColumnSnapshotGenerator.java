@@ -545,7 +545,7 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
             }
 
             Object columnDef = columnMetadataResultSet.get(COLUMN_DEF_COL);
-            if ("CHAR".equalsIgnoreCase(columnInfo.getType().getTypeName()) && (columnDef instanceof String) && !
+            if ((columnInfo.getType() != null) && "CHAR".equalsIgnoreCase(columnInfo.getType().getTypeName()) && (columnDef instanceof String) && !
                     ((String) columnDef).startsWith("'") && !((String) columnDef).endsWith("'")) {
                 return new DatabaseFunction((String) columnDef);
             }
