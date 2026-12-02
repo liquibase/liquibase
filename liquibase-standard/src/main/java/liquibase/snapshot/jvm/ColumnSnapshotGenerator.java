@@ -559,7 +559,7 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
 
             Object defaultValue = columnMetadataResultSet.get(COLUMN_DEF_COL);
             if ((defaultValue instanceof String)) {
-                String lowerCaseDefaultValue = ((String) defaultValue).toLowerCase();
+                String lowerCaseDefaultValue = ((String) defaultValue).toLowerCase(Locale.ENGLISH);
                 if (lowerCaseDefaultValue.contains("iseq$$") && lowerCaseDefaultValue.endsWith(".nextval")) {
                     columnMetadataResultSet.set(COLUMN_DEF_COL, null);
                 }
