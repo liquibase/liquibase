@@ -8,7 +8,7 @@ class MSSQLSystemObjectCaseBugFixRegressionTest extends Specification {
 
     def "case-sensitive servers do not treat a user SYS schema as system"() {
         given:
-        def database = Mock(MSSQLDatabase) { isCaseSensitive() >> true }
+        def database = Spy(MSSQLDatabase) { isCaseSensitive() >> true }
         def table = new Table("cat", "SYS", "my_table")
 
         expect:

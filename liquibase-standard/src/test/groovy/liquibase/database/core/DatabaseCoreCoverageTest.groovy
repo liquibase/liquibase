@@ -37,7 +37,7 @@ class DatabaseCoreCoverageTest extends Specification {
 
         then:
         pk.endsWith("_pkey")
-        pk.getBytes("UTF-8").length <= 64
+        pk.getBytes("UTF-8").length <= 63
 
         where:
         length << [1, 20, 60, 61, 62, 70]
