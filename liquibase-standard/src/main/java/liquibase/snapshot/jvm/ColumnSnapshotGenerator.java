@@ -387,10 +387,10 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
         }
 
         if (database instanceof FirebirdDatabase) {
-            if ("BLOB SUB_TYPE 0".equals(columnTypeName)) {
+            if ("BLOB SUB_TYPE 0".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "BLOB";
             }
-            if ("BLOB SUB_TYPE 1".equals(columnTypeName)) {
+            if ("BLOB SUB_TYPE 1".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "CLOB";
             }
         }
