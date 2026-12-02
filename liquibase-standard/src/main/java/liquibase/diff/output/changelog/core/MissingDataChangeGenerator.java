@@ -144,7 +144,7 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
                             byte[] bytes = (byte[]) value;
                             String decoded = new String(bytes, encoding);
-                            if (java.util.Arrays.equals(bytes, decoded.getBytes(encoding))) {
+                            if (java.util.Arrays.equals(bytes, decoded.getBytes(encoding)) && decoded.indexOf('\u0000') < 0) {
                                 column.setValue(decoded);
                             } else {
                                 column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
