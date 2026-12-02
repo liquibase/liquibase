@@ -140,7 +140,15 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                         column.setValueDate((Date) value);
                     } else if (value instanceof byte[]) {
                         if (referenceDatabase instanceof InformixDatabase) {
-                            column.setValue(new String((byte[]) value, GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()));
+                            java.nio.charset.Charset encoding = java.nio.charset.Charset.forName(
+                                    GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
+                            byte[] bytes = (byte[]) value;
+                            String decoded = new String(bytes, encoding);
+                            if (java.util.Arrays.equals(bytes, decoded.getBytes(encoding))) {
+                                column.setValue(decoded);
+                            } else {
+                                column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
+                            }
                         } else {
                             column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
                         }

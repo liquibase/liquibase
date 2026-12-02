@@ -272,6 +272,15 @@ public class ChangedColumnChangeGenerator extends AbstractChangeGenerator implem
                             } else {
                                 change.setDefaultValueComputed(((DatabaseFunction) value));
                             }
+                        } else if (value instanceof String) {
+                            String stringValue = value.toString();
+                            if ("true".equalsIgnoreCase(stringValue) || "1".equals(stringValue)) {
+                                change.setDefaultValueBoolean(true);
+                            } else if ("false".equalsIgnoreCase(stringValue) || "0".equals(stringValue)) {
+                                change.setDefaultValueBoolean(false);
+                            } else {
+                                change.setDefaultValue(stringValue);
+                            }
                         } else {
                             change.setDefaultValue(value.toString());
                         }

@@ -1,6 +1,7 @@
 package liquibase.diff.output.changelog.core
 
 import liquibase.change.core.AddDefaultValueChange
+import liquibase.database.core.H2Database
 import liquibase.database.core.MockDatabase
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
@@ -30,6 +31,8 @@ class ChangedColumnChangeGeneratorBugFixRegressionTest extends Specification {
 
         then:
         changes.size() == 1
-        ((AddDefaultValueChange) changes[0]).defaultValue == "true"
+        def change = (AddDefaultValueChange) changes[0]
+        change.defaultValueBoolean == true
+        !change.validate(new H2Database()).hasErrors()
     }
 }
