@@ -180,6 +180,9 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
         includeObjects = extractColumnInfo(includeObjects);
         boolean withExcludeOnly = Objects.nonNull(excludeObjects);
         boolean withIncludeOnly = Objects.nonNull(includeObjects);
+        if (withExcludeOnly && withIncludeOnly) {
+            throw new IllegalArgumentException("Cannot specify both excludeObjects and includeObjects");
+        }
         Pattern pattern = null;
 
         if (withExcludeOnly) {
