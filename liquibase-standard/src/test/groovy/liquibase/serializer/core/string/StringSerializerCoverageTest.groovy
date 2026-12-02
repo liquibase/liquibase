@@ -45,7 +45,7 @@ class StringSerializerCoverageTest extends Specification {
         then:
         out.startsWith("changeSet:")
         out.contains("tableName=\"t\"")
-        !out.contains(",\n]")
+        !(out =~ /,\s*(\]|\})/)
     }
 
     def "field filter can exclude fields"() {

@@ -19,7 +19,7 @@ class StringChangeLogSerializerBugFixRegressionTest extends Specification {
         def serialized = new StringChangeLogSerializer().serialize(changeSet, true)
 
         then:
-        !serialized.contains(",\n]")
-        !serialized.contains(",\n}")
+        !(serialized =~ /,\s*(\]|\})/)
+        !(serialized =~ /,\s*(\]|\})/)
     }
 }
