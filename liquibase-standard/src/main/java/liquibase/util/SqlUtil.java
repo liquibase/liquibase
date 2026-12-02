@@ -74,8 +74,40 @@ public abstract class SqlUtil {
      * @return the parsed literal, a {@link DatabaseFunction} for a SQL expression, or {@code null}
      *         when the default represents no value
      */
+    private static boolean startsAndEndsWithSingleQuotes(String value) {
+        return value.length() >= 2 && value.startsWith("'") && value.endsWith("'");
+    }
+
+    private static boolean isEscapedQuoteOnly(String literal) {
+        for (int i = 0; i < literal.length(); i++) {
+            if (literal.charAt(i) == '\'') {
+                if (i + 1 >= literal.length() || literal.charAt(i + 1) != '\'') {
+                    return false;
+                }
+                i++;
+            }
+        }
+        return true;
+    }
+
     public static Object parseValue(Database database, Object val, DataType type) {
         if (!(val instanceof String)) {
+            return val;
+        }
+        String stringVal = (String) val;
+        if (type == null) {
+            if (!stringVal.isEmpty() && (database instanceof OracleDatabase)) {
+                if (startsAndEndsWithSingleQuotes(stringVal)) {
+                    String literal = stringVal.substring(1, stringVal.length() - 1);
+                    if (literal.indexOf('\'') < 0 || literal.contains("''") && isEscapedQuoteOnly(literal)) {
+                        return literal.replace("''", "'");
+                    }
+                }
+                if (stringVal.matches("[+-]?\\d+(\\.\\d+)?")) {
+                    return new java.math.BigDecimal(stringVal);
+                }
+                return new DatabaseFunction(stringVal);
+            }
             return val;
         }
 
@@ -86,7 +118,6 @@ public abstract class SqlUtil {
 
         LiquibaseDataType liquibaseDataType = DataTypeFactory.getInstance().from(type, database);
 
-        String stringVal = (String) val;
         if (stringVal.isEmpty()) {
             if (liquibaseDataType instanceof CharType) {
                 return "";
