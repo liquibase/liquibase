@@ -12,6 +12,7 @@
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
         <sonar.coverage.jacoco.xmlReportPaths>../target/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <argLine></argLine>
         <lombok.version>1.18.48</lombok.version>
     </properties>
 
