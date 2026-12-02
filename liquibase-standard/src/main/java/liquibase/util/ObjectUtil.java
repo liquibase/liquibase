@@ -246,6 +246,17 @@ public class ObjectUtil {
     /**
     * Converts the given object to the targetClass
     */
+    private static Long parseIntegral(String value) {
+        int start = 0;
+        if (value.startsWith("+") || value.startsWith("-")) {
+            start = 1;
+        }
+        if ((value.length() > start + 1) && (value.charAt(start) == '0') && Character.isDigit(value.charAt(start + 1))) {
+            return Long.valueOf(value);
+        }
+        return Long.decode(value);
+    }
+
     public static <T> T convert(Object object, Class<T> targetClass) throws IllegalArgumentException {
         return convert(object, targetClass, null);
     }
@@ -328,13 +339,25 @@ public class ObjectUtil {
                         string = "0";
                     }
                     if (targetClass.equals(Byte.class)) {
-                        return (T) Byte.decode(string);
+                        long parsed = parseIntegral(string);
+                        if (parsed < Byte.MIN_VALUE || parsed > Byte.MAX_VALUE) {
+                            raiseOverflowException(parsed, targetClass);
+                        }
+                        return (T) Byte.valueOf((byte) parsed);
                     } else if (targetClass.equals(Short.class)) {
-                        return (T) Short.decode(string);
+                        long parsed = parseIntegral(string);
+                        if (parsed < Short.MIN_VALUE || parsed > Short.MAX_VALUE) {
+                            raiseOverflowException(parsed, targetClass);
+                        }
+                        return (T) Short.valueOf((short) parsed);
                     } else if (targetClass.equals(Integer.class)) {
-                        return (T) Integer.decode(string);
+                        long parsed = parseIntegral(string);
+                        if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
+                            raiseOverflowException(parsed, targetClass);
+                        }
+                        return (T) Integer.valueOf((int) parsed);
                     } else if (targetClass.equals(Long.class)) {
-                        return (T) Long.decode(string);
+                        return (T) Long.valueOf(parseIntegral(string));
                     } else if (targetClass.equals(Float.class)) {
                         return (T) Float.valueOf(string);
                     } else if (targetClass.equals(Double.class)) {
