@@ -6,6 +6,7 @@ import liquibase.change.visitor.ChangeVisitor;
 import liquibase.database.Database;
 import liquibase.database.core.DB2Database;
 import liquibase.database.core.MySQLDatabase;
+import liquibase.exception.ValidationErrors;
 import liquibase.parser.core.ParsedNodeException;
 import liquibase.snapshot.SnapshotGeneratorFactory;
 import liquibase.sqlgenerator.SqlGeneratorFactory;
@@ -76,6 +77,22 @@ public class AddColumnChange extends AbstractChange implements ChangeWithColumns
 
     public void removeColumn(ColumnConfig column) {
         this.columns.remove(column);
+    }
+
+    @Override
+    public ValidationErrors validate(Database database) {
+        ValidationErrors validationErrors = super.validate(database);
+        if (columns != null) {
+            for (ColumnConfig column : columns) {
+                ConstraintsConfig constraints = column.getConstraints();
+                if (constraints != null && constraints.getCheckConstraint() != null) {
+                    validationErrors.addError("constraints.checkConstraint is not supported for column '" + column.getName()
+                            + "' in addColumn. Use the sql change type with database-specific CHECK constraint SQL, "
+                            + "or the addCheckConstraint change type in Liquibase Secure on supported databases.");
+                }
+            }
+        }
+        return validationErrors;
     }
 
     @Override

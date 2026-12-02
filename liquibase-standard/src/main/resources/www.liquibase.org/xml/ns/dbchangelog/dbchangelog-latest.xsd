@@ -340,7 +340,17 @@
         <xsd:attribute name="deleteCascade" type="booleanExp"/>
         <xsd:attribute name="deferrable" type="booleanExp"/>
         <xsd:attribute name="initiallyDeferred" type="booleanExp"/>
-        <xsd:attribute name="checkConstraint" type="xsd:string"/>
+        <xsd:attribute name="checkConstraint" type="xsd:string">
+            <xsd:annotation>
+                <xsd:documentation>
+                    Not supported by the standard addColumn or createTable change types. Specifying this
+                    attribute, including an empty or whitespace-only value, causes change validation to fail.
+                    Earlier versions accepted it but did not generate a CHECK constraint. Use the sql change
+                    type with database-specific CHECK constraint SQL, or Liquibase Secure's addCheckConstraint
+                    change type on supported databases. Retained in the schema for compatibility.
+                </xsd:documentation>
+            </xsd:annotation>
+        </xsd:attribute>
         <xsd:attribute name="validateNullable" type="booleanExp"/>
         <xsd:attribute name="validateUnique" type="booleanExp"/>
         <xsd:attribute name="validatePrimaryKey" type="booleanExp"/>
