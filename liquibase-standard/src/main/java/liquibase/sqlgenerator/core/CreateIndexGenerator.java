@@ -125,7 +125,8 @@ public class CreateIndexGenerator extends AbstractSqlGenerator<CreateIndexStatem
 	    buffer.append(database.escapeTableName(statement.getTableCatalogName(), statement.getTableSchemaName(), statement.getTableName())).append("(");
 	    AddColumnConfig[] statementColumns = statement.getColumns();
 	    if (statementColumns == null) {
-	        statementColumns = new AddColumnConfig[0];
+	        throw new liquibase.exception.UnexpectedLiquibaseException(
+	                "Create index " + statement.getIndexName() + " does not specify any columns");
 	    }
 	    Iterator<AddColumnConfig> iterator = Arrays.asList(statementColumns).iterator();
         List <AddColumnConfig> includedColumns = new LinkedList<>();

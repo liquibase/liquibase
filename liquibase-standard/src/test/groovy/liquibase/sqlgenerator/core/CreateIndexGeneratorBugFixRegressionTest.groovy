@@ -14,7 +14,7 @@ class CreateIndexGeneratorBugFixRegressionTest extends Specification {
         def sql = new CreateIndexGenerator().generateSql(statement, new H2Database(), null)
 
         then:
-        sql.length == 1
-        sql[0].sql.contains("CREATE INDEX idx ON t()")
+        def error = thrown(liquibase.exception.UnexpectedLiquibaseException)
+        error.message.contains("does not specify any columns")
     }
 }

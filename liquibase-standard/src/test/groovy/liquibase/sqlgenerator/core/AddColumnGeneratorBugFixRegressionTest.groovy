@@ -1,6 +1,7 @@
 package liquibase.sqlgenerator.core
 
 import liquibase.database.core.H2Database
+import liquibase.exception.UnexpectedLiquibaseException
 import liquibase.statement.ForeignKeyConstraint
 import liquibase.statement.core.AddColumnStatement
 import spock.lang.Specification
@@ -16,7 +17,6 @@ class AddColumnGeneratorBugFixRegressionTest extends Specification {
         def sql = new AddColumnGenerator().generateSql(statement, new H2Database(), null)
 
         then:
-        noExceptionThrown()
-        sql.length > 0
+        thrown(UnexpectedLiquibaseException)
     }
 }
