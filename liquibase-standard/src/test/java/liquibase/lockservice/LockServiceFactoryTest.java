@@ -1,6 +1,7 @@
 package liquibase.lockservice;
 
 import liquibase.database.Database;
+import liquibase.database.DatabaseConnection;
 import liquibase.database.DatabaseFactory;
 import liquibase.database.core.MySQLDatabase;
 import liquibase.database.core.OracleDatabase;
@@ -20,6 +21,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * @author John Sanda
@@ -218,6 +220,77 @@ public class LockServiceFactoryTest {
     }
 
     /**
+     * Two databases sharing a connection are equal, but each one keeps its lock table in its own
+     * liquibase schema, so each must get a service bound to itself.
+     */
+    @Test
+    public void databasesSharingAConnectionGetTheirOwnLockService() {
+        LockServiceFactory factory = LockServiceFactory.getInstance();
+        factory.register(new FakeLockService());
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        PostgresDatabase schema1 = databaseOn(connection, "schema1");
+        PostgresDatabase schema2 = databaseOn(connection, "schema2");
+
+        FakeLockService service1 = (FakeLockService) factory.getLockService(schema1);
+        FakeLockService service2 = (FakeLockService) factory.getLockService(schema2);
+
+        assertSame(schema1, service1.database);
+        assertSame(schema2, service2.database);
+        assertSame(service1, factory.getLockService(schema1));
+        assertSame(service2, factory.getLockService(schema2));
+    }
+
+    /**
+     * A second database on the same connection and schema is handed the service that already holds the
+     * lock, or it would wait for a lock its own connection has.
+     */
+    @Test
+    public void databaseOnTheSameSchemaSharesTheServiceHoldingTheLock() throws Exception {
+        LockServiceFactory factory = LockServiceFactory.getInstance();
+        factory.register(new FakeLockService());
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        PostgresDatabase first = databaseOn(connection, "schema1");
+        PostgresDatabase second = databaseOn(connection, "schema1");
+
+        LockService service = factory.getLockService(first);
+        service.acquireLock();
+
+        assertSame(service, factory.getLockService(second));
+        assertTrue(factory.getLockService(second).hasChangeLogLock());
+    }
+
+    /**
+     * Cleaning up one schema's database leaves alone the lock held through the same connection in
+     * another schema.
+     */
+    @Test
+    public void resetDatabaseLeavesTheOtherSchemasOfTheConnectionAlone() throws Exception {
+        LockServiceFactory factory = LockServiceFactory.getInstance();
+        factory.register(new FakeLockService());
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        PostgresDatabase schema1 = databaseOn(connection, "schema1");
+        PostgresDatabase schema2 = databaseOn(connection, "schema2");
+        FakeLockService service1 = (FakeLockService) factory.getLockService(schema1);
+        FakeLockService service2 = (FakeLockService) factory.getLockService(schema2);
+        service1.acquireLock();
+
+        factory.resetDatabase(schema2);
+
+        assertEquals(1, service2.resetCount);
+        assertEquals(0, service1.resetCount);
+        assertSame(service1, factory.getLockService(schema1));
+        assertTrue(service1.hasChangeLogLock());
+    }
+
+    private PostgresDatabase databaseOn(DatabaseConnection connection, String liquibaseSchema) {
+        PostgresDatabase database = new PostgresDatabase();
+        database.setConnection(connection);
+        database.setLiquibaseCatalogName("catalog");
+        database.setLiquibaseSchemaName(liquibaseSchema);
+        return database;
+    }
+
+    /**
      * A LockService that can be driven without a database, and that outranks StandardLockService in
      * {@link LockServiceFactory#getLockService(Database)}'s priority-based lookup. Public with a
      * no-arg constructor because that lookup instantiates the winning candidate reflectively.
@@ -226,6 +299,13 @@ public class LockServiceFactoryTest {
 
         private boolean locked;
         private int resetCount;
+        private Database database;
+
+        @Override
+        public void setDatabase(Database database) {
+            this.database = database;
+            super.setDatabase(database);
+        }
 
         @Override
         public int getPriority() {
