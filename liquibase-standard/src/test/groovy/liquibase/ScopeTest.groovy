@@ -224,16 +224,43 @@ class ScopeTest extends Specification {
         } == null
     }
 
-    def "a custom scope manager at the root scope stays bound"() {
-        given:
-        def customManager = new SingletonScopeManager() {}
-
+    def "a scope manager set by the caller stays bound at the root scope: #description"() {
         expect:
         inUnboundThread {
-            Scope.setScopeManager(customManager)
+            Scope.setScopeManager(callerManager)
             Scope.child([key: "value"], {} as Scope.ScopedRunner)
             boundManager()
-        }.is(customManager)
+        }.is(callerManager)
+
+        where:
+        description                         | callerManager
+        "subclass of SingletonScopeManager" | new SingletonScopeManager() {}
+        "plain SingletonScopeManager"       | new SingletonScopeManager()
+    }
+
+    def "reading the current scope leaves no entry for new threads to inherit"() {
+        given: "a thread local that, like the Quarkus native substitution, does not expect null"
+        Scope.getCurrentScope()
+        def originalThreadLocal = Scope.getScopeManagerThreadLocal()
+        Scope.@scopeManager = new NullRejectingThreadLocal()
+
+        expect:
+        inNewThread {
+            Scope.getCurrentScope()
+            inNewThread { THREAD_STARTED }
+        } == THREAD_STARTED
+
+        cleanup:
+        Scope.@scopeManager = originalThreadLocal
+    }
+
+    private static final String THREAD_STARTED = "started"
+
+    private static class NullRejectingThreadLocal extends InheritableThreadLocal<ScopeManager> {
+        @Override
+        protected ScopeManager childValue(ScopeManager parentValue) {
+            return Objects.requireNonNull(parentValue, "childValue called with null")
+        }
     }
 
     private static ScopeManager boundManager() {
