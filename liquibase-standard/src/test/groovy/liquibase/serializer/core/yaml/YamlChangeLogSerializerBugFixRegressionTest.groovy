@@ -27,6 +27,24 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "flow style append ignores brackets in a trailing comment"() {
+        given:
+        def file = File.createTempFile("yaml-flow-comment", ".yaml")
+        file.text = 'databaseChangeLog: [] # ]\n'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 1
+        parsed.databaseChangeLog[0].changeSet.id == "new"
+
+        cleanup:
+        file.delete()
+    }
+
     def "flow style append preserves existing decimal scalar text"() {
         given:
         def file = File.createTempFile("yaml-flow-decimal", ".yaml")

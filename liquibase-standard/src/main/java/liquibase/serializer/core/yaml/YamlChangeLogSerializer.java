@@ -63,8 +63,8 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
                         new org.yaml.snakeyaml.constructor.SafeConstructor(
                                 liquibase.parser.core.yaml.YamlParser.createLoaderOptions()),
                         getLiquibaseRepresenter(flowOptions), flowOptions, getLiquibaseResolver());
-                String flowItem = flowYaml.dumpAsMap(toMap(changeSet)).trim();
-                int arrayEnd = existing.lastIndexOf(']');
+                String flowItem = flowYaml.dump(toMap(changeSet)).trim();
+                int arrayEnd = findFlowArrayEnd(existing);
                 if (arrayEnd >= 0) {
                     String before = existing.substring(0, arrayEnd).stripTrailing();
                     boolean empty = existing.substring(0, arrayEnd).matches("(?s).*databaseChangeLog:\\s*\\[\\s*");
@@ -82,6 +82,47 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
             }
         }
         writeAtomically(changeLogFile, yaml.dumpAsMap(root) + "\n");
+    }
+
+    private int findFlowArrayEnd(String text) {
+        int start = text.indexOf("databaseChangeLog:");
+        if (start < 0) {
+            return -1;
+        }
+        int arrayStart = text.indexOf('[', start);
+        if (arrayStart < 0) {
+            return -1;
+        }
+        int depth = 0;
+        char quote = 0;
+        for (int i = arrayStart; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (quote != 0) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == quote) {
+                    quote = 0;
+                }
+                continue;
+            }
+            if (c == '\'' || c == '"') {
+                quote = c;
+            } else if (c == '#') {
+                int newline = text.indexOf('\n', i);
+                if (newline < 0) {
+                    return -1;
+                }
+                i = newline;
+            } else if (c == '[') {
+                depth++;
+            } else if (c == ']') {
+                depth--;
+                if (depth == 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
     }
 
     protected Map<String, Object> readChangeLogRoot(File changeLogFile) throws IOException {
