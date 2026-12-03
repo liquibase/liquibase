@@ -27,6 +27,24 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "flow style append ignores a commented-out databaseChangeLog line"() {
+        given:
+        def file = File.createTempFile("yaml-flow-leading-comment", ".yaml")
+        file.text = '# example databaseChangeLog: []\ndatabaseChangeLog: []\n'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 1
+        parsed.databaseChangeLog[0].changeSet.id == "new"
+
+        cleanup:
+        file.delete()
+    }
+
     def "flow style append ignores brackets in a trailing comment"() {
         given:
         def file = File.createTempFile("yaml-flow-comment", ".yaml")
