@@ -3,6 +3,7 @@ package liquibase.changelog;
 import liquibase.Scope;
 import liquibase.database.DatabaseConnection;
 import liquibase.database.core.PostgresDatabase;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -16,6 +17,15 @@ public class ChangeLogHistoryServiceFactoryTest {
     @Before
     public void setUp() {
         factory = Scope.getCurrentScope().getSingleton(ChangeLogHistoryServiceFactory.class);
+        factory.resetAll();
+    }
+
+    /**
+     * The factory is a JVM-wide singleton, so a plugin registered by a test would otherwise stay
+     * around for the test classes that run after this one.
+     */
+    @After
+    public void tearDown() {
         factory.resetAll();
     }
 
@@ -170,8 +180,11 @@ public class ChangeLogHistoryServiceFactoryTest {
     private static class PreconfiguredChangeLogHistoryService extends StandardChangeLogHistoryService {
         private int resetCount;
 
+        /**
+         * The parameter is not used. It is only here so the class has no no-arg constructor, which is
+         * what stops the factory from building another instance.
+         */
         PreconfiguredChangeLogHistoryService(String name) {
-            // no no-arg constructor, so the factory cannot build another instance
         }
 
         @Override
