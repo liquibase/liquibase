@@ -3,7 +3,6 @@ package liquibase.serializer.core.json
 import liquibase.change.AddColumnConfig
 import liquibase.change.core.AddColumnChange
 import liquibase.changelog.ChangeSet
-import org.yaml.snakeyaml.Yaml
 import spock.lang.Specification
 
 import java.nio.file.Files
@@ -27,7 +26,7 @@ class JsonChangeLogSerializerEdgeBugFixRegressionTest extends Specification {
 
         when:
         new JsonChangeLogSerializer().append(changeSet, file)
-        def parsed = new Yaml().load(file.text)
+        def parsed = StrictJsonParser.parse(file.text)
 
         then:
         file.text.contains('"valueNumeric":1')

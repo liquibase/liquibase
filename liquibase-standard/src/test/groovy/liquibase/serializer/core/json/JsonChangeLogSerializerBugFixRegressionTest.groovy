@@ -1,7 +1,6 @@
 package liquibase.serializer.core.json
 
 import liquibase.changelog.ChangeSet
-import org.yaml.snakeyaml.Yaml
 import spock.lang.Specification
 
 class JsonChangeLogSerializerBugFixRegressionTest extends Specification {
@@ -15,7 +14,7 @@ class JsonChangeLogSerializerBugFixRegressionTest extends Specification {
 
         when:
         serializer.append(changeSet, file)
-        def parsed = new Yaml().load(file.text)
+        def parsed = StrictJsonParser.parse(file.text)
 
         then:
         file.text.trim().startsWith("{")
@@ -36,7 +35,7 @@ class JsonChangeLogSerializerBugFixRegressionTest extends Specification {
         new JsonChangeLogSerializer().write(null, out)
 
         then:
-        def parsed = new Yaml().load(out.toString())
+        def parsed = StrictJsonParser.parse(out.toString())
         parsed.databaseChangeLog == []
     }
 }
