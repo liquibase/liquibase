@@ -1,11 +1,13 @@
 package liquibase.changelog;
 
 import liquibase.Scope;
+import liquibase.database.DatabaseConnection;
 import liquibase.database.core.PostgresDatabase;
 import org.junit.Before;
 import org.junit.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 public class ChangeLogHistoryServiceFactoryTest {
 
@@ -103,6 +105,47 @@ public class ChangeLogHistoryServiceFactoryTest {
         factory.resetAll();
 
         assertThat(registered.resetCount).isEqualTo(1);
+    }
+
+    /**
+     * Two databases sharing a connection are equal, but each one carries its own liquibase schema, so
+     * each must get a service bound to itself and not the one built for the other.
+     */
+    @Test
+    public void databasesSharingAConnectionGetTheirOwnService() {
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        PostgresDatabase schema1 = new PostgresDatabase();
+        schema1.setConnection(connection);
+        schema1.setLiquibaseSchemaName("schema1");
+        PostgresDatabase schema2 = new PostgresDatabase();
+        schema2.setConnection(connection);
+        schema2.setLiquibaseSchemaName("schema2");
+
+        StandardChangeLogHistoryService service1 = (StandardChangeLogHistoryService) factory.getChangeLogService(schema1);
+        factory.resetDatabase(schema1);
+        StandardChangeLogHistoryService service2 = (StandardChangeLogHistoryService) factory.getChangeLogService(schema2);
+
+        assertThat(service1.getLiquibaseSchemaName()).isEqualTo("schema1");
+        assertThat(service2.getLiquibaseSchemaName()).isEqualTo("schema2");
+        assertThat(factory.getChangeLogService(schema2)).isSameAs(service2);
+    }
+
+    /**
+     * A service registered for a database cannot be rebuilt by the plugin lookup, so it is handed to
+     * every database equal to the one it was registered for.
+     */
+    @Test
+    public void registeredServiceIsKeptForAnEqualDatabase() {
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        PostgresDatabase registeredFor = new PostgresDatabase();
+        registeredFor.setConnection(connection);
+        PostgresDatabase sameConnection = new PostgresDatabase();
+        sameConnection.setConnection(connection);
+        ChangeLogHistoryService service = new StandardChangeLogHistoryService();
+        service.setDatabase(registeredFor);
+        factory.registerForDatabase(registeredFor, service);
+
+        assertThat(factory.getChangeLogService(sameConnection)).isSameAs(service);
     }
 
     private static class RecordingChangeLogHistoryService extends StandardChangeLogHistoryService {

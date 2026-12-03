@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<ChangeLogHistoryService> {
 
     private final List<ChangeLogHistoryService> explicitRegistered = new ArrayList<>();
-    private final Map<Database, ChangeLogHistoryService> services = new ConcurrentHashMap<>();
+    private final Map<Database, Binding> services = new ConcurrentHashMap<>();
 
     /**
      * @deprecated Instead use Scope.getCurrentScope().getSingleton(ChangeLogHistoryServiceFactory.class)
@@ -56,12 +56,19 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
      * ever kept one, handing it out for every database.
      */
     public synchronized void registerForDatabase(Database database, ChangeLogHistoryService service) {
-        services.put(database, service);
+        services.put(database, new Binding(database, service, true));
     }
 
     public synchronized ChangeLogHistoryService getChangeLogService(Database database) {
-            if (services.containsKey(database)) {
-                return services.get(database);
+            // Databases sharing a connection are equal, yet each has its own liquibase schema: a service
+            // built here for one of them reads the other's history, so it is only reused by its own database.
+            Binding binding = services.get(database);
+            if (binding != null) {
+                if (binding.registered || binding.database == database) {
+                    return binding.service;
+                }
+                binding.service.reset();
+                services.remove(database);
             }
 
             ChangeLogHistoryService plugin = getPlugin(database);
@@ -83,7 +90,7 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
                     service = plugin;
                 }
 
-                services.put(database, service);
+                services.put(database, new Binding(database, service, false));
                 return service;
             } catch (Exception e) {
                 throw new UnexpectedLiquibaseException(e);
@@ -110,9 +117,9 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
      * exactly what {@link ChangeLogHistoryService#reset()} clears.
      */
     public synchronized void resetDatabase(Database database) {
-        ChangeLogHistoryService service = services.get(database);
-        if (service != null) {
-            service.reset();
+        Binding binding = services.get(database);
+        if (binding != null) {
+            binding.service.reset();
         }
     }
 
@@ -128,11 +135,27 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
         }
         // Services registered for a database never enter the plugin registry, so findAllInstances()
         // above does not cover them. reset() is idempotent, so overlap between the two is harmless.
-        services.values().forEach(ChangeLogHistoryService::reset);
+        services.values().forEach(binding -> binding.service.reset());
         services.clear();
         // unregister all self-registered
         explicitRegistered.forEach(this::removeInstance);
         explicitRegistered.clear();
+    }
+
+    /**
+     * A cached service together with the database instance it was bound to, and whether it was
+     * {@link #registerForDatabase registered} already configured or built by this factory.
+     */
+    private static final class Binding {
+        private final Database database;
+        private final ChangeLogHistoryService service;
+        private final boolean registered;
+
+        private Binding(Database database, ChangeLogHistoryService service, boolean registered) {
+            this.database = database;
+            this.service = service;
+            this.registered = registered;
+        }
     }
 }
 
