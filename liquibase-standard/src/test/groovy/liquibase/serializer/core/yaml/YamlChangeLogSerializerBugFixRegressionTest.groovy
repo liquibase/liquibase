@@ -26,4 +26,20 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         cleanup:
         file.delete()
     }
+
+    def "append preserves existing decimal scalar text"() {
+        given:
+        def file = File.createTempFile("yaml-decimal", ".yaml")
+        file.text = "databaseChangeLog:\n  - changeSet:\n      id: existing\n      changes:\n        - update:\n            columns:\n              - column:\n                  valueNumeric: 1234567890.123456789\n"
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+
+        then:
+        file.text.contains("valueNumeric: 1234567890.123456789")
+
+        cleanup:
+        file.delete()
+    }
 }

@@ -51,6 +51,20 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
         }
         children.add(toMap(changeSet));
 
+        if (changeLogFile.exists() && changeLogFile.length() > 0) {
+            String existing = new String(java.nio.file.Files.readAllBytes(changeLogFile.toPath()),
+                    GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
+            String item = yaml.dumpAsMap(Collections.singletonList(toMap(changeSet))).trim();
+            String indentedItem = item.lines().map(line -> "  " + line).collect(java.util.stream.Collectors.joining("\n"));
+            if (!existing.matches("(?s).*databaseChangeLog:\\s*\\[.*") && existing.trim().length() > 0) {
+                writeAtomically(changeLogFile, existing.stripTrailing() + "\n" + indentedItem + "\n");
+                return;
+            }
+            if (existing.trim().isEmpty()) {
+                writeAtomically(changeLogFile, "databaseChangeLog:\n" + indentedItem + "\n");
+                return;
+            }
+        }
         writeAtomically(changeLogFile, yaml.dumpAsMap(root) + "\n");
     }
 

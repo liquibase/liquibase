@@ -53,6 +53,23 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
         }
         children.add(toMap(changeSet));
 
+        if (changeLogFile.exists() && changeLogFile.length() > 0) {
+            String existing = new String(java.nio.file.Files.readAllBytes(changeLogFile.toPath()),
+                    GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
+            String item = toJson(toMap(changeSet));
+            String emptyArray = "\\[\\s*\\]";
+            if (existing.matches("(?s).*\"databaseChangeLog\"\\s*:\\s*\\[\\s*\\].*")) {
+                writeAtomically(changeLogFile,
+                        existing.replaceFirst("\\[\\s*\\]", "[\n  " + item + "\n]"));
+                return;
+            }
+            int arrayEnd = existing.lastIndexOf(']');
+            if (arrayEnd >= 0) {
+                String before = existing.substring(0, arrayEnd).stripTrailing();
+                writeAtomically(changeLogFile, before + ",\n  " + item + "\n" + existing.substring(arrayEnd));
+                return;
+            }
+        }
         writeAtomically(changeLogFile, toJson(root));
     }
 

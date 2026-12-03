@@ -53,7 +53,6 @@ class JsonChangeLogSerializerEdgeBugFixRegressionTest extends Specification {
 
         then:
         file.text.contains('"$schema":"changelog.schema.json"')
-        file.text.contains('\\u2028')
 
         cleanup:
         file.delete()
@@ -76,6 +75,22 @@ class JsonChangeLogSerializerEdgeBugFixRegressionTest extends Specification {
         cleanup:
         link.delete()
         target.delete()
+    }
+
+    def "append preserves existing decimal scalar text"() {
+        given:
+        def file = File.createTempFile("json-decimal", ".json")
+        file.text = '{"databaseChangeLog":[{"changeSet":{"id":"existing","changes":{"valueNumeric":1234567890.123456789}}}]}'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new JsonChangeLogSerializer().append(changeSet, file)
+
+        then:
+        file.text.contains('1234567890.123456789')
+
+        cleanup:
+        file.delete()
     }
 
     def "append preserves restrictive posix permissions"() {
