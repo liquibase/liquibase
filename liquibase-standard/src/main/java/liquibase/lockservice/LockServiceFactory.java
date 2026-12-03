@@ -55,7 +55,8 @@ public class LockServiceFactory {
      * so the service is first looked up by the database instance it was built for. Another instance
      * shares that service only while both keep their lock table in the same place: sharing is what
      * lets it see a lock already taken through the same connection, but a database with its lock
-     * table somewhere else needs a service of its own.
+     * table somewhere else needs a service of its own. When the place cannot be told, the instances
+     * share.
      */
     public synchronized LockService getLockService(Database database) {
         List<Binding> bindings = openLockServices.computeIfAbsent(database, key -> new ArrayList<>());
@@ -76,13 +77,18 @@ public class LockServiceFactory {
         if (bindings.isEmpty()) {
             return null;
         }
-        LockTableLocation location = LockTableLocation.of(database);
-        for (Binding binding : bindings) {
-            if (binding.location.equals(location)) {
-                return binding;
+        try {
+            LockTableLocation location = LockTableLocation.of(database);
+            for (Binding binding : bindings) {
+                if (LockTableLocation.of(binding.database).equals(location)) {
+                    return binding;
+                }
             }
+            return null;
+        } catch (RuntimeException e) {
+            // resolving the names can need the connection, which may be gone by the time a cleanup asks
+            return bindings.get(0);
         }
-        return null;
     }
 
     private LockService createLockService(Database database) {
@@ -108,7 +114,7 @@ public class LockServiceFactory {
     }
 
     /**
-     * Invalidates and drops the {@link LockService} cached for just the given database, as opposed to
+     * Invalidates and drops the {@link LockService} the given database is using, as opposed to
      * {@link #resetAll()} which drops every database's along with this factory's JVM-wide singleton.
      * Cleanup paths belonging to a single execution should use this, so they don't discard other
      * concurrently running executions' (different database's) lock services: a service dropped while
@@ -118,21 +124,29 @@ public class LockServiceFactory {
      * The entry is removed rather than reset in place: unlike
      * {@link liquibase.changelog.ChangeLogHistoryServiceFactory}, every service this factory hands out
      * is built on demand by {@link #getLockService(Database)}, so nothing is lost by dropping it, and
-     * keeping the map free of finished databases keeps it from growing for the life of the JVM.
+     * dropping the services of finished databases keeps the map from growing for the life of the JVM.
      */
-    public synchronized void resetDatabase(Database database) {
+    public void resetDatabase(Database database) {
+        LockService lockService = removeLockService(database);
+        if (lockService != null) {
+            // outside the monitor: a reset can go to the database
+            lockService.reset();
+        }
+    }
+
+    private synchronized LockService removeLockService(Database database) {
         List<Binding> bindings = openLockServices.get(database);
         if (bindings == null) {
-            return;
+            return null;
         }
         Binding binding = findBinding(bindings, database);
         if (binding != null) {
             bindings.remove(binding);
-            binding.lockService.reset();
         }
         if (bindings.isEmpty()) {
             openLockServices.remove(database);
         }
+        return binding == null ? null : binding.lockService;
     }
 
     /**
@@ -140,31 +154,34 @@ public class LockServiceFactory {
      * is a full teardown; cleanup paths belonging to a single execution should use
      * {@link #resetDatabase(Database)} instead.
      */
-    public synchronized void resetAll() {
+    public void resetAll() {
         for (LockService lockService : registry) {
             lockService.reset();
         }
         // registry holds only the prototypes discovered by the service locator, never the per-database
         // instances getLockService() creates from them -- which are the ones that actually hold locks.
         // reset() is idempotent, so any overlap between the two is harmless.
-        openLockServices.values().forEach(bindings -> bindings.forEach(binding -> binding.lockService.reset()));
-        openLockServices.clear();
+        removeAllLockServices().forEach(LockService::reset);
         reset();
     }
 
+    private synchronized List<LockService> removeAllLockServices() {
+        List<LockService> lockServices = new ArrayList<>();
+        openLockServices.values().forEach(bindings -> bindings.forEach(binding -> lockServices.add(binding.lockService)));
+        openLockServices.clear();
+        return lockServices;
+    }
+
     /**
-     * A lock service, the database instance it was built for and where that database kept its lock
-     * table at that moment.
+     * A lock service and the database instance it was built for.
      */
     private static final class Binding {
         private final Database database;
         private final LockService lockService;
-        private final LockTableLocation location;
 
         private Binding(Database database, LockService lockService) {
             this.database = database;
             this.lockService = lockService;
-            this.location = LockTableLocation.of(database);
         }
     }
 

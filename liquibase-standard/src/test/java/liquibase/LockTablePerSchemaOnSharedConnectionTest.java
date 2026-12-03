@@ -30,8 +30,8 @@ public class LockTablePerSchemaOnSharedConnectionTest {
             "</databaseChangeLog>";
 
     /**
-     * listLocks leaves its lock service behind, so an update on another schema of the same connection
-     * used to lock through the first schema's DATABASECHANGELOGLOCK and never created its own.
+     * listLocks leaves its lock service behind. An update on another schema of the same connection
+     * still has to lock through a DATABASECHANGELOGLOCK of its own schema.
      */
     @Test
     public void updateLocksInItsOwnSchemaAfterListLocksOnAnotherOne() throws Exception {

@@ -7,6 +7,7 @@ import liquibase.database.core.MySQLDatabase;
 import liquibase.database.core.OracleDatabase;
 import liquibase.database.core.PostgresDatabase;
 import liquibase.database.core.MockDatabase;
+import liquibase.exception.UnexpectedLiquibaseException;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -280,6 +281,61 @@ public class LockServiceFactoryTest {
         assertEquals(0, service1.resetCount);
         assertSame(service1, factory.getLockService(schema1));
         assertTrue(service1.hasChangeLogLock());
+    }
+
+    /**
+     * Resolving the liquibase schema can need the connection, and cleanup paths ask for the service
+     * after the connection is gone. The first lookup of a database never needs it.
+     */
+    @Test
+    public void firstLookupDoesNotResolveTheLockTableLocation() {
+        LockServiceFactory factory = LockServiceFactory.getInstance();
+        factory.register(new FakeLockService());
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        UnresolvableSchemaDatabase database = new UnresolvableSchemaDatabase();
+        database.setConnection(connection);
+        database.resolvable = false;
+
+        assertNotNull(factory.getLockService(database));
+    }
+
+    /**
+     * When the lock table location cannot be resolved, a second database on the connection shares the
+     * service already there instead of failing the lookup.
+     */
+    @Test
+    public void unresolvableLockTableLocationSharesTheService() {
+        LockServiceFactory factory = LockServiceFactory.getInstance();
+        factory.register(new FakeLockService());
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        UnresolvableSchemaDatabase first = new UnresolvableSchemaDatabase();
+        first.setConnection(connection);
+        UnresolvableSchemaDatabase second = new UnresolvableSchemaDatabase();
+        second.setConnection(connection);
+        LockService service = factory.getLockService(first);
+        second.resolvable = false;
+
+        assertSame(service, factory.getLockService(second));
+    }
+
+    /**
+     * Databases are only equal when they are of the same class, so both sides of a lookup use this one.
+     */
+    private static class UnresolvableSchemaDatabase extends PostgresDatabase {
+        private boolean resolvable = true;
+
+        @Override
+        public String getLiquibaseSchemaName() {
+            if (!resolvable) {
+                throw new UnexpectedLiquibaseException("connection is closed");
+            }
+            return "schema1";
+        }
+
+        @Override
+        public String getLiquibaseCatalogName() {
+            return "catalog";
+        }
     }
 
     private PostgresDatabase databaseOn(DatabaseConnection connection, String liquibaseSchema) {
