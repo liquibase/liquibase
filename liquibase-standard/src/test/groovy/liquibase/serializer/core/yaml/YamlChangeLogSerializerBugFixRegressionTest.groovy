@@ -27,6 +27,22 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "flow style append preserves existing decimal scalar text"() {
+        given:
+        def file = File.createTempFile("yaml-flow-decimal", ".yaml")
+        file.text = 'databaseChangeLog: [{changeSet: {id: existing, changes: [{update: {columns: [{column: {valueNumeric: 1234567890.123456789}}]}}]}}]'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+
+        then:
+        file.text.contains("1234567890.123456789")
+
+        cleanup:
+        file.delete()
+    }
+
     def "append preserves existing decimal scalar text"() {
         given:
         def file = File.createTempFile("yaml-decimal", ".yaml")

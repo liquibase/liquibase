@@ -56,7 +56,23 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
             String item = yaml.dumpAsMap(Collections.singletonList(toMap(changeSet))).trim();
             String indentedItem = item.lines().map(line -> "  " + line).collect(java.util.stream.Collectors.joining("\n"));
-            if (!existing.matches("(?s).*databaseChangeLog:\\s*\\[.*") && existing.trim().length() > 0) {
+            if (existing.matches("(?s).*databaseChangeLog:\\s*\\[.*")) {
+                org.yaml.snakeyaml.DumperOptions flowOptions = new org.yaml.snakeyaml.DumperOptions();
+                flowOptions.setDefaultFlowStyle(org.yaml.snakeyaml.DumperOptions.FlowStyle.FLOW);
+                org.yaml.snakeyaml.Yaml flowYaml = new org.yaml.snakeyaml.Yaml(
+                        new org.yaml.snakeyaml.constructor.SafeConstructor(
+                                liquibase.parser.core.yaml.YamlParser.createLoaderOptions()),
+                        getLiquibaseRepresenter(flowOptions), flowOptions, getLiquibaseResolver());
+                String flowItem = flowYaml.dumpAsMap(toMap(changeSet)).trim();
+                int arrayEnd = existing.lastIndexOf(']');
+                if (arrayEnd >= 0) {
+                    String before = existing.substring(0, arrayEnd).stripTrailing();
+                    boolean empty = existing.substring(0, arrayEnd).matches("(?s).*databaseChangeLog:\\s*\\[\\s*");
+                    writeAtomically(changeLogFile, before + (empty ? "" : ",") + " " + flowItem + existing.substring(arrayEnd));
+                    return;
+                }
+            }
+            if (existing.trim().length() > 0) {
                 writeAtomically(changeLogFile, existing.stripTrailing() + "\n" + indentedItem + "\n");
                 return;
             }

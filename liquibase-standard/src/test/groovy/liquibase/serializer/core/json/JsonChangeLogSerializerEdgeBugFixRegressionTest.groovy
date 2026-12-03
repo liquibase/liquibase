@@ -76,6 +76,30 @@ class JsonChangeLogSerializerEdgeBugFixRegressionTest extends Specification {
         target.delete()
     }
 
+    def "non-finite numeric append fails without changing the file"() {
+        given:
+        def file = File.createTempFile("json-nonfinite", ".json")
+        def original = '{"databaseChangeLog":[]}'
+        file.text = original
+        def column = new AddColumnConfig()
+        column.setName("n")
+        column.setValueNumeric(Double.NaN)
+        def change = new AddColumnChange()
+        change.addColumn(column)
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+        changeSet.addChange(change)
+
+        when:
+        new JsonChangeLogSerializer().append(changeSet, file)
+
+        then:
+        thrown(IllegalArgumentException)
+        file.text == original
+
+        cleanup:
+        file.delete()
+    }
+
     def "append preserves existing decimal scalar text"() {
         given:
         def file = File.createTempFile("json-decimal", ".json")
