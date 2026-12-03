@@ -148,6 +148,44 @@ public class ChangeLogHistoryServiceFactoryTest {
         assertThat(factory.getChangeLogService(sameConnection)).isSameAs(service);
     }
 
+    /**
+     * A plugin without a no-arg constructor is handed out as it is, to every database it supports, so
+     * a lookup by an equal database must not reset it under the databases already using it.
+     */
+    @Test
+    public void pluginThatCannotBeRebuiltIsNotResetByAnEqualDatabase() {
+        PreconfiguredChangeLogHistoryService plugin = new PreconfiguredChangeLogHistoryService("preconfigured");
+        factory.register(plugin);
+        DatabaseConnection connection = mock(DatabaseConnection.class);
+        PostgresDatabase first = new PostgresDatabase();
+        first.setConnection(connection);
+        PostgresDatabase second = new PostgresDatabase();
+        second.setConnection(connection);
+
+        assertThat(factory.getChangeLogService(first)).isSameAs(plugin);
+        assertThat(factory.getChangeLogService(second)).isSameAs(plugin);
+        assertThat(plugin.resetCount).isZero();
+    }
+
+    private static class PreconfiguredChangeLogHistoryService extends StandardChangeLogHistoryService {
+        private int resetCount;
+
+        PreconfiguredChangeLogHistoryService(String name) {
+            // no no-arg constructor, so the factory cannot build another instance
+        }
+
+        @Override
+        public int getPriority() {
+            return PRIORITY_DATABASE + 100;
+        }
+
+        @Override
+        public void reset() {
+            resetCount++;
+            super.reset();
+        }
+    }
+
     private static class RecordingChangeLogHistoryService extends StandardChangeLogHistoryService {
         private int resetCount;
 

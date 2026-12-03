@@ -56,7 +56,7 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
      * ever kept one, handing it out for every database.
      */
     public synchronized void registerForDatabase(Database database, ChangeLogHistoryService service) {
-        services.put(database, new Binding(database, service, true));
+        services.put(database, new Binding(database, service, false));
     }
 
     public synchronized ChangeLogHistoryService getChangeLogService(Database database) {
@@ -64,7 +64,7 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
             // built here for one of them reads the other's history, so it is only reused by its own database.
             Binding binding = services.get(database);
             if (binding != null) {
-                if (binding.registered || binding.database == database) {
+                if (!binding.rebuildable || binding.database == database) {
                     return binding.service;
                 }
                 binding.service.reset();
@@ -81,6 +81,7 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
             try {
                 Class<? extends ChangeLogHistoryService> aClass = plugin.getClass();
                 ChangeLogHistoryService service;
+                boolean rebuildable = true;
                 try {
                     aClass.getConstructor();
                     service = aClass.getConstructor().newInstance();
@@ -88,9 +89,10 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
                 } catch (NoSuchMethodException e) {
                     // must have been manually added to the registry and so already configured.
                     service = plugin;
+                    rebuildable = false;
                 }
 
-                services.put(database, new Binding(database, service, false));
+                services.put(database, new Binding(database, service, rebuildable));
                 return service;
             } catch (Exception e) {
                 throw new UnexpectedLiquibaseException(e);
@@ -111,10 +113,9 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
      * single JVM-wide singleton, resetAll() called from one execution's cleanup would otherwise discard
      * other concurrently running executions' (different database's) services too.
      * <p>
-     * The entry is reset in place rather than removed: the service is bound to the database for that
-     * database's lifetime - {@link liquibase.database.OfflineConnection} registers one that
-     * {@link #getPlugin} cannot rebuild - whereas the stale data a finishing command wants dropped is
-     * exactly what {@link ChangeLogHistoryService#reset()} clears.
+     * The entry is reset in place rather than removed: {@link liquibase.database.OfflineConnection}
+     * registers a service that {@link #getPlugin} cannot rebuild, whereas the stale data a finishing
+     * command wants dropped is exactly what {@link ChangeLogHistoryService#reset()} clears.
      */
     public synchronized void resetDatabase(Database database) {
         Binding binding = services.get(database);
@@ -143,18 +144,18 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
     }
 
     /**
-     * A cached service together with the database instance it was bound to, and whether it was
-     * {@link #registerForDatabase registered} already configured or built by this factory.
+     * A cached service, the database instance it is bound to, and whether this factory can build
+     * another one like it. A service that came in already configured cannot be rebuilt.
      */
     private static final class Binding {
         private final Database database;
         private final ChangeLogHistoryService service;
-        private final boolean registered;
+        private final boolean rebuildable;
 
-        private Binding(Database database, ChangeLogHistoryService service, boolean registered) {
+        private Binding(Database database, ChangeLogHistoryService service, boolean rebuildable) {
             this.database = database;
             this.service = service;
-            this.registered = registered;
+            this.rebuildable = rebuildable;
         }
     }
 }

@@ -13,6 +13,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,7 +38,7 @@ public class UpdateSchemasOnSharedConnectionTest {
         List<String> schemas = Arrays.asList("SCHEMA1", "SCHEMA2");
         List<String> updated = new ArrayList<>();
 
-        try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:sharedConnection", "sa", "")) {
+        try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "")) {
             try (Statement statement = connection.createStatement()) {
                 for (String schema : schemas) {
                     statement.execute("CREATE SCHEMA " + schema);
