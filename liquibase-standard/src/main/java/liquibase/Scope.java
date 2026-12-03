@@ -124,7 +124,7 @@ public class Scope {
                             if (parentValue == null) {
                                 return null;
                             }
-                            ScopeManager sm = new SingletonScopeManager();
+                            ScopeManager sm = new DefaultScopeManager();
                             sm.setCurrentScope(parentValue.getCurrentScope());
                             return sm;
                         }
@@ -151,10 +151,12 @@ public class Scope {
         if (manager.get() == null) {
             Scope existingRoot = rootScope;
             if (existingRoot != null) {
-                // don't bind the thread, it would keep the root scope and its classloader (#6891)
+                // don't bind the thread, it would keep the root scope and its classloader (#6891);
+                // get() created an entry holding null, which new threads would inherit
+                manager.remove();
                 return existingRoot;
             }
-            manager.set(new SingletonScopeManager());
+            manager.set(new DefaultScopeManager());
         }
         if (manager.get().getCurrentScope() == null) {
             // Serialize root construction so the whole JVM shares a single root scope. The bootstrap
@@ -206,16 +208,22 @@ public class Scope {
     }
 
     /**
-     * Unbinds the default scope manager from the thread once it is back at the root scope (#6891).
+     * Unbinds a scope manager Liquibase bound itself once the thread is back at the root scope (#6891).
+     * Managers set through {@link #setScopeManager(ScopeManager)} stay bound.
      */
     private static Scope releaseIfAtRoot(InheritableThreadLocal<ScopeManager> manager) {
         ScopeManager threadManager = manager.get();
         Scope current = threadManager.getCurrentScope();
-        // exact class on purpose: subclasses are custom managers and stay bound
-        if (current != null && current == rootScope && threadManager.getClass() == SingletonScopeManager.class) {
+        if (current != null && current == rootScope && threadManager instanceof DefaultScopeManager) {
             manager.remove();
         }
         return current;
+    }
+
+    /**
+     * The scope manager Liquibase binds to a thread itself, as opposed to one set by the caller.
+     */
+    private static final class DefaultScopeManager extends SingletonScopeManager {
     }
 
     public static void setScopeManager(ScopeManager scopeManager) {
@@ -320,7 +328,7 @@ public class Scope {
         child.listener = listener;
         InheritableThreadLocal<ScopeManager> manager = getScopeManagerThreadLocal();
         if (manager.get() == null) {
-            manager.set(new SingletonScopeManager());
+            manager.set(new DefaultScopeManager());
         }
         manager.get().setCurrentScope(child);
 
