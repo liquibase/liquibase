@@ -27,6 +27,22 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "unsupported scalar databaseChangeLog value fails closed"() {
+        given:
+        def file = File.createTempFile("yaml-scalar-root", ".yaml")
+        file.text = 'databaseChangeLog: null\n'
+
+        when:
+        new YamlChangeLogSerializer().append(
+                new ChangeSet("new", "author", false, false, null, null, null, null), file)
+
+        then:
+        thrown(IOException)
+
+        cleanup:
+        file.delete()
+    }
+
     def "block append into an empty root list before the next key"() {
         given:
         def file = File.createTempFile("yaml-empty-block", ".yaml")

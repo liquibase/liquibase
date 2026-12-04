@@ -59,10 +59,12 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
                     .matcher(existing);
             if (rootKey.find()) {
                 int valueStart = rootKey.end();
-                while (valueStart < existing.length() && Character.isWhitespace(existing.charAt(valueStart))) {
+                while (valueStart < existing.length()
+                        && (existing.charAt(valueStart) == ' ' || existing.charAt(valueStart) == '\t')) {
                     valueStart++;
                 }
-                if (valueStart < existing.length() && existing.charAt(valueStart) == '[') {
+                char valueChar = valueStart < existing.length() ? existing.charAt(valueStart) : '\n';
+                if (valueChar == '[') {
                     org.yaml.snakeyaml.DumperOptions flowOptions = new org.yaml.snakeyaml.DumperOptions();
                     flowOptions.setDefaultFlowStyle(org.yaml.snakeyaml.DumperOptions.FlowStyle.FLOW);
                     org.yaml.snakeyaml.Yaml flowYaml = new org.yaml.snakeyaml.Yaml(
@@ -71,18 +73,19 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
                             getLiquibaseRepresenter(flowOptions), flowOptions, getLiquibaseResolver());
                     String flowItem = flowYaml.dump(toMap(changeSet)).trim();
                     int arrayEnd = findFlowArrayEnd(existing);
-                    if (arrayEnd >= 0) {
-                        String before = existing.substring(0, arrayEnd).stripTrailing();
-                        boolean empty = existing.substring(valueStart, arrayEnd).replace("[", "").trim().isEmpty();
-                        writeAtomically(changeLogFile, before + (empty ? "" : ",") + " " + flowItem + existing.substring(arrayEnd));
-                        return;
+                    if (arrayEnd < 0) {
+                        throw new IOException("Could not find the end of the databaseChangeLog flow list");
                     }
-                } else {
+                    String before = existing.substring(0, arrayEnd).stripTrailing();
+                    boolean empty = existing.substring(valueStart, arrayEnd).replace("[", "").trim().isEmpty();
+                    writeAtomically(changeLogFile, before + (empty ? "" : ",") + " " + flowItem + existing.substring(arrayEnd));
+                    return;
+                } else if (valueChar == '\n' || valueChar == '\r' || valueChar == '#') {
                     MatcherAndItem block = blockAppend(existing, rootKey, toMap(changeSet));
-                    if (block != null) {
-                        writeAtomically(changeLogFile, block.text);
-                        return;
-                    }
+                    writeAtomically(changeLogFile, block.text);
+                    return;
+                } else {
+                    throw new IOException("Unsupported databaseChangeLog value shape in " + changeLogFile);
                 }
             }
             String item = yaml.dumpAsMap(Collections.singletonList(toMap(changeSet))).trim();
