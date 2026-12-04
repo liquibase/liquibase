@@ -97,9 +97,7 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
                             }
                             if (cursor < text.length() && text.charAt(cursor) == '[') {
                                 int end = findMatchingBracket(text, cursor);
-                                if (end >= 0) {
-                                    return new int[] {cursor, end};
-                                }
+                                return end >= 0 ? new int[] {cursor, end} : null;
                             }
                             return null;
                         }
