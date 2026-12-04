@@ -108,13 +108,13 @@ public class TableSnapshotGenerator extends JdbcSnapshotGenerator {
         CatalogAndSchema schemaFromJdbcInfo = ((AbstractJdbcDatabase) database).getSchemaFromJdbcInfo(rawCatalogName, rawSchemaName);
         table.setSchema(new Schema(schemaFromJdbcInfo.getCatalogName(), schemaFromJdbcInfo.getSchemaName()));
 
-        if ("Y".equals(tableMetadataResultSet.getString("TEMPORARY"))) {
+        if ("Y".equalsIgnoreCase(tableMetadataResultSet.getString("TEMPORARY"))) {
             table.setAttribute("temporary", "GLOBAL");
 
             String duration = tableMetadataResultSet.getString("DURATION");
-            if ("SYS$TRANSACTION".equals(duration)) {
+            if ("SYS$TRANSACTION".equalsIgnoreCase(duration)) {
                 table.setAttribute("duration", "ON COMMIT DELETE ROWS");
-            } else if ("SYS$SESSION".equals(duration)) {
+            } else if ("SYS$SESSION".equalsIgnoreCase(duration)) {
                 table.setAttribute("duration", "ON COMMIT PRESERVE ROWS");
             }
         }
