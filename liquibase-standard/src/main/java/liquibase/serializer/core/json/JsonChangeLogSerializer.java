@@ -57,20 +57,105 @@ public class JsonChangeLogSerializer extends YamlChangeLogSerializer {
             String existing = new String(java.nio.file.Files.readAllBytes(changeLogFile.toPath()),
                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
             String item = toJson(toMap(changeSet));
-            String emptyArray = "\\[\\s*\\]";
-            if (existing.matches("(?s).*\"databaseChangeLog\"\\s*:\\s*\\[\\s*\\].*")) {
-                writeAtomically(changeLogFile,
-                        existing.replaceFirst("\\[\\s*\\]", "[\n  " + item + "\n]"));
-                return;
-            }
-            int arrayEnd = existing.lastIndexOf(']');
-            if (arrayEnd >= 0) {
+            int[] array = findRootChangeLogArray(existing);
+            if (array != null) {
+                int arrayStart = array[0];
+                int arrayEnd = array[1];
+                boolean empty = existing.substring(arrayStart + 1, arrayEnd).trim().isEmpty();
                 String before = existing.substring(0, arrayEnd).stripTrailing();
-                writeAtomically(changeLogFile, before + ",\n  " + item + "\n" + existing.substring(arrayEnd));
+                writeAtomically(changeLogFile, before + (empty ? "" : ",") + "\n  " + item
+                        + "\n" + existing.substring(arrayEnd));
                 return;
             }
         }
         writeAtomically(changeLogFile, toJson(root));
+    }
+
+    private int[] findRootChangeLogArray(String text) {
+        int depth = 0;
+        boolean inString = false;
+        boolean expectingKey = false;
+        int stringDepth = 0;
+        int keyStart = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (c == '\\') {
+                    i++;
+                } else if (c == '"') {
+                    inString = false;
+                    if (stringDepth == 1 && expectingKey) {
+                        String key = text.substring(keyStart + 1, i);
+                        int cursor = i + 1;
+                        while (cursor < text.length() && Character.isWhitespace(text.charAt(cursor))) {
+                            cursor++;
+                        }
+                        if (key.equals("databaseChangeLog") && cursor < text.length() && text.charAt(cursor) == ':') {
+                            cursor++;
+                            while (cursor < text.length() && Character.isWhitespace(text.charAt(cursor))) {
+                                cursor++;
+                            }
+                            if (cursor < text.length() && text.charAt(cursor) == '[') {
+                                int end = findMatchingBracket(text, cursor);
+                                if (end >= 0) {
+                                    return new int[] {cursor, end};
+                                }
+                            }
+                            return null;
+                        }
+                        expectingKey = false;
+                    }
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+                stringDepth = depth;
+                keyStart = i;
+            } else if (c == '{') {
+                depth++;
+                if (depth == 1) {
+                    expectingKey = true;
+                }
+            } else if (c == '}') {
+                depth--;
+            } else if (c == ',' && depth == 1) {
+                expectingKey = true;
+            } else if (c == ':' && depth == 1) {
+                expectingKey = false;
+            }
+        }
+        return null;
+    }
+
+    private int findMatchingBracket(String text, int start) {
+        int depth = 0;
+        boolean inString = false;
+        boolean escape = false;
+        for (int i = start; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (escape) {
+                    escape = false;
+                } else if (c == '\\') {
+                    escape = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == '[') {
+                depth++;
+            } else if (c == ']') {
+                depth--;
+                if (depth == 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
     }
 
     private String toJson(Object value) {

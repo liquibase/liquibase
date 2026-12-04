@@ -100,6 +100,26 @@ class JsonChangeLogSerializerEdgeBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "append targets only the root databaseChangeLog array"() {
+        given:
+        def file = File.createTempFile("json-root-nested", ".json")
+        file.text = '{"metadata":{"databaseChangeLog":[]},"databaseChangeLog":[{"changeSet":{"id":"old","author":"author"}}],"other":[]}'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new JsonChangeLogSerializer().append(changeSet, file)
+        def parsed = StrictJsonParser.parse(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 2
+        parsed.databaseChangeLog[1].changeSet.id == "new"
+        parsed.metadata.databaseChangeLog == []
+        parsed.other == []
+
+        cleanup:
+        file.delete()
+    }
+
     def "append preserves existing decimal scalar text"() {
         given:
         def file = File.createTempFile("json-decimal", ".json")
