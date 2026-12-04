@@ -140,9 +140,18 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                         column.setValueDate((Date) value);
                     } else if (value instanceof byte[]) {
                         if (referenceDatabase instanceof InformixDatabase) {
-                            column.setValue(new String((byte[]) value, GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()));
+                            java.nio.charset.Charset encoding = java.nio.charset.Charset.forName(
+                                    GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
+                            byte[] bytes = (byte[]) value;
+                            String decoded = new String(bytes, encoding);
+                            if (java.util.Arrays.equals(bytes, decoded.getBytes(encoding)) && decoded.indexOf('\u0000') < 0) {
+                                column.setValue(decoded);
+                            } else {
+                                column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
+                            }
+                        } else {
+                            column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
                         }
-                        column.setValueComputed(new DatabaseFunction("UNSUPPORTED FOR DIFF: BINARY DATA"));
                     } else { // fall back to simple string
                         column.setValue(value.toString());
                     }
@@ -180,6 +189,9 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
         includeObjects = extractColumnInfo(includeObjects);
         boolean withExcludeOnly = Objects.nonNull(excludeObjects);
         boolean withIncludeOnly = Objects.nonNull(includeObjects);
+        if (withExcludeOnly && withIncludeOnly) {
+            throw new IllegalArgumentException("Cannot specify both excludeObjects and includeObjects");
+        }
         Pattern pattern = null;
 
         if (withExcludeOnly) {
