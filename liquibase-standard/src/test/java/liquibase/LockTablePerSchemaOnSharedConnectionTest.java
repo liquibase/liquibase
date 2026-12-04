@@ -3,6 +3,7 @@ package liquibase;
 import liquibase.database.Database;
 import liquibase.database.core.H2Database;
 import liquibase.database.jvm.JdbcConnection;
+import liquibase.lockservice.LockServiceFactory;
 import liquibase.sdk.resource.MockResourceAccessor;
 import org.junit.Test;
 
@@ -56,6 +57,30 @@ public class LockTablePerSchemaOnSharedConnectionTest {
         }
 
         assertThat(lockTables).isEqualTo(Arrays.asList("SCHEMA1", "SCHEMA2"));
+    }
+
+    /**
+     * A liquibase schema written in another case names the same DATABASECHANGELOGLOCK as the default
+     * schema, so an update on the same connection shares the lock already held there.
+     */
+    @Test
+    public void updateSharesTheLockOfASchemaNamedInAnotherCase() throws Exception {
+        try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "")) {
+            Database lowerCase = new H2Database();
+            lowerCase.setConnection(new JdbcConnection(connection));
+            lowerCase.setLiquibaseSchemaName("public");
+            LockServiceFactory.getInstance().getLockService(lowerCase).waitForLock();
+            try {
+                Database defaultSchema = new H2Database();
+                defaultSchema.setConnection(new JdbcConnection(connection));
+                MockResourceAccessor resources = new MockResourceAccessor();
+                resources.setContent("changelog.xml", CHANGELOG);
+                Scope.child(GlobalConfiguration.CHANGELOGLOCK_WAIT_TIME.getKey(), 0L, () ->
+                        new Liquibase("changelog.xml", resources, defaultSchema).update(new Contexts(), new LabelExpression()));
+            } finally {
+                LockServiceFactory.getInstance().resetDatabase(lowerCase);
+            }
+        }
     }
 
     private Liquibase liquibaseOn(Connection connection, String schema) throws Exception {

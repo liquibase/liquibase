@@ -3,6 +3,9 @@ package liquibase.lockservice;
 import liquibase.Scope;
 import liquibase.database.Database;
 import liquibase.exception.UnexpectedLiquibaseException;
+import liquibase.structure.core.Catalog;
+import liquibase.structure.core.Schema;
+import liquibase.structure.core.Table;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -196,9 +199,14 @@ public class LockServiceFactory {
             this.table = table;
         }
 
+        /**
+         * The names as the database resolves them, so names written in another case still match.
+         */
         private static LockTableLocation of(Database database) {
-            return new LockTableLocation(database.getLiquibaseCatalogName(), database.getLiquibaseSchemaName(),
-                    database.getDatabaseChangeLogLockTableName());
+            return new LockTableLocation(
+                    database.correctObjectName(database.getLiquibaseCatalogName(), Catalog.class),
+                    database.correctObjectName(database.getLiquibaseSchemaName(), Schema.class),
+                    database.correctObjectName(database.getDatabaseChangeLogLockTableName(), Table.class));
         }
 
         @Override
