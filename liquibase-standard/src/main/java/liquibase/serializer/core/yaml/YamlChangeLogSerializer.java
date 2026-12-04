@@ -54,34 +54,89 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
         if (changeLogFile.exists() && changeLogFile.length() > 0) {
             String existing = new String(java.nio.file.Files.readAllBytes(changeLogFile.toPath()),
                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
-            String item = yaml.dumpAsMap(Collections.singletonList(toMap(changeSet))).trim();
-            String indentedItem = item.lines().map(line -> "  " + line).collect(java.util.stream.Collectors.joining("\n"));
-            if (existing.matches("(?s).*databaseChangeLog:\\s*\\[.*")) {
-                org.yaml.snakeyaml.DumperOptions flowOptions = new org.yaml.snakeyaml.DumperOptions();
-                flowOptions.setDefaultFlowStyle(org.yaml.snakeyaml.DumperOptions.FlowStyle.FLOW);
-                org.yaml.snakeyaml.Yaml flowYaml = new org.yaml.snakeyaml.Yaml(
-                        new org.yaml.snakeyaml.constructor.SafeConstructor(
-                                liquibase.parser.core.yaml.YamlParser.createLoaderOptions()),
-                        getLiquibaseRepresenter(flowOptions), flowOptions, getLiquibaseResolver());
-                String flowItem = flowYaml.dump(toMap(changeSet)).trim();
-                int arrayEnd = findFlowArrayEnd(existing);
-                if (arrayEnd >= 0) {
-                    String before = existing.substring(0, arrayEnd).stripTrailing();
-                    boolean empty = existing.substring(0, arrayEnd).matches("(?s).*databaseChangeLog:\\s*\\[\\s*");
-                    writeAtomically(changeLogFile, before + (empty ? "" : ",") + " " + flowItem + existing.substring(arrayEnd));
-                    return;
+            java.util.regex.Matcher rootKey = java.util.regex.Pattern
+                    .compile("(?m)^databaseChangeLog[ \\t]*:")
+                    .matcher(existing);
+            if (rootKey.find()) {
+                int valueStart = rootKey.end();
+                while (valueStart < existing.length() && Character.isWhitespace(existing.charAt(valueStart))) {
+                    valueStart++;
+                }
+                if (valueStart < existing.length() && existing.charAt(valueStart) == '[') {
+                    org.yaml.snakeyaml.DumperOptions flowOptions = new org.yaml.snakeyaml.DumperOptions();
+                    flowOptions.setDefaultFlowStyle(org.yaml.snakeyaml.DumperOptions.FlowStyle.FLOW);
+                    org.yaml.snakeyaml.Yaml flowYaml = new org.yaml.snakeyaml.Yaml(
+                            new org.yaml.snakeyaml.constructor.SafeConstructor(
+                                    liquibase.parser.core.yaml.YamlParser.createLoaderOptions()),
+                            getLiquibaseRepresenter(flowOptions), flowOptions, getLiquibaseResolver());
+                    String flowItem = flowYaml.dump(toMap(changeSet)).trim();
+                    int arrayEnd = findFlowArrayEnd(existing);
+                    if (arrayEnd >= 0) {
+                        String before = existing.substring(0, arrayEnd).stripTrailing();
+                        boolean empty = existing.substring(valueStart, arrayEnd).replace("[", "").trim().isEmpty();
+                        writeAtomically(changeLogFile, before + (empty ? "" : ",") + " " + flowItem + existing.substring(arrayEnd));
+                        return;
+                    }
+                } else {
+                    MatcherAndItem block = blockAppend(existing, rootKey, toMap(changeSet));
+                    if (block != null) {
+                        writeAtomically(changeLogFile, block.text);
+                        return;
+                    }
                 }
             }
+            String item = yaml.dumpAsMap(Collections.singletonList(toMap(changeSet))).trim();
+            String indentedItem = item.lines().map(line -> "  " + line).collect(java.util.stream.Collectors.joining("\n"));
             if (existing.trim().length() > 0) {
                 writeAtomically(changeLogFile, existing.stripTrailing() + "\n" + indentedItem + "\n");
                 return;
             }
-            if (existing.trim().isEmpty()) {
-                writeAtomically(changeLogFile, "databaseChangeLog:\n" + indentedItem + "\n");
-                return;
-            }
+            writeAtomically(changeLogFile, "databaseChangeLog:\n" + indentedItem + "\n");
+            return;
         }
         writeAtomically(changeLogFile, yaml.dumpAsMap(root) + "\n");
+    }
+
+    private MatcherAndItem blockAppend(String existing, java.util.regex.Matcher rootKey, Object changeSetMap) {
+        String item = yaml.dump(Collections.singletonList(changeSetMap)).trim();
+        int lineEnd = existing.indexOf('\n', rootKey.end());
+        if (lineEnd < 0) {
+            lineEnd = existing.length() - 1;
+        }
+        int indent = 2;
+        int insertion = existing.length();
+        int cursor = lineEnd + 1;
+        while (cursor <= existing.length()) {
+            int nextLine = existing.indexOf('\n', cursor);
+            String line = existing.substring(cursor, nextLine < 0 ? existing.length() : nextLine);
+            String stripped = line.stripLeading();
+            if (!stripped.isEmpty() && !stripped.startsWith("#")) {
+                if (line.startsWith(" ") || line.startsWith("\t")) {
+                    if (stripped.startsWith("- ")) {
+                        int leading = line.length() - stripped.length();
+                        indent = leading;
+                    }
+                } else {
+                    insertion = cursor;
+                    break;
+                }
+            }
+            if (nextLine < 0) {
+                break;
+            }
+            cursor = nextLine + 1;
+        }
+        String prefix = " ".repeat(indent);
+        String indentedItem = item.lines().map(line -> prefix + line).collect(java.util.stream.Collectors.joining("\n"));
+        String before = existing.substring(0, insertion).stripTrailing();
+        String after = existing.substring(insertion).stripLeading();
+        String text = before + "\n" + indentedItem + "\n" + (after.isEmpty() ? "" : after);
+        return new MatcherAndItem(text);
+    }
+
+    private static class MatcherAndItem {
+        private final String text;
+        MatcherAndItem(String text) { this.text = text; }
     }
 
     private int findFlowArrayEnd(String text) {

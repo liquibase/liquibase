@@ -27,6 +27,45 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "block append into an empty root list before the next key"() {
+        given:
+        def file = File.createTempFile("yaml-empty-block", ".yaml")
+        file.text = 'databaseChangeLog:\nother: [1]\n'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 1
+        parsed.databaseChangeLog[0].changeSet.id == "new"
+        parsed.other == [1]
+
+        cleanup:
+        file.delete()
+    }
+
+    def "block append inserts before the next top-level key"() {
+        given:
+        def file = File.createTempFile("yaml-block-other", ".yaml")
+        file.text = 'metadata:\n  databaseChangeLog: []\ndatabaseChangeLog:\n  - changeSet: {id: old, author: test}\nother: [1]\n'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 2
+        parsed.databaseChangeLog[1].changeSet.id == "new"
+        parsed.metadata.databaseChangeLog == []
+        parsed.other == [1]
+
+        cleanup:
+        file.delete()
+    }
+
     def "flow style append selects the root key, not an indented nested key"() {
         given:
         def file = File.createTempFile("yaml-flow-nested-key", ".yaml")
