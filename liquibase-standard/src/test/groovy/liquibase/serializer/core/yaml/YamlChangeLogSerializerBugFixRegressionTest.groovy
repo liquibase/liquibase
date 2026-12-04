@@ -27,6 +27,25 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         file.delete()
     }
 
+    def "flow style append selects the root key, not an indented nested key"() {
+        given:
+        def file = File.createTempFile("yaml-flow-nested-key", ".yaml")
+        file.text = 'metadata:\n  databaseChangeLog: []\ndatabaseChangeLog: []\n'
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 1
+        parsed.databaseChangeLog[0].changeSet.id == "new"
+        parsed.metadata.databaseChangeLog == []
+
+        cleanup:
+        file.delete()
+    }
+
     def "flow style append ignores a commented-out databaseChangeLog line"() {
         given:
         def file = File.createTempFile("yaml-flow-leading-comment", ".yaml")

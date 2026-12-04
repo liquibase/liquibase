@@ -86,7 +86,7 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
 
     private int findFlowArrayEnd(String text) {
         java.util.regex.Matcher keyMatcher = java.util.regex.Pattern
-                .compile("(?m)^[ \\t]*databaseChangeLog[ \\t]*:")
+                .compile("(?m)^databaseChangeLog[ \\t]*:")
                 .matcher(text);
         if (!keyMatcher.find()) {
             return -1;
