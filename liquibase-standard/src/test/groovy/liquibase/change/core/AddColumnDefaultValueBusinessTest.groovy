@@ -31,6 +31,7 @@ class AddColumnDefaultValueBusinessTest extends Specification {
         sql.first().toUpperCase().contains("ALTER TABLE ACCOUNT ADD STATUS")
         sql.any { it.contains("NOT NULL") }
         sql.any { it.toUpperCase().contains("DEFAULT 42") }
+        ((liquibase.statement.core.AddDefaultValueStatement) statements[3]).columnDataType == "int"
     }
 
     def "non-MySQL databases keep the default in the add-column statement"() {
