@@ -72,9 +72,11 @@ public class ForeignKey extends AbstractDatabaseObject{
 
     public ForeignKey setPrimaryKeyColumns(List<Column> primaryKeyColumns) {
         this.setAttribute("primaryKeyColumns", primaryKeyColumns);
-        for (Column column : getPrimaryKeyColumns()) {
-            if (column.getAttribute("relation", Object.class) == null) {
-                column.setRelation(getPrimaryKeyTable());
+        if (primaryKeyColumns != null) {
+            for (Column column : primaryKeyColumns) {
+                if (column.getAttribute("relation", Object.class) == null) {
+                    column.setRelation(getPrimaryKeyTable());
+                }
             }
         }
         return this;
@@ -105,9 +107,11 @@ public class ForeignKey extends AbstractDatabaseObject{
     public ForeignKey setForeignKeyColumns(List<Column> foreignKeyColumns) {
         this.setAttribute("foreignKeyColumns", foreignKeyColumns);
 
-        for (Column column : getForeignKeyColumns()) {
-            if (column.getAttribute("relation", Object.class) == null) {
-                column.setRelation(getForeignKeyTable());
+        if (foreignKeyColumns != null) {
+            for (Column column : foreignKeyColumns) {
+                if (column.getAttribute("relation", Object.class) == null) {
+                    column.setRelation(getForeignKeyTable());
+                }
             }
         }
 
