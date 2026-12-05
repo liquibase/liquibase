@@ -44,7 +44,8 @@ public class AddDefaultValueGenerator extends AbstractSqlGenerator<AddDefaultVal
             LiquibaseDataType dataType = DataTypeFactory.getInstance().fromDescription(columnDataType, database);
             boolean typeMismatch = false;
             if (dataType instanceof BooleanType) {
-                if (!(defaultValue instanceof Boolean) && !(defaultValue instanceof DatabaseFunction)) {
+                if (!(defaultValue instanceof Boolean) && !(defaultValue instanceof DatabaseFunction)
+                        && !(defaultValue instanceof Number)) {
                     typeMismatch = true;
                 }
             } else if (dataType instanceof CharType) {
