@@ -12,6 +12,8 @@ public class AddDefaultValueStatement extends AbstractSqlStatement {
 
     @Setter
     private String defaultValueConstraintName;
+    @Setter
+    private Boolean notNull;
     private DatabaseTableIdentifier databaseTableIdentifier = new DatabaseTableIdentifier(null, null, null);
 
     public AddDefaultValueStatement(String catalogName, String schemaName, String tableName, String columnName, String columnDataType) {
