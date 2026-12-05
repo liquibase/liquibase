@@ -1131,6 +1131,32 @@ class LoadDataChangeTest extends StandardChangeTest {
         String type
     }
 
+    def "base64 BLOB payload is loaded through a prepared statement"() {
+        given:
+        def change = new LoadDataChange()
+        change.setSchemaName("SCHEMA_NAME")
+        change.setTableName("TABLE_NAME")
+        change.setFile("liquibase/change/core/blob.data.csv")
+        def column = new LoadDataColumnConfig()
+        column.setName("payload")
+        column.setType(LoadDataChange.LOAD_DATA_TYPE.BLOB)
+        change.addColumn(column)
+
+        when:
+        def statements = change.generateStatements(new MockDatabase() {
+            @Override
+            boolean supportsBatchUpdates() { true }
+        })
+
+        then:
+        statements.length == 1
+        statements[0] instanceof liquibase.statement.BatchDmlExecutablePreparedStatement
+        def individual = ((liquibase.statement.BatchDmlExecutablePreparedStatement) statements[0]).getIndividualStatements()
+        def columns = individual[0].getColumns()
+        columns[0].getValue() == "SGVsbG8="
+        columns[0].getType() == "BLOB"
+    }
+
     def "loadData typed columns keep their business representation"() {
         given:
         def change = new LoadDataChange()
