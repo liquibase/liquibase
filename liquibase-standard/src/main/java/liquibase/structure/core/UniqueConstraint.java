@@ -227,7 +227,7 @@ public class UniqueConstraint extends AbstractDatabaseObject {
 			returnValue = this.getName().compareTo(o.getName());
 		}
 		if (returnValue == 0) {
-			returnValue = this.getColumnNames().compareTo(o.getColumnNames());
+			returnValue = this.getColumnNames().compareToIgnoreCase(o.getColumnNames());
 		}
 		return returnValue;
 	}
@@ -251,7 +251,7 @@ public class UniqueConstraint extends AbstractDatabaseObject {
             result = (31 * result) + name.toUpperCase().hashCode();
 		}
 		if (columnNames != null) {
-            result = (31 * result) + columnNames.hashCode();
+            result = (31 * result) + columnNames.toUpperCase().hashCode();
 		}
 		return result;
 	}

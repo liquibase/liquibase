@@ -111,7 +111,7 @@ public class PrimaryKey extends AbstractDatabaseObject {
         PrimaryKey o = (PrimaryKey) other;
         int returnValue = this.getTable().compareTo(o.getTable());
         if (returnValue == 0) {
-            returnValue = Objects.toString(this.getColumnNames(), "").compareTo(Objects.toString(o.getColumnNames(), ""));
+            returnValue = Objects.toString(this.getColumnNames(), "").compareToIgnoreCase(Objects.toString(o.getColumnNames(), ""));
         }
 
         return returnValue;
@@ -125,14 +125,14 @@ public class PrimaryKey extends AbstractDatabaseObject {
 
         PrimaryKey that = (PrimaryKey) o;
 
-        return !((getColumnNames() != null) ? !getColumnNames().equals(that.getColumnNames()) : (that.getColumnNames
+        return !((getColumnNames() != null) ? !getColumnNames().equalsIgnoreCase(that.getColumnNames()) : (that.getColumnNames
             () != null)) && !((getTable() != null) ? !getTable().equals(that.getTable()) : (that.getTable() != null));
 
     }
 
     @Override
     public int hashCode() {
-        return toString().hashCode();
+        return toString().toUpperCase().hashCode();
     }
 
     @Override
