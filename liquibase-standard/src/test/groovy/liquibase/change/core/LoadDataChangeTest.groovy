@@ -1131,6 +1131,54 @@ class LoadDataChangeTest extends StandardChangeTest {
         String type
     }
 
+    def "loadData typed columns keep their business representation"() {
+        given:
+        def change = new LoadDataChange()
+        change.setSchemaName("SCHEMA_NAME")
+        change.setTableName("TABLE_NAME")
+        change.setFile("liquibase/change/core/sample.data1.csv")
+        def column = new LoadDataColumnConfig()
+        column.setName("name")
+        column.setType(type)
+        change.addColumn(column)
+
+        when:
+        def statements = change.generateStatements(mockDb)
+
+        then:
+        def value = ((InsertStatement) statements[0]).getColumnValue("name")
+        value != null
+        expectedClass.isInstance(value)
+
+        where:
+        type                                         | expectedClass
+        LoadDataChange.LOAD_DATA_TYPE.UUID           | String
+        LoadDataChange.LOAD_DATA_TYPE.OTHER          | String
+        LoadDataChange.LOAD_DATA_TYPE.SEQUENCE       | liquibase.statement.SequenceNextValueFunction
+        LoadDataChange.LOAD_DATA_TYPE.COMPUTED       | liquibase.statement.DatabaseFunction
+    }
+
+    def "loadData sequence type uses the configured schema"() {
+        given:
+        def change = new LoadDataChange()
+        change.setSchemaName("SCHEMA_NAME")
+        change.setTableName("TABLE_NAME")
+        change.setFile("liquibase/change/core/sample.data1.csv")
+        def column = new LoadDataColumnConfig()
+        column.setName("name")
+        column.setType(LoadDataChange.LOAD_DATA_TYPE.SEQUENCE)
+        change.addColumn(column)
+
+        when:
+        def statements = change.generateStatements(mockDb)
+
+        then:
+        def value = ((InsertStatement) statements[0]).getColumnValue("name")
+        value instanceof liquibase.statement.SequenceNextValueFunction
+        ((liquibase.statement.SequenceNextValueFunction) value).getSchemaName() == "SCHEMA_NAME"
+        ((liquibase.statement.SequenceNextValueFunction) value).getValue() == "Bob Johnson"
+    }
+
     enum Col {
         name, num, date, bool, id, datetime, time
 
