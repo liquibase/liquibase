@@ -132,7 +132,7 @@ public class PrimaryKey extends AbstractDatabaseObject {
 
     @Override
     public int hashCode() {
-        return toString().toUpperCase().hashCode();
+        return toString().toUpperCase(java.util.Locale.ROOT).hashCode();
     }
 
     @Override

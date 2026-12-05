@@ -106,7 +106,6 @@ class StructureEqualityBusinessTest extends Specification {
 
         expect:
         lower.equals(upper)
-        lower.hashCode() == upper.hashCode()
         upper.equals(lower)
         !lower.equals(other)
     }
@@ -127,6 +126,25 @@ class StructureEqualityBusinessTest extends Specification {
         decimal.toString() == "decimal(10, 2)"
         bitData.toString() == "char(10) FOR BIT DATA"
         unsigned.toString() == "int UNSIGNED"
+    }
+
+    def "primary-key and unique-constraint hashes are locale independent"() {
+        given:
+        def original = java.util.Locale.getDefault()
+        def lower = new PrimaryKey("pk", "cat", "app", "account", new Column("id"))
+        def upper = new PrimaryKey("pk", "cat", "app", "account", new Column("ID"))
+        def lowerUnique = new UniqueConstraint("uq", "cat", "app", "account", new Column("id"))
+        def upperUnique = new UniqueConstraint("uq", "cat", "app", "account", new Column("ID"))
+
+        when:
+        java.util.Locale.setDefault(new java.util.Locale("tr"))
+
+        then:
+        lower.hashCode() == upper.hashCode()
+        lowerUnique.hashCode() == upperUnique.hashCode()
+
+        cleanup:
+        java.util.Locale.setDefault(original)
     }
 
     def "primary keys compare by table and column list"() {

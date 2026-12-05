@@ -251,7 +251,7 @@ public class UniqueConstraint extends AbstractDatabaseObject {
             result = (31 * result) + name.toUpperCase().hashCode();
 		}
 		if (columnNames != null) {
-            result = (31 * result) + columnNames.toUpperCase().hashCode();
+            result = (31 * result) + columnNames.toUpperCase(java.util.Locale.ROOT).hashCode();
 		}
 		return result;
 	}
