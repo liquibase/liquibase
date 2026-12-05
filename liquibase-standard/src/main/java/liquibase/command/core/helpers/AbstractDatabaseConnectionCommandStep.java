@@ -134,7 +134,7 @@ public abstract class AbstractDatabaseConnectionCommandStep extends AbstractHelp
         if (Boolean.TRUE.equals(LicenseTrackingArgs.ENABLED.getCurrentValue())) {
             try {
                 DatabaseConnection connection = database.getConnection();
-                Connection underlyingConnection = connection.getUnderlyingConnection();
+                Connection underlyingConnection = connection == null ? null : connection.getUnderlyingConnection();
                 String schema = underlyingConnection == null ? null : underlyingConnection.getSchema();
                 String catalog = underlyingConnection == null ? null : underlyingConnection.getCatalog();
                 String databaseName = database.getDatabaseProductName();
@@ -146,6 +146,9 @@ public abstract class AbstractDatabaseConnectionCommandStep extends AbstractHelp
     }
 
     private static String removeQueryParameters(String jdbcUrl) throws URISyntaxException {
+        if (jdbcUrl == null) {
+            return null;
+        }
         String jdbcPrefix = "jdbc:";
         boolean startsWithJdbc = jdbcUrl.startsWith(jdbcPrefix);
         String cleanedUri = jdbcUrl.replaceFirst(jdbcPrefix, StringUtils.EMPTY);

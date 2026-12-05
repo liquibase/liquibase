@@ -4,6 +4,8 @@ import liquibase.Scope
 import liquibase.changelog.ChangeLogHistoryServiceFactory
 import liquibase.changelog.ChangeLogParameters
 import liquibase.changelog.StandardChangeLogHistoryService
+import liquibase.Contexts
+import liquibase.LabelExpression
 import liquibase.command.CommandResultsBuilder
 import liquibase.command.CommandScope
 import liquibase.database.Database
@@ -65,6 +67,53 @@ class DatabaseChangelogCommandStepTest extends Specification {
 
         cleanup:
         factory.resetAll()
+    }
+
+    private ChangeLogParameters parametersFor(CommandScope scope, Database database) {
+        Method method = DatabaseChangelogCommandStep.getDeclaredMethod(
+            "getChangeLogParameters", CommandScope, liquibase.database.Database)
+        method.setAccessible(true)
+        return (ChangeLogParameters) method.invoke(new DatabaseChangelogCommandStep(), scope, database)
+    }
+
+    def "command contexts and labels take precedence over changelog parameter defaults"() {
+        given:
+        def database = new MockDatabase()
+        def scope = new CommandScope("update")
+        scope.addArgumentValue(DatabaseChangelogCommandStep.CONTEXTS_ARG, "prod")
+        scope.addArgumentValue(DatabaseChangelogCommandStep.LABEL_FILTER_ARG, "release")
+
+        when:
+        def parameters = parametersFor(scope, database)
+
+        then:
+        parameters.getContexts().toString() == "prod"
+        parameters.getLabels().getOriginalString() == "release"
+        scope.getDependency(Contexts.class).toString() == "prod"
+        scope.getDependency(LabelExpression.class).getOriginalString() == "release"
+
+        cleanup:
+        database.close()
+    }
+
+    def "empty command filters preserve configured changelog parameters"() {
+        given:
+        def database = new MockDatabase()
+        def scope = new CommandScope("update")
+        def configured = new ChangeLogParameters(database)
+        configured.setContexts(new Contexts("test"))
+        configured.setLabels(new LabelExpression("unit"))
+        scope.addArgumentValue(DatabaseChangelogCommandStep.CHANGELOG_PARAMETERS, configured)
+
+        when:
+        def parameters = parametersFor(scope, database)
+
+        then:
+        parameters.getContexts().toString() == "test"
+        parameters.getLabels().getOriginalString() == "unit"
+
+        cleanup:
+        database.close()
     }
 
     /**
