@@ -90,6 +90,23 @@ class AddColumnDefaultValueBusinessTest extends Specification {
         defaultStatement.defaultValue == 0
     }
 
+    def "numeric boolean defaults are rejected for native boolean databases"() {
+        given:
+        def database = new liquibase.database.core.PostgresDatabase()
+        def change = new AddDefaultValueChange()
+        change.tableName = "account"
+        change.columnName = "active"
+        change.columnDataType = "boolean"
+        change.defaultValueNumeric = "0"
+
+        when:
+        def statement = (liquibase.statement.core.AddDefaultValueStatement) change.generateStatements(database)[0]
+        def errors = new AddDefaultValueGenerator().validate(statement, database, null)
+
+        then:
+        errors.hasErrors()
+    }
+
     def "non-MySQL databases keep the default in the add-column statement"() {
         given:
         def database = new liquibase.database.core.H2Database()
