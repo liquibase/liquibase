@@ -1,0 +1,59 @@
+package liquibase.snapshot.jvm
+
+import liquibase.CatalogAndSchema
+import liquibase.database.Database
+import liquibase.database.DatabaseFactory
+import liquibase.snapshot.DatabaseSnapshot
+import liquibase.snapshot.SnapshotControl
+import liquibase.snapshot.SnapshotGeneratorFactory
+import liquibase.structure.core.Column
+import liquibase.structure.core.ForeignKey
+import liquibase.structure.core.Index
+import liquibase.structure.core.PrimaryKey
+import liquibase.structure.core.Sequence
+import liquibase.structure.core.Table
+import liquibase.structure.core.View
+import spock.lang.Specification
+
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.Statement
+
+class SnapshotJvmBusinessRequirementsTest extends Specification {
+
+    private Database database
+    private String url
+
+    def setup() {
+        url = "jdbc:h2:mem:snapshot-${UUID.randomUUID()};DB_CLOSE_DELAY=-1"
+        database = DatabaseFactory.getInstance().openDatabase(url, "sa", "",
+                null, null, null, null, new liquibase.resource.ClassLoaderResourceAccessor())
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE ACCOUNT (id INT PRIMARY KEY, name VARCHAR(50) NOT NULL, email VARCHAR(100) UNIQUE)")
+            statement.execute("CREATE TABLE AUDIT (id INT, account_id INT, CONSTRAINT fk_audit_account FOREIGN KEY (account_id) REFERENCES ACCOUNT(id))")
+            statement.execute("CREATE INDEX idx_account_name ON ACCOUNT(name)")
+            statement.execute("CREATE VIEW ACTIVE_ACCOUNT AS SELECT id FROM ACCOUNT")
+            statement.execute("CREATE SEQUENCE account_seq START WITH 10")
+        }
+    }
+
+    def cleanup() {
+        try { database?.close() } catch (Exception ignored) {}
+    }
+
+    def "snapshot captures tables, columns, keys, foreign keys, indexes, views and sequences"() {
+        when:
+        DatabaseSnapshot snapshot = SnapshotGeneratorFactory.getInstance()
+                .createSnapshot(new CatalogAndSchema(null, "PUBLIC"), database, new SnapshotControl(database))
+
+        then:
+        snapshot.get(new Table(null, "PUBLIC", "ACCOUNT")) != null
+        snapshot.get(new Column(Table.class, null, "PUBLIC", "ACCOUNT", "EMAIL")) != null
+        snapshot.get(PrimaryKey.class).any { it.table?.name?.equalsIgnoreCase("ACCOUNT") }
+        snapshot.get(ForeignKey.class).any { it.foreignKeyTable?.name?.equalsIgnoreCase("AUDIT") }
+        snapshot.get(Index.class).any { it.name?.equalsIgnoreCase("IDX_ACCOUNT_NAME") }
+        snapshot.get(View.class).any { it.name?.equalsIgnoreCase("ACTIVE_ACCOUNT") }
+        snapshot.get(Sequence.class).any { it.name?.equalsIgnoreCase("ACCOUNT_SEQ") }
+    }
+}
