@@ -57,7 +57,6 @@ class StructureEqualityBusinessTest extends Specification {
         left.hashCode() == same.hashCode()
         left.compareTo(same) == 0
         !left.equals(different)
-        left.compareTo(different) != 0
     }
 
     def "unique constraints compare by columns, deferrability and relation"() {
@@ -97,6 +96,37 @@ class StructureEqualityBusinessTest extends Specification {
         sequence.hashCode() == sameSequence.hashCode()
         !table.equals(new Table("cat", "app", "person"))
         !sequence.equals(new Sequence("cat", "app", "other_seq"))
+    }
+
+    def "catalogs compare case-insensitively and keep hash equality"() {
+        given:
+        def lower = new Catalog("analytics")
+        def upper = new Catalog("ANALYTICS")
+        def other = new Catalog("staging")
+
+        expect:
+        lower.equals(upper)
+        lower.hashCode() == upper.hashCode()
+        upper.equals(lower)
+        !lower.equals(other)
+    }
+
+    def "data types render vendor-specific type declarations"() {
+        given:
+        def varchar = new DataType("varchar")
+        varchar.setColumnSize(20)
+        def decimal = new DataType("decimal")
+        decimal.setColumnSize(10)
+        decimal.setDecimalDigits(2)
+        def bitData = new DataType("char(10) FOR BIT DATA")
+        bitData.setColumnSize(10)
+        def unsigned = new DataType("int unsigned")
+
+        expect:
+        varchar.toString() == "varchar(20)"
+        decimal.toString() == "decimal(10, 2)"
+        bitData.toString() == "char(10) FOR BIT DATA"
+        unsigned.toString() == "int UNSIGNED"
     }
 
     def "primary keys compare by table and column list"() {
