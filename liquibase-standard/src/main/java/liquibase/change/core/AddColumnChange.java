@@ -312,7 +312,8 @@ public class AddColumnChange extends AbstractChange implements ChangeWithColumns
             change.setSchemaName(this.getSchemaName());
             change.setTableName(this.getTableName());
             change.setColumnName(column.getName());
-            change.setColumnDataType(column.getName());
+            change.setColumnDataType(column.getType());
+            change.setNotNull(constraints.isNullable() != null && !constraints.isNullable());
 
             if (column.getDefaultValueDate() != null) {
                 change.setDefaultValueDate(new ISODateFormat().format(column.getDefaultValueDate()));
