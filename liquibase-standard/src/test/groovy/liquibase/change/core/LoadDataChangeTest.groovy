@@ -1131,6 +1131,31 @@ class LoadDataChangeTest extends StandardChangeTest {
         String type
     }
 
+    def "non-base64 BLOB payload is loaded as a file through a prepared statement"() {
+        given:
+        def change = new LoadDataChange()
+        change.setSchemaName("SCHEMA_NAME")
+        change.setTableName("TABLE_NAME")
+        change.setFile("liquibase/change/core/blob-file.data.csv")
+        def column = new LoadDataColumnConfig()
+        column.setName("payload")
+        column.setType(LoadDataChange.LOAD_DATA_TYPE.BLOB)
+        change.addColumn(column)
+
+        when:
+        def statements = change.generateStatements(new MockDatabase() {
+            @Override
+            boolean supportsBatchUpdates() { true }
+        })
+
+        then:
+        statements.length == 1
+        def individual = ((liquibase.statement.BatchDmlExecutablePreparedStatement) statements[0]).getIndividualStatements()
+        def columnValue = individual[0].getColumns()[0]
+        columnValue.getValueBlobFile() == "missing.bin"
+        columnValue.getValue() == null
+    }
+
     def "base64 BLOB payload is loaded through a prepared statement"() {
         given:
         def change = new LoadDataChange()
