@@ -38,6 +38,16 @@ class LiquibaseCommandLineBusinessRequirementsTest extends Specification {
         releaseLocks == 0
     }
 
+    def "version and help options are available"() {
+        when:
+        def version = execute("--version")
+        def help = execute("--help")
+
+        then:
+        version == 0
+        help == 0
+    }
+
     def "unknown command returns a non-zero exit code"() {
         when:
         def result = execute("not-a-command")
