@@ -70,6 +70,26 @@ class DataTypeBusinessRequirementsTest extends Specification {
         factory.getFalseBooleanValue(mysql) != null
     }
 
+    def "concrete datatype classes generate dialect DDL and values directly"() {
+        given:
+        def intType = new liquibase.datatype.core.IntType()
+        def varcharType = new liquibase.datatype.core.VarcharType()
+        def booleanType = new liquibase.datatype.core.BooleanType()
+        def timestampType = new liquibase.datatype.core.TimestampType()
+        def h2 = new H2Database()
+        def postgres = new PostgresDatabase()
+
+        expect:
+        intType.toDatabaseDataType(h2).toString().toUpperCase().contains("INT")
+        intType.objectToSql(42, h2) != null
+        varcharType.toDatabaseDataType(h2).toString().toUpperCase().contains("VARCHAR")
+        booleanType.objectToSql(true, h2) != null
+        booleanType.objectToSql(false, postgres) != null
+        timestampType.objectToSql(new java.sql.Timestamp(0), h2) != null
+        intType.getLoadTypeName() != null
+        varcharType.getLoadTypeName() != null
+    }
+
     def "data type factory converts structure DataType descriptions"() {
         given:
         def dataType = new DataType("varchar")
