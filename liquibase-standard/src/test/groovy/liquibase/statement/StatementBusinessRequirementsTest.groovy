@@ -6,7 +6,13 @@ import liquibase.database.core.H2Database
 import liquibase.statement.core.AddColumnStatement
 import liquibase.statement.core.AddForeignKeyConstraintStatement
 import liquibase.statement.core.CreateIndexStatement
+import liquibase.statement.core.AddPrimaryKeyStatement
+import liquibase.statement.core.AddUniqueConstraintStatement
+import liquibase.statement.core.CreateSequenceStatement
 import liquibase.statement.core.CreateTableStatement
+import liquibase.statement.core.DropColumnStatement
+import liquibase.statement.core.DropTableStatement
+import liquibase.statement.core.RenameTableStatement
 import liquibase.statement.core.DeleteStatement
 import liquibase.statement.core.InsertStatement
 import liquibase.statement.core.RawParameterizedSqlStatement
@@ -119,6 +125,61 @@ class StatementBusinessRequirementsTest extends Specification {
         statement.onUpdate == "CASCADE"
         statement.deferrable
         statement.initiallyDeferred
+    }
+
+    def "sequence statement exposes bounds and flags"() {
+        given:
+        def statement = new CreateSequenceStatement(null, "PUBLIC", "ACCOUNT_SEQ")
+                .setStartValue(10L as BigInteger)
+                .setIncrementBy(2L as BigInteger)
+                .setMaxValue(100L as BigInteger)
+                .setMinValue(1L as BigInteger)
+                .setOrdered(true)
+                .setCycle(false)
+                .setCacheSize(5L as BigInteger)
+
+        expect:
+        statement.sequenceName == "ACCOUNT_SEQ"
+        statement.startValue == 10L as BigInteger
+        statement.incrementBy == 2L as BigInteger
+        statement.maxValue == 100L as BigInteger
+        statement.minValue == 1L as BigInteger
+        statement.ordered
+        !statement.cycle
+        statement.cacheSize == 5L as BigInteger
+    }
+
+    def "unique and primary key statements expose columns and constraint names"() {
+        given:
+        def columns = [new ColumnConfig().setName("email")] as ColumnConfig[]
+        def unique = new AddUniqueConstraintStatement(null, "PUBLIC", "ACCOUNT", columns, "uq_account_email")
+        def primary = new AddPrimaryKeyStatement(null, "PUBLIC", "ACCOUNT", columns, "pk_account")
+
+        expect:
+        unique.tableName == "ACCOUNT"
+        unique.constraintName == "uq_account_email"
+        unique.columns.length == 1
+        unique.columnNames == "email"
+        primary.tableName == "ACCOUNT"
+        primary.constraintName == "pk_account"
+        primary.columnNames == "email"
+    }
+
+    def "drop and rename statements expose table identity"() {
+        given:
+        def dropColumn = new DropColumnStatement(null, "PUBLIC", "ACCOUNT", "name")
+        def multiple = new DropColumnStatement([dropColumn])
+        def dropTable = new DropTableStatement(null, "PUBLIC", "ACCOUNT", true)
+        def rename = new RenameTableStatement(null, "PUBLIC", "ACCOUNT", "ACCOUNT_NEW")
+
+        expect:
+        dropColumn.tableName == "ACCOUNT"
+        dropColumn.columnName == "name"
+        multiple.columns.size() == 1
+        dropTable.tableName == "ACCOUNT"
+        dropTable.cascadeConstraints
+        rename.oldTableName == "ACCOUNT"
+        rename.newTableName == "ACCOUNT_NEW"
     }
 
     def "create index statement exposes uniqueness and columns"() {
