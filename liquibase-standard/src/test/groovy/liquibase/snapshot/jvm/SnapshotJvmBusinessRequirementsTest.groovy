@@ -11,6 +11,7 @@ import liquibase.structure.core.ForeignKey
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
 import liquibase.structure.core.Sequence
+import liquibase.structure.core.ForeignKeyConstraintType
 import liquibase.structure.core.UniqueConstraint
 import liquibase.structure.core.Table
 import liquibase.structure.core.View
@@ -57,6 +58,36 @@ class SnapshotJvmBusinessRequirementsTest extends Specification {
         snapshot.get(View.class).any { it.name?.equalsIgnoreCase("ACTIVE_ACCOUNT") }
         snapshot.get(Sequence.class).any { it.name?.equalsIgnoreCase("ACCOUNT_SEQ") }
         snapshot.get(UniqueConstraint.class).any { it.table?.name?.equalsIgnoreCase("ACCOUNT") }
+    }
+
+    def "snapshot captures foreign-key rules, unique indexes and composite constraints"() {
+        given:
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE PARENT (id INT PRIMARY KEY, code VARCHAR(20), region VARCHAR(20))")
+            statement.execute("CREATE TABLE CHILD (id INT PRIMARY KEY, parent_id INT, " +
+                    "CONSTRAINT fk_child_parent FOREIGN KEY (parent_id) REFERENCES PARENT(id) " +
+                    "ON DELETE CASCADE ON UPDATE CASCADE)")
+            statement.execute("CREATE INDEX idx_parent_code ON PARENT(code DESC)")
+            statement.execute("CREATE UNIQUE INDEX uq_parent_code_region ON PARENT(code, region)")
+            statement.execute("ALTER TABLE PARENT ADD CONSTRAINT uq_parent_pair UNIQUE (code, region)")
+        }
+
+        when:
+        DatabaseSnapshot snapshot = SnapshotGeneratorFactory.getInstance()
+                .createSnapshot(new CatalogAndSchema(null, "PUBLIC"), database, new SnapshotControl(database))
+        def fk = snapshot.get(ForeignKey.class).find { it.foreignKeyTable?.name?.equalsIgnoreCase("CHILD") }
+        def uniqueIndex = snapshot.get(Index.class).find { it.name?.equalsIgnoreCase("UQ_PARENT_CODE_REGION") }
+        def composite = snapshot.get(UniqueConstraint.class).find { it.name?.equalsIgnoreCase("UQ_PARENT_PAIR") }
+
+        then:
+        fk != null
+        fk.updateRule == ForeignKeyConstraintType.importedKeyCascade
+        fk.deleteRule == ForeignKeyConstraintType.importedKeyCascade
+        uniqueIndex != null
+        uniqueIndex.isUnique()
+        composite != null
+        composite.columns.size() == 2
     }
 
     def "snapshot captures column types, defaults and auto-increment metadata"() {
