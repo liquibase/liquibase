@@ -11,6 +11,7 @@ import liquibase.structure.core.ForeignKey
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
 import liquibase.structure.core.Sequence
+import liquibase.structure.core.UniqueConstraint
 import liquibase.structure.core.Table
 import liquibase.structure.core.View
 import spock.lang.Specification
@@ -55,5 +56,40 @@ class SnapshotJvmBusinessRequirementsTest extends Specification {
         snapshot.get(Index.class).any { it.name?.equalsIgnoreCase("IDX_ACCOUNT_NAME") }
         snapshot.get(View.class).any { it.name?.equalsIgnoreCase("ACTIVE_ACCOUNT") }
         snapshot.get(Sequence.class).any { it.name?.equalsIgnoreCase("ACCOUNT_SEQ") }
+        snapshot.get(UniqueConstraint.class).any { it.table?.name?.equalsIgnoreCase("ACCOUNT") }
+    }
+
+    def "snapshot captures column types, defaults and auto-increment metadata"() {
+        given:
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE SNAPSHOT_TYPES (" +
+                    "id IDENTITY, " +
+                    "name VARCHAR(20) DEFAULT 'new', " +
+                    "amount DECIMAL(10,2), " +
+                    "active BOOLEAN DEFAULT TRUE, " +
+                    "payload BLOB, " +
+                    "note CLOB)")
+        }
+
+        when:
+        DatabaseSnapshot snapshot = SnapshotGeneratorFactory.getInstance()
+                .createSnapshot(new CatalogAndSchema(null, "PUBLIC"), database, new SnapshotControl(database))
+        def id = snapshot.get(new Column(Table.class, null, "PUBLIC", "SNAPSHOT_TYPES", "ID"))
+        def name = snapshot.get(new Column(Table.class, null, "PUBLIC", "SNAPSHOT_TYPES", "NAME"))
+        def amount = snapshot.get(new Column(Table.class, null, "PUBLIC", "SNAPSHOT_TYPES", "AMOUNT"))
+        def active = snapshot.get(new Column(Table.class, null, "PUBLIC", "SNAPSHOT_TYPES", "ACTIVE"))
+        def payload = snapshot.get(new Column(Table.class, null, "PUBLIC", "SNAPSHOT_TYPES", "PAYLOAD"))
+        def note = snapshot.get(new Column(Table.class, null, "PUBLIC", "SNAPSHOT_TYPES", "NOTE"))
+
+        then:
+        id.autoIncrement
+        name.defaultValue.toString().contains("new")
+        amount.type.toString().toUpperCase().contains("DECIMAL")
+        active.defaultValue.toString().toUpperCase().contains("TRUE")
+        (payload.type.toString().toUpperCase().contains("BINARY") ||
+                payload.type.toString().toUpperCase().contains("BLOB"))
+        (note.type.toString().toUpperCase().contains("CHARACTER") ||
+                note.type.toString().toUpperCase().contains("CLOB"))
     }
 }
