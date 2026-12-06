@@ -1,6 +1,7 @@
 package liquibase.database.core
 
 import liquibase.structure.core.Column
+import liquibase.structure.core.Table
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -47,6 +48,35 @@ class DatabaseDialectBusinessRequirementsTest extends Specification {
         new MySQLDatabase().isReservedWord("select")
         new MySQLDatabase().getDefaultDriver("jdbc:mysql://localhost/db") == "com.mysql.cj.jdbc.Driver"
         new OracleDatabase().getDefaultDriver("jdbc:oracle:thin:@localhost:1521:xe") == "oracle.jdbc.OracleDriver"
+    }
+
+    def "oracle exposes identity, system-object and identifier contracts"() {
+        given:
+        def oracle = new OracleDatabase()
+
+        expect:
+        oracle.defaultPort == 1521
+        oracle.supportsInitiallyDeferrableColumns()
+        oracle.supportsTablespaces()
+        oracle.isValidOracleIdentifier("ACCOUNT", Column.class)
+        oracle.identifierMaximumLength > 0
+        oracle.getDataTypeMaxParameters("varchar2") > 0
+        oracle.isSystemObject(new Table(null, "SYS", "ALL_TABLES"))
+    }
+
+    def "mssql exposes identity, concat and system-object contracts"() {
+        given:
+        def mssql = new MSSQLDatabase()
+
+        expect:
+        mssql.defaultPort == 1433
+        mssql.supportsSequences()
+        mssql.supportsTablespaces()
+        mssql.supportsCatalogInObjectName(Table.class)
+        mssql.getConcatSql("a", "b").contains("a")
+        mssql.isSystemObject(new Table(null, "sys", "objects"))
+        mssql.getDataTypeMaxParameters("varchar") > 0
+        mssql.getDefaultScaleForNativeDataType("datetime2") != null
     }
 
     def "oracle date literal wraps strings in a date conversion"() {
