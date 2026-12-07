@@ -13,12 +13,15 @@ name: "CodeQL"
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "main" ]
   pull_request:
     # The branches below must be a subset of the branches above
-    branches: [ "master" ]
+    branches: [ "main" ]
   schedule:
     - cron: '16 14 * * 4'
+
+# Deny by default so a new job cannot silently pick up the org-wide write default.
+permissions: {}
 
 jobs:
   analyze:
@@ -41,11 +44,14 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        # A pull_request run checks out the PR merge commit, so Autobuild builds fork-controlled code in this workspace.
+        persist-credentials: false
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@v4
+      uses: github/codeql-action/init@ff2f1c621b7f889edc0d3c761ac2e6a3f8cdb0dd # v4.37.7
       with:
         languages: ${{ matrix.language }}
         # If you wish to specify custom queries, you can do so here or in a config file.
@@ -59,7 +65,7 @@ jobs:
     # Autobuild attempts to build any compiled languages  (C/C++, C#, Go, or Java).
     # If this step fails, then you should remove it and run the build manually (see below)
     - name: Autobuild
-      uses: github/codeql-action/autobuild@v4
+      uses: github/codeql-action/autobuild@ff2f1c621b7f889edc0d3c761ac2e6a3f8cdb0dd # v4.37.7
 
     # ℹ️ Command-line programs to run using the OS shell.
     # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
@@ -72,18 +78,94 @@ jobs:
     #     ./location_of_script_within_repo/buildscript.sh
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@v4
+      uses: github/codeql-action/analyze@ff2f1c621b7f889edc0d3c761ac2e6a3f8cdb0dd # v4.37.7
       with:
         category: "/language:${{matrix.language}}"
 
+    # Replaced rsdmike/github-security-report-action@v3.0.4 (stuck on Node 16, unmaintained)
+    # with actions/github-script@v8 (Node 24) to generate a security report from code scanning alerts
     - name: Generate Security Report
-      uses: rsdmike/github-security-report-action@v3.0.4
+      # A fork pull_request gets a read-only token with no code-scanning access, so this only ever logs a warning there.
+      if: github.event_name != 'pull_request'
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       with:
-        token: ${{ secrets.GITHUB_TOKEN }}
-        outputDir: ./reports/
+        script: |
+          const fs = require('fs');
+          const [owner, repo] = process.env.GITHUB_REPOSITORY.split('/');
+
+          // Fetch all code scanning alerts with pagination
+          let alerts = [];
+          let fetchFailed = false;
+          try {
+            alerts = await github.paginate(
+              github.rest.codeScanning.listAlertsForRepo,
+              { owner, repo, per_page: 100, state: 'open' }
+            );
+          } catch (e) {
+            fetchFailed = true;
+            core.warning(`Could not fetch code scanning alerts: ${e.message}`);
+          }
+
+          // Helper to escape pipe and newline chars for markdown table cells
+          const escapeCell = (val) => String(val).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+
+          // Build summary report
+          const summary = {
+            repository: `${owner}/${repo}`,
+            generated_at: new Date().toISOString(),
+            fetch_failed: fetchFailed,
+            total_open_alerts: fetchFailed ? 'INCOMPLETE' : alerts.length,
+            by_severity: {},
+            alerts: alerts.map(a => ({
+              number: a.number,
+              rule: escapeCell(a.rule.id),
+              severity: a.rule.security_severity_level || a.rule.severity,
+              description: a.rule.description,
+              state: a.state,
+              html_url: a.html_url,
+              location: escapeCell(a.most_recent_instance?.location?.path || 'N/A')
+            }))
+          };
+
+          // Count by severity
+          for (const a of summary.alerts) {
+            const sev = a.severity || 'unknown';
+            summary.by_severity[sev] = (summary.by_severity[sev] || 0) + 1;
+          }
+
+          // Write JSON report
+          fs.mkdirSync('./reports', { recursive: true });
+          fs.writeFileSync('./reports/security-report.json', JSON.stringify(summary, null, 2));
+
+          // Write markdown summary
+          let md = `# Security Report\n\n`;
+          md += `**Repository:** ${summary.repository}\n`;
+          md += `**Generated:** ${summary.generated_at}\n`;
+          md += `**Open Alerts:** ${summary.total_open_alerts}\n\n`;
+          if (fetchFailed) {
+            md += `> **⚠ Warning:** Alert retrieval failed. This report may be incomplete.\n\n`;
+          }
+          md += `## Alerts by Severity\n\n`;
+          md += `| Severity | Count |\n|----------|-------|\n`;
+          for (const [sev, count] of Object.entries(summary.by_severity)) {
+            md += `| ${sev} | ${count} |\n`;
+          }
+          if (summary.alerts.length > 0) {
+            md += `\n## Alert Details\n\n`;
+            md += `| # | Rule | Severity | File | Link |\n|---|------|----------|------|------|\n`;
+            for (const a of summary.alerts) {
+              md += `| ${a.number} | ${a.rule} | ${a.severity} | ${a.location} | [View](${a.html_url}) |\n`;
+            }
+          }
+          fs.writeFileSync('./reports/security-report.md', md);
+
+          // Post to job summary
+          await core.summary.addRaw(md).write();
+          core.info(`Security report generated with ${summary.total_open_alerts} open alerts`);
 
     - name: Upload Security Report
-      uses: actions/upload-artifact@v6
+      if: github.event_name != 'pull_request'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
         name: security-report
-        path: ./reports/summary.pdf
+        path: ./reports/

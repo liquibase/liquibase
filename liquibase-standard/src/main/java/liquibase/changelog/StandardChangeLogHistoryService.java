@@ -80,6 +80,11 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         this.ranChangeSetList = null;
         this.serviceInitialized = false;
         this.hasDatabaseChangeLogTable = null;
+        // Cached MAX(ORDEREXECUTED), incremented in memory by getNextSequenceValue(). Unlike
+        // databaseChecksumsCompatible it is not recomputed by init(), so it has to be dropped here or
+        // it would survive a reset and hand out sequence values based on a stale read - notably after
+        // acquiring the changelog lock, where another process may have written in the meantime.
+        this.lastChangeSetSequenceValue = null;
     }
 
     public boolean hasDatabaseChangeLogTable() {
@@ -249,14 +254,8 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
                 }
             }
 
-            SqlStatement databaseChangeLogStatement = new SelectFromDatabaseChangeLogStatement(
-                    new SelectFromDatabaseChangeLogStatement.ByCheckSumNotNullAndNotLike(ChecksumVersion.latest().getVersion()),
-                    new ColumnConfig().setName("MD5SUM"));
-            List<Map<String, ?>> md5sumRS = ChangelogJdbcMdcListener.query(getDatabase(), ex -> ex.queryForList(databaseChangeLogStatement));
-
             //check if any checksum is not using the current version
-            databaseChecksumsCompatible = md5sumRS.isEmpty();
-
+            databaseChecksumsCompatible = getIncompatibleDatabaseChangeLogs().isEmpty();
 
         } else if (!changeLogCreateAttempted) {
             executor.comment("Create Database Change Log Table");
@@ -397,6 +396,15 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         return super.getRanChangeSet(changeSet);
     }
 
+    /**
+     * Returns true: {@link #setExecType} and {@link #removeFromHistory} write on the same connection as the
+     * changeset and commit it.
+     */
+    @Override
+    public boolean supportsAtomicHistoryUpdates() {
+        return true;
+    }
+
     @Override
     public void setExecType(ChangeSet changeSet, ChangeSet.ExecType execType) throws DatabaseException {
         SqlStatement markChangeSetRanStatement = new MarkChangeSetRanStatement(changeSet, execType);
@@ -409,7 +417,8 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
             throw new DatabaseException(e);
         }
         if (this.ranChangeSetList != null) {
-            this.ranChangeSetList.add(new RanChangeSet(changeSet, execType, null, null));
+            // ORDEREXECUTED is obtained inside the SQL generator and is not reliably known here
+            this.ranChangeSetList.add(new RanChangeSet(changeSet, execType, null));
         }
 
     }
@@ -455,7 +464,15 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         getDatabase().commit();
 
         if (this.ranChangeSetList != null) {
-            ranChangeSetList.get(ranChangeSetList.size() - 1).setTag(tagString);
+            if (GlobalConfiguration.CLEAR_DUPLICATE_TAGS.getCurrentValue()) {
+                // Reload from the database instead of patching the cache in place: the UPDATE above compares
+                // TAG using the column's collation (e.g. case-insensitive on some databases), which a Java
+                // String.equals comparison here could disagree with, leaving the cache out of sync with what
+                // was actually cleared (#3763).
+                reset();
+            } else {
+                ranChangeSetList.get(ranChangeSetList.size() - 1).setTag(tagString);
+            }
         }
     }
 
@@ -475,6 +492,10 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         updateStatement.addNewColumnValue("MD5SUM", null);
         ChangelogJdbcMdcListener.execute(getDatabase(), executor -> executor.execute(updateStatement));
         database.commit();
+
+        // Clear the in-memory cache and FastCheck cache to ensure checksums are re-evaluated
+        this.ranChangeSetList = null;
+        Scope.getCurrentScope().getSingleton(FastCheckService.class).clearCache();
     }
 
     @Override
@@ -514,6 +535,24 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
 
     protected String getContextsSize() {
         return CONTEXTS_SIZE;
+    }
+
+    /**
+     * Retrieves changelog entries with checksums that are not compatible with the latest checksum version.
+     * This method can be overridden by database-specific implementations to provide custom queries for databases that
+     * don't support standard SQL constructs (e.g., Cassandra CQL).
+     *
+     * @return a list of maps containing MD5SUM values for incompatible changelog entries
+     * @throws DatabaseException if there is an error querying the database
+     */
+    public List<Map<String, ?>> getIncompatibleDatabaseChangeLogs() throws DatabaseException {
+        SqlStatement databaseChangeLogStatement = new SelectFromDatabaseChangeLogStatement(
+                new SelectFromDatabaseChangeLogStatement.ByCheckSumNotNullAndNotLike(
+                        ChecksumVersion.latest().getVersion()
+                ),
+                new ColumnConfig().setName("MD5SUM")
+        );
+        return ChangelogJdbcMdcListener.query(getDatabase(), ex -> ex.queryForList(databaseChangeLogStatement));
     }
 
     @Override

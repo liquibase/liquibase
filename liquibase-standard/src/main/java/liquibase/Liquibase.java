@@ -73,7 +73,7 @@ public class Liquibase implements AutoCloseable {
     @Getter
     private String changeLogFile;
     @Setter
-    private UpdateSummaryOutputEnum showSummaryOutput;
+    private UpdateSummaryOutputEnum showSummaryOutput = UpdateSummaryOutputEnum.LOG;
     @Setter
     private UpdateSummaryEnum showSummary;
     /**
@@ -783,7 +783,14 @@ public class Liquibase implements AutoCloseable {
     }
     // ---------- End RollbackToDate Family of methods
 
-    private Executor getAndReplaceJdbcExecutor(Writer output) {
+    private Executor getAndReplaceJdbcExecutor(Writer output) throws LiquibaseException {
+        // these legacy methods run the regular (non-sql) commands with a LoggingExecutor, thus they bypass the
+        // check in AbstractOutputWriterCommandStep
+        if (!database.supportsSqlOutput()) {
+            throw new LiquibaseException(String.format(
+                    "Generating SQL output is not supported for %s: this database cannot produce SQL output",
+                    database.getDisplayName()));
+        }
         /* We have no other choice than to save the current Executor here. */
         @SuppressWarnings("squid:S1941")
         Executor oldTemplate = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database);
@@ -1212,6 +1219,10 @@ public class Liquibase implements AutoCloseable {
             statusCommand.setOutput(WriterOutputStream.builder().setWriter(out).setCharset(GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()).get());
             statusCommand.execute();
         });
+    }
+
+    public Collection<RanChangeSet> listUnexpectedChangeSets() throws LiquibaseException {
+        return listUnexpectedChangeSets(new Contexts(), new LabelExpression());
     }
 
     public Collection<RanChangeSet> listUnexpectedChangeSets(String contexts) throws LiquibaseException {

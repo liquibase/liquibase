@@ -36,11 +36,11 @@ class XMLChangeLogSAXParserTest extends Specification {
 </databaseChangeLog>
 """
 
+    // INVALID_XML exercises the XSD-validation path. Intentionally has no DOCTYPE
+    // declaration: under SECURE_PARSING=true (the default), DOCTYPE is rejected by
+    // the parser before XSD validation runs, which would mask the
+    // iDontKnowWhatImDoing assertion below.
     def INVALID_XML = """
-<!DOCTYPE databaseChangeLog [
-        <!ENTITY insecure SYSTEM "file:///invalid.txt">
-        ]>
-
 <databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
@@ -88,12 +88,12 @@ class XMLChangeLogSAXParserTest extends Specification {
         changeSets.get(5).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog1.xml::1::testuser"
 
         if (!allowDuplicatedChangesetIdentifiers) {
-            changeSets.get(6).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog4.xml::1::testuser"
-            changeSets.get(7).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog4.xml::1::testuser"
-            changeSets.get(13).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog3.xml::1::testuser"
+            assert changeSets.get(6).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog4.xml::1::testuser"
+            assert changeSets.get(7).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog4.xml::1::testuser"
+            assert changeSets.get(13).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog3.xml::1::testuser"
         } else {
-            changeSets.get(6).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog3.xml::1::testuser"
-            changeSets.get(7).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog2.xml::1::testuser"
+            assert changeSets.get(6).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog3.xml::1::testuser"
+            assert changeSets.get(7).toString() == "liquibase/parser/core/xml/ignoreDuplicatedChangeLogs/included.changelog2.xml::1::testuser"
         }
 
 
@@ -114,10 +114,28 @@ class XMLChangeLogSAXParserTest extends Specification {
 
         then:
         def e = thrown(ChangeLogParseException)
-        e.message.contains("Unable to resolve xml entity file:///invalid.txt. liquibase.secureParsing is set to 'true'")
+        e.message.contains("DOCTYPE")
+        e.message.contains("not supported")
     }
 
-    def "allows liquibase.secureParsing=false to disable secure parsing"() {
+    def "DOCTYPE with path-traversal entity SYSTEM URI is rejected"() {
+        given:
+        def xxePathTraversal = '''<!DOCTYPE x [<!ENTITY xxe SYSTEM "../../../etc/passwd">]>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog">
+  <changeSet id="1" author="x"><sql>&xxe;</sql></changeSet>
+</databaseChangeLog>'''
+        def resourceAccessor = new MockResourceAccessor(["com/example/xxe.xml": xxePathTraversal])
+
+        when:
+        new XMLChangeLogSAXParser().parse("com/example/xxe.xml", new ChangeLogParameters(), resourceAccessor)
+
+        then:
+        def e = thrown(ChangeLogParseException)
+        e.message.contains("DOCTYPE")
+        e.message.contains("not supported")
+    }
+
+    def "DOCTYPE is rejected unconditionally even when secureParsing=false"() {
         when:
         def resourceAccessor = new MockResourceAccessor(["com/example/insecure.xml": INSECURE_XML])
 
@@ -125,10 +143,12 @@ class XMLChangeLogSAXParserTest extends Specification {
             new XMLChangeLogSAXParser().parse("com/example/insecure.xml", new ChangeLogParameters(), resourceAccessor)
         })
 
-
         then:
+        // disallow-doctype-decl is unconditional — DOCTYPE is blocked before entity resolution
+        // even when secureParsing=false, so the file-system entity URI is never reached.
         def e = thrown(ChangeLogParseException)
-        e.message.contains("Error Reading Changelog File: " + File.separator + "invalid.txt")
+        e.message.contains("DOCTYPE")
+        e.message.contains("not supported")
     }
 
     def "by default validate XML file based on XSD files"() {

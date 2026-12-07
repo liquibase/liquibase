@@ -26,6 +26,7 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
     public static final ConfigurationDefinition<Boolean> CONVERT_DATA_TYPES;
     public static final ConfigurationDefinition<Boolean> GENERATE_CHANGESET_CREATED_VALUES;
     public static final ConfigurationDefinition<Boolean> AUTO_REORG;
+    public static final ConfigurationDefinition<Boolean> USE_SESSION_LOCK;
     public static final ConfigurationDefinition<Boolean> DIFF_COLUMN_ORDER;
     public static final ConfigurationDefinition<Boolean> ALWAYS_OVERRIDE_STORED_LOGIC_SCHEMA;
     public static final ConfigurationDefinition<Boolean> GENERATED_CHANGESET_IDS_INCLUDE_DESCRIPTION;
@@ -44,6 +45,8 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
 
     public static final ConfigurationDefinition<Boolean> TRIM_LOAD_DATA_FILE_HEADER;
 
+    public static final ConfigurationDefinition<Boolean> CLEAR_DUPLICATE_TAGS;
+
     /**
      * @deprecated No longer used
      */
@@ -53,12 +56,21 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
     public static final ConfigurationDefinition<Boolean> STRICT;
     public static final ConfigurationDefinition<Integer> DDL_LOCK_TIMEOUT;
     public static final ConfigurationDefinition<Boolean> SECURE_PARSING;
+    public static final ConfigurationDefinition<Boolean> ALLOW_CUSTOM_CHANGE;
+    public static final ConfigurationDefinition<Boolean> ALLOW_EXECUTE_COMMAND;
+    public static final ConfigurationDefinition<Boolean> ALLOW_EXTERNAL_CHANGELOG_PATHS;
+    public static final ConfigurationDefinition<Boolean> ALLOW_INCLUDE_ALL_CLASSES;
+    public static final ConfigurationDefinition<Boolean> ALLOW_PARENT_DIRECTORY_REFERENCES;
+    public static final ConfigurationDefinition<Boolean> ALLOW_SQL_PRECONDITION;
     public static final ConfigurationDefinition<String> SEARCH_PATH;
 
     public static final ConfigurationDefinition<UIServiceEnum> UI_SERVICE;
     public static final ConfigurationDefinition<SupportsMethodValidationLevelsEnum> SUPPORTS_METHOD_VALIDATION_LEVEL;
 
     public static final ConfigurationDefinition<Boolean> PRESERVE_CLASSPATH_PREFIX_IN_NORMALIZED_PATHS;
+    public static final ConfigurationDefinition<Boolean> ALLOW_INHERIT_LOGICAL_FILE_PATH;
+    public static final ConfigurationDefinition<Boolean> DIFF_COLUMN_DEFAULT_VALUE_CONSTRAINT_NAME;
+    public static final ConfigurationDefinition<Boolean> ATOMIC_HISTORY_UPDATES;
 
     static {
         ConfigurationDefinition.Builder builder = new ConfigurationDefinition.Builder("liquibase");
@@ -152,6 +164,17 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
                 .setDefaultValue(true)
                 .build();
 
+        USE_SESSION_LOCK = builder.define("useSessionLock", Boolean.class)
+                .setDescription("Use a session-level lock (e.g. a PostgreSQL advisory lock) to guard the changelog " +
+                        "instead of the LOCKED row in DATABASECHANGELOGLOCK. A session lock is released automatically " +
+                        "by the database when the connection drops, so a process killed mid-update (OOM, eviction, " +
+                        "kill -9) does not leave a stale lock behind. Only supported databases honour this; others " +
+                        "fall back to StandardLockService. Give Liquibase a dedicated, non-pooled connection when " +
+                        "enabling this: closing a pooled connection only returns it to the pool and leaves the " +
+                        "database session alive, so the automatic release does not apply to it.")
+                .setDefaultValue(false)
+                .build();
+
         DIFF_COLUMN_ORDER = builder.define("diffColumnOrder", Boolean.class)
                 .setDescription("Should Liquibase compare column order in diff operation?")
                 .setDefaultValue(true)
@@ -222,6 +245,105 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
                 .setDefaultValue(true)
                 .build();
 
+        ALLOW_CUSTOM_CHANGE = builder.define("allowCustomChange", Boolean.class)
+                .setDescription("If false, the customChange and customPrecondition changelog elements are " +
+                        "rejected before the named class is loaded. Defaults to true to preserve the " +
+                        "documented custom-Java features for the standard trust model (team-authored, " +
+                        "team-reviewed changelogs). Set to false in environments that execute changelogs " +
+                        "from less-trusted sources (multi-tenant SaaS running customer changelogs, " +
+                        "downloaded change-packs, contributor PRs prior to review): both customChange " +
+                        "and customPrecondition load an arbitrary JVM class by FQCN via " +
+                        "Class.forName(initialize=true), which fires the class's static <clinit> " +
+                        "initializer at load time — before any cast or marker-interface check could " +
+                        "reject the load. Any class on the JVM classpath is reachable this way (CWE-470).")
+                .setDefaultValue(true)
+                .build();
+
+        ALLOW_EXECUTE_COMMAND = builder.define("allowExecuteCommand", Boolean.class)
+                .setDescription("If false, the executeCommand changelog change is rejected at validation time " +
+                        "with a clear error instead of being allowed to invoke an OS shell command. " +
+                        "Defaults to true to preserve the documented executeCommand feature for the standard " +
+                        "trust model (team-authored, team-reviewed changelogs). Set to false in environments " +
+                        "that execute changelogs from less-trusted sources (multi-tenant SaaS running customer " +
+                        "changelogs, downloaded change-packs, contributor PRs prior to review) where arbitrary " +
+                        "OS-shell execution via changelog is not an acceptable risk (CWE-78).")
+                .setDefaultValue(true)
+                .build();
+
+        ALLOW_EXTERNAL_CHANGELOG_PATHS = builder.define("allowExternalChangelogPaths", Boolean.class)
+                .setDescription("If false, the include / includeAll / sqlFile changelog directives reject " +
+                        "paths that point outside the configured ResourceAccessor search-path scope — " +
+                        "specifically: the 'classpath:' URI prefix, and absolute filesystem paths (leading " +
+                        "'/', leading '\\\\' UNC, or Windows drive-letter '<L>:'). Defaults to true to " +
+                        "preserve the documented behaviour for the standard trust model, including " +
+                        "common deployments like Spring Boot apps that load 'classpath:db/changelog/...' " +
+                        "from JAR resources. Set to false in environments that execute changelogs from " +
+                        "less-trusted sources (multi-tenant SaaS, downloaded change-packs, contributor " +
+                        "PRs prior to review): the audit observed that an attacker who can write a file " +
+                        "anywhere on the ResourceAccessor search path (which by default in the CLI " +
+                        "includes the current working directory) can then name it in a changelog " +
+                        "include / sqlFile and get it parsed and executed. Restricting changelog paths " +
+                        "to relative-only-within-search-path (this flag set to false) is a defence-" +
+                        "in-depth mitigation; tightly-controlled search-path configuration alone also " +
+                        "mitigates the issue. The flag's enforcement is bypassed for any include / " +
+                        "includeAll / sqlFile that uses relativeToChangelogFile=true (the path is " +
+                        "resolved relative to the parent changelog and cannot escape its directory) " +
+                        "(CWE-22).")
+                .setDefaultValue(true)
+                .build();
+
+        ALLOW_INCLUDE_ALL_CLASSES = builder.define("allowIncludeAllClasses", Boolean.class)
+                .setDescription("If false, the includeAll changelog directive's resourceFilter and " +
+                        "resourceComparator attributes are rejected when they reference a class name. " +
+                        "Defaults to true to preserve the documented includeAll feature for the standard " +
+                        "trust model (team-authored, team-reviewed changelogs). Set to false in environments " +
+                        "that execute changelogs from less-trusted sources (multi-tenant SaaS running customer " +
+                        "changelogs, downloaded change-packs, contributor PRs prior to review): both " +
+                        "attributes load an arbitrary JVM class by FQCN via Class.forName(initialize=true), " +
+                        "which fires the class's static <clinit> initializer at load time — before any cast " +
+                        "or marker-interface check could reject the load. Any class on the JVM classpath is " +
+                        "reachable this way (CWE-470). This flag governs the same unsafe-reflection surface " +
+                        "as liquibase.allowCustomChange (which gates the <customChange> and " +
+                        "<customPrecondition> changelog elements); operators wanting to fully lock down " +
+                        "changelog-controlled class loading must set both flags to false.")
+                .setDefaultValue(true)
+                .build();
+
+        ALLOW_PARENT_DIRECTORY_REFERENCES = builder.define("allowParentDirectoryReferences", Boolean.class)
+                .setDescription("If true (the default), AbstractPathResourceAccessor allows path payloads " +
+                        "containing '..' segments and symbolic links that resolve outside the configured " +
+                        "root directory. This preserves the behaviour that existed before the CWE-22 " +
+                        "path-containment fix landed, for legitimate multi-changelog layouts that depend on " +
+                        "parent-directory traversal — for example a shared 'dbarepo' at the project root " +
+                        "referenced as '../shared/foo.xml' from per-environment changelogs underneath it, " +
+                        "or a custom-check SCRIPT_PATH like '../checks/policy.py'. Set to false to enforce " +
+                        "strict containment: any '..' that resolves outside the accessor root, or any " +
+                        "symbolic link whose canonical real path escapes the canonical root, is rejected " +
+                        "with IOException. The default is true for one major release as a deprecation " +
+                        "window; a future major release will flip the default to false, at which point " +
+                        "callers depending on parent-directory traversal must either restructure their " +
+                        "layout or explicitly opt in via this flag (CWE-22).")
+                .setDefaultValue(true)
+                .build();
+
+        ALLOW_SQL_PRECONDITION = builder.define("allowSqlPrecondition", Boolean.class)
+                .setDescription("If false, the sqlCheck changelog precondition is rejected at validation " +
+                        "and check time without executing its SQL body. Defaults to true to preserve the " +
+                        "documented sqlCheck feature for the standard trust model (team-authored, team-" +
+                        "reviewed changelogs). Set to false in environments that execute changelogs from " +
+                        "less-trusted sources (multi-tenant SaaS running customer changelogs, downloaded " +
+                        "change-packs, contributor PRs prior to review): sqlCheck runs the literal SQL body " +
+                        "from the changelog against the live JDBC connection during precondition " +
+                        "evaluation, before the change body is reached. On drivers permitting multi-" +
+                        "statement execution (e.g. MySQL/MariaDB with allowMultiQueries=true), additional " +
+                        "DDL or DML can be batched into the sqlCheck body and run regardless of the " +
+                        "expectedResult comparison; the SQL also executes through a less-reviewed code " +
+                        "path that bypasses the change-execution audit trail, and an onFail=MARK_RAN " +
+                        "precondition can hide the change body from being applied while the precondition " +
+                        "SQL has already run (CWE-89).")
+                .setDefaultValue(true)
+                .build();
+
         PRESERVE_SCHEMA_CASE = builder.define("preserveSchemaCase", Boolean.class)
                 .setDescription("If true, Liquibase treats schema and catalog names as case sensitive")
                 .setDefaultValue(false)
@@ -270,8 +392,34 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
                 .setDefaultValue(false)
                 .build();
 
+        CLEAR_DUPLICATE_TAGS = builder.define("clearDuplicateTags", Boolean.class)
+                .setDescription("If true, applying a tag that is already in use clears it from the changesets that " +
+                        "previously held it before tagging the latest changeset. If false (default), duplicate tags " +
+                        "are kept and rollback by tag resolves to the oldest matching changeset.")
+                .setDefaultValue(false)
+                .build();
+
         PRESERVE_CLASSPATH_PREFIX_IN_NORMALIZED_PATHS = builder.define("preserveClasspathPrefixInNormalizedPaths", Boolean.class)
                 .setDescription("If true 'classpath:' prefix will be preserved in normalized paths, allowing to resolve hierarchical resources under a classpath-based root.")
+                .setDefaultValue(false)
+                .build();
+
+        ALLOW_INHERIT_LOGICAL_FILE_PATH = builder.define("allowInheritLogicalFilePath", Boolean.class)
+                .setDescription("If true, included changelogs without an explicit logicalFilePath will inherit their parent changelog's logicalFilePath, and explicit logicalFilePath attributes on include statements are honored (Liquibase 4.31.0+ behavior). If false, included changelogs use their physical file paths, ignoring both implicit inheritance and explicit logicalFilePath attributes on include statements. Only logicalFilePath set directly on the changelog itself is respected. Defaults to true for backward compatibility.")
+                .setDefaultValue(true)
+                .build();
+
+        DIFF_COLUMN_DEFAULT_VALUE_CONSTRAINT_NAME = builder.define("diffColumnDefaultValueConstraintName", Boolean.class)
+                .setDescription("Should Liquibase compare column default value constraint name in diff operation?")
+                .setDefaultValue(true)
+                .build();
+
+        ATOMIC_HISTORY_UPDATES = builder.define("atomicHistoryUpdates", Boolean.class)
+                .setDescription("If true, a changeset that runs in a transaction is committed together with its " +
+                        "DATABASECHANGELOG update (the row added by update or removed by rollback), so losing the " +
+                        "connection between the two can no longer leave the schema and DATABASECHANGELOG out of sync. " +
+                        "Applies only to databases that support DDL inside transactions, such as PostgreSQL; " +
+                        "changesets with runInTransaction=false are unaffected.")
                 .setDefaultValue(false)
                 .build();
     }

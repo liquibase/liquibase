@@ -414,7 +414,7 @@ createSequence: |
     Supported: asany,cockroachdb,db2,db2z,derby,edb,h2,hsqldb,informix,mssql,postgresql
   incrementBy bigInteger 
     Description: Interval between sequence numbers
-    Supported: asany,cockroachdb,db2,db2z,derby,edb,h2,hsqldb,informix,mariadb,mssql,oracle,postgresql
+    Supported: all
   maxValue bigInteger 
     Description: Maximum value of the sequence
     Supported: asany,cockroachdb,db2,db2z,derby,edb,h2,informix,mariadb,mssql,oracle,postgresql
@@ -433,7 +433,7 @@ createSequence: |
     Required For: all
   startValue bigInteger 
     Description: First sequence number to be generated.
-    Supported: asany,cockroachdb,db2,db2z,derby,edb,h2,hsqldb,informix,mariadb,mssql,oracle,postgresql
+    Supported: all
 
 createTable: |
   catalogName string (since 3.0)
@@ -446,6 +446,9 @@ createTable: |
   ifNotExists boolean 
     Description: If true, creates the table only if it does not already exist. Appends IF NOT EXISTS syntax to SQL query
     Supported: all
+  partitionBy string 
+    Description: PostgreSQL partition definition, e.g. 'RANGE (created_at)' or 'LIST (region)'. Causes CREATE TABLE to be emitted as a partitioned parent table.
+    Supported: postgresql
   remarks string 
     Description: A brief descriptive comment to store in the table metadata
     Supported: all

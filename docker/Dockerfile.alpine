@@ -1,0 +1,94 @@
+# Use multi-stage build
+FROM alpine:3.24
+
+# Create liquibase user
+RUN addgroup --gid 1001 liquibase && \
+    adduser --disabled-password --uid 1001 --ingroup liquibase --home /liquibase liquibase && \
+    chown liquibase:root /liquibase && \
+    chmod g+rx /liquibase
+
+# Install smaller JRE, if available and acceptable.
+# `apk upgrade` first: the alpine:3.24 tag is rebuilt on Alpine's own cadence,
+# so the image lags security fixes that are already in the v3.24 package index.
+# openssl 3.5.8-r0 sat in the index for months while every published tag, edge
+# included, still shipped the vulnerable 3.5.7-r0. The scan gate fails on any
+# HIGH/CRITICAL, so we pull patches rather than wait for a rebuild. This stays
+# inside the pinned 3.24 release; it is not a dist-upgrade. [TECHOPS-1304]
+RUN apk upgrade --no-cache && \
+    apk add --no-cache openjdk21-jre-headless bash
+
+# CVE-2026-91403 (8395142) and CVE-2026-114820 (8395690): openjdk21
+# 21.0.13.0.3_p1-r0 carries both fixes, but Alpine replaces the JDK's own cacerts
+# with a link to the system store built from ca-certificates, and Mozilla's
+# bundle (ca-certificates 20261020) still trusts emSign Root CA - G1, which
+# 8395690 removes. Deselecting it here also regenerates the Java store through
+# the java-cacerts hook. The check fails the build if the JDK does not block the
+# eMudhra intermediate (EM DV TLS CA - G3B) or still trusts a removed root.
+# Only G1 is deselected: of the roots 8395690 distrusts (emSign G1, G2, ECC G3,
+# Comodo AAA) it is the only one still shipped. The store must list at least 100
+# roots, so a change in keytool's output fails here instead of letting the
+# negative checks pass on text they can't read; G1 is also matched by SHA-256.
+RUN sed -i 's|^mozilla/emSign_Root_CA_-_G1\.crt$|!&|' /etc/ca-certificates.conf && \
+    update-ca-certificates && \
+    grep -qx 45A883F349AEDFD5F3A649B5498FFB121712BA8B448F3F2A91DBC5A766FCDDBE /usr/lib/jvm/java-21-openjdk/lib/security/blocked.certs && \
+    cacerts="$(keytool -list -v -cacerts -storepass changeit)" && \
+    [ "$(printf '%s\n' "$cacerts" | grep -c '^Owner: CN=')" -ge 100 ] && \
+    ! printf '%s\n' "$cacerts" | grep -E '^Owner: CN=(emSign Root CA - G[12]|emSign ECC Root CA - G3|AAA Certificate Services),' && \
+    ! printf '%s\n' "$cacerts" | grep -q 'SHA256: 40:F6:AF:03:46:A9:9A:A1:CD:1D:55:5A:4E:9C:CE:62:C7:F9:63:46:03:EE:40:66:15:83:3D:C8:C8:D0:03:67'
+
+WORKDIR /liquibase
+
+ARG LIQUIBASE_VERSION=5.0.4
+ARG LB_SHA256=bb08638d70dddd6af8cca6e033148576f8214b5996831b1f8864eb3528f4cfce
+
+# Download, verify, extract
+RUN set -x && \
+    apk add --no-cache --virtual .fetch-deps wget && \
+    wget -q -O liquibase-${LIQUIBASE_VERSION}.tar.gz "https://package.liquibase.com/downloads/dockerhub/official/liquibase-${LIQUIBASE_VERSION}.tar.gz" && \
+    echo "$LB_SHA256 *liquibase-${LIQUIBASE_VERSION}.tar.gz" | sha256sum -c - && \
+    tar -xzf liquibase-${LIQUIBASE_VERSION}.tar.gz && \
+    rm liquibase-${LIQUIBASE_VERSION}.tar.gz && \
+    apk del --no-network .fetch-deps && \
+    ln -s /liquibase/liquibase /usr/local/bin/liquibase && \
+    ln -s /liquibase/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh && \
+    liquibase --version
+
+ARG LPM_VERSION=0.3.9
+ARG LPM_SHA256=591db15311bf3c906e2d7dd5eb4404b1c4651d7c96213bc77e891dd9e8501ecb
+ARG LPM_SHA256_ARM=8769c898023568e48b3404599497bbe4e400ffb0ea2ae2cb89489fc08511bae5
+
+# Add metadata labels
+LABEL org.opencontainers.image.description="Liquibase Container Image (Alpine)"
+LABEL org.opencontainers.image.licenses="FSL-1.1-ALv2"
+LABEL org.opencontainers.image.vendor="Liquibase"
+LABEL org.opencontainers.image.version="${LIQUIBASE_VERSION}"
+LABEL org.opencontainers.image.documentation="https://docs.liquibase.com"
+
+# Download and Install lpm
+RUN mkdir /liquibase/bin && \
+    apk add --no-cache --virtual .fetch-deps wget unzip && \
+    arch="$(apk --print-arch)" && \
+    case "$arch" in \
+      x86_64)   DOWNLOAD_ARCH=""  ;; \
+      aarch64)  DOWNLOAD_ARCH="-arm64" && LPM_SHA256=$LPM_SHA256_ARM  ;; \
+      *) echo >&2 "error: unsupported architecture '$arch'" && exit 1 ;; \
+    esac && wget -q -O lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip "https://github.com/liquibase/liquibase-package-manager/releases/download/v${LPM_VERSION}/lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip" && \
+    echo "$LPM_SHA256 *lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip" | sha256sum -c - && \
+    unzip lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip -d bin/ && \
+    rm lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip && \
+    apk del --no-network .fetch-deps && \
+    ln -s /liquibase/bin/lpm /usr/local/bin/lpm && \
+    lpm --version
+
+# Set LIQUIBASE_HOME environment variable
+ENV LIQUIBASE_HOME=/liquibase
+# Marker which indicates this is a Liquibase docker container
+ENV DOCKER_LIQUIBASE=true
+
+COPY docker-entrypoint.sh ./
+COPY liquibase.docker.properties ./
+
+USER liquibase:liquibase
+
+ENTRYPOINT ["/liquibase/docker-entrypoint.sh"]
+CMD ["--help"]

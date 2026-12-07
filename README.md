@@ -1,5 +1,9 @@
-# Liquibase [![Build and Test](https://github.com/liquibase/liquibase/actions/workflows/run-tests.yml/badge.svg)](https://github.com/liquibase/liquibase/actions/workflows/run-tests.yml) [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=liquibase&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=liquibase)
-<p align="center"><img src="https://github.com/liquibase/liquibase/blob/master/Liquibase.png" width="30%" height="30%"></p>
+# Liquibase [![Main](https://github.com/liquibase/liquibase/actions/workflows/main.yml/badge.svg)](https://github.com/liquibase/liquibase/actions/workflows/main.yml) [![Nightly Release](https://github.com/liquibase/liquibase/actions/workflows/main.yml/badge.svg?event=schedule)](https://github.com/liquibase/liquibase/releases/tag/nightly) [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=liquibase&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=liquibase)
+<p align="center"><img src="https://github.com/liquibase/liquibase/blob/main/Liquibase.png" width="30%" height="30%"></p>
+
+> **Note:** This repository's default branch is `main`.
+> - **Local clones/forks:** run `git branch -m master main && git fetch origin && git branch -u origin/main main`
+> - **CI / scripts / docs:** update any references to `master` (e.g., `raw.githubusercontent.com/liquibase/liquibase/master/...`, workflow triggers, submodules) to use `main`
 
 Liquibase helps millions of developers track, version, and deploy database schema changes. It will help you to:
 - Control database schema changes for specific versions
@@ -9,6 +13,24 @@ Liquibase helps millions of developers track, version, and deploy database schem
 - Collaborate with tools you already use
 
 This repository contains the main source code for Liquibase Community. For more information about the product, see the [Liquibase website](https://www.liquibase.com/).
+
+## Release Cadence and Access
+
+At Liquibase, we believe great database change management starts with a community that can rely on a predictable and transparent release process. To support this commitment, and starting with version 5.0.2, we are providing two clear ways for the community to access updates and improvements:
+
+- **Main Branch Builds on GitHub** – Main branch builds are continuously published on GitHub, offering early access to the latest improvements and fixes as they are developed. These builds enable the community to test upcoming capabilities and provide feedback ahead of the next official release.
+- **Quarterly Community Releases** – Liquibase Community updates are released quarterly (Feb, May, Aug, Nov) providing stable, production-ready versions that allow teams to plan upgrades and maintenance with confidence. These releases are available through all standard distribution channels, including GitHub, Maven Central, package managers, container registries, and other official Liquibase Community distribution locations.
+
+Together, these options ensure that teams can choose the path that best fits their needs - whether prioritizing stability through scheduled releases or engaging early with the latest innovations in Liquibase.
+
+### Build Access and Release Planning
+
+- **Nightly builds:** The latest Main branch build is available at https://github.com/liquibase/liquibase/releases/tag/nightly — download `liquibase-nightly.tar.gz` (Linux/macOS) or `liquibase-nightly.zip` (Windows). Updated automatically after each successful test run on main.
+- **Latest Release: v5.0.3 — May 15, 2026** \
+https://www.liquibase.com/download-community
+- **Next Planned Release: August 20, 2026** 
+- **Roadmap:** \
+https://github.com/orgs/liquibase/projects/3/views/9?layout=board
 
 ## Liquibase Automation and Integrations
 
@@ -32,6 +54,18 @@ Liquibase system requirements can be found on the [Download Liquibase](https://w
 7. Run the `liquibase history` command to see what has executed!
 
 See also how to [get started with Liquibase in minutes](https://docs.liquibase.com/start/home.html) or refer to our [Installing Liquibase](https://docs.liquibase.com/start/install/home.html) documentation page for more details.
+
+## Docker
+
+The official Liquibase Community Docker images are built from the [`docker/`](docker/) directory of this repository and published to [Docker Hub](https://hub.docker.com/r/liquibase/liquibase), GitHub Container Registry, and Amazon ECR Public:
+
+```bash
+docker pull liquibase/liquibase
+```
+
+See the [Docker README](docker/README.md) for tags, usage, and examples, and file Docker image issues in this repository. The images were previously maintained in the now-deprecated [`liquibase/docker`](https://github.com/liquibase/docker) repository.
+
+The commercial [`liquibase/liquibase-secure`](https://hub.docker.com/r/liquibase/liquibase-secure) image is maintained internally by Liquibase — contact [Liquibase Support](https://support.liquibase.com/) for issues.
 
 ## Documentation
 

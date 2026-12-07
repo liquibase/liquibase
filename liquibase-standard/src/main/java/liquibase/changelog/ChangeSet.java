@@ -15,6 +15,7 @@ import liquibase.configuration.LiquibaseConfiguration;
 import liquibase.database.Database;
 import liquibase.database.DatabaseList;
 import liquibase.database.ObjectQuotingStrategy;
+import liquibase.database.core.PostgresDatabase;
 import liquibase.exception.*;
 import liquibase.executor.Executor;
 import liquibase.executor.ExecutorService;
@@ -396,7 +397,10 @@ public class ChangeSet implements Conditional, ChangeLogChild {
     public CheckSum generateCheckSum(ChecksumVersion version) {
         try {
             return Scope.child(Collections.singletonMap(Scope.Attr.checksumVersion.name(), version), () -> {
-                if (checkSum == null) {
+                // The cached value can only be reused when it was calculated with the checksum version that is
+                // in effect now. Otherwise a caller asking for a different version would silently get back a
+                // checksum belonging to the previously requested one, including its version number.
+                if (checkSum == null || checkSum.getVersion() != getCurrentScope().getChecksumVersion().getVersion()) {
                     StringBuilder stringToMD5 = new StringBuilder();
                     for (Change change : this.getChanges()) {
                         // checksum v8 requires changes that are applied even to other databases to be calculated
@@ -727,6 +731,16 @@ public class ChangeSet implements Conditional, ChangeLogChild {
      */
     public ExecType execute(DatabaseChangeLog databaseChangeLog, ChangeExecListener listener, Database database)
             throws MigrationFailedException {
+        return execute(databaseChangeLog, listener, database, false);
+    }
+
+    /**
+     * Same as {@link #execute(DatabaseChangeLog, ChangeExecListener, Database)}, but when deferCommit is true
+     * and the changeset runs in a transaction, the transaction is left open on success. The caller is then
+     * responsible for committing it (for example together with the DATABASECHANGELOG row) or rolling it back.
+     */
+    public ExecType execute(DatabaseChangeLog databaseChangeLog, ChangeExecListener listener, Database database,
+                            boolean deferCommit) throws MigrationFailedException {
         Logger log = getCurrentScope().getLog(getClass());
         addChangeSetMdcProperties();
         Boolean failOnError = getFailOnError();
@@ -865,7 +879,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
                     }
                 }
 
-                if (runInTransaction) {
+                if (runInTransaction && !deferCommit) {
                     database.commit();
                 }
                 if (skippedAllChanges) {
@@ -893,7 +907,13 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             setStopTime();
             getCurrentScope().addMdcValue(MdcKey.CHANGESET_OPERATION_STOP_TIME, stopInstant.toString());
             getCurrentScope().addMdcValue(MdcKey.CHANGESET_OUTCOME, ExecType.FAILED.value.toLowerCase());
-            log.severe(String.format("ChangeSet %s encountered an exception.", toString(false)), e);
+            // Drop the throwable: (1) this catch block rethrows, so attaching the exception here
+            // would report the same failure twice (once here, once at the rethrow site);
+            // (2) Logback appends the full stack trace to any log record carrying a Throwable
+            // regardless of level — under quiet logging configurations this SEVERE record fires
+            // and the stack trace floods the console. Exception detail is surfaced by
+            // handleException at the appropriate verbosity level.
+            log.severe(String.format("ChangeSet %s encountered an exception.", toString(false)));
             setErrorMsg(e.getMessage());
 
             //
@@ -910,6 +930,16 @@ public class ChangeSet implements Conditional, ChangeLogChild {
                 Scope.getCurrentScope().getUI().sendMessage("Changeset " + toString(false) + " failed, and the error was ignored because 'failOnError' was set to false. ");
                 log.info("Changeset " + toString(false) + " failed, and the error was ignored because 'failOnError' was set to false.  Error: " + e.getMessage());
                 log.fine("Failure Stacktrace", e);
+                // For update-sql/update-count-sql, any statements this changeset already emitted above (e.g.
+                // from a change preceding the one that failed) have no corresponding indication in the script
+                // that they belong to a changeset that didn't actually complete -- flag it so the script isn't
+                // mistaken for a complete, successful deployment of this changeset (#7550).
+                try {
+                    Executor failureCommentExecutor = getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database);
+                    failureCommentExecutor.comment("Changeset " + toString(false) + " failed and was skipped (failOnError=false); statements above for it must not be applied on their own.");
+                } catch (Exception commentException) {
+                    log.fine("Could not add failure comment to output", commentException);
+                }
                 execType = ExecType.FAILED;
             } else {
                 if (e instanceof MigrationFailedException) {
@@ -923,6 +953,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             // restore auto-commit to false if this ChangeSet was not run in a transaction,
             // but only if the database supports DDL in transactions
             if (!runInTransaction && database.supportsDDLInTransaction()) {
+                restoreSearchPath(database);
                 try {
                     database.setAutoCommit(false);
                 } catch (DatabaseException e) {
@@ -998,7 +1029,20 @@ public class ChangeSet implements Conditional, ChangeLogChild {
         rollback(database, null);
     }
 
+    /**
+     * Rolls back the changes in this changeset against the given database and, if the changeset runs in a
+     * transaction, commits the rollback.
+     */
     public void rollback(Database database, ChangeExecListener listener) throws RollbackFailedException {
+        rollback(database, listener, false);
+    }
+
+    /**
+     * Same as {@link #rollback(Database, ChangeExecListener)}, but when deferCommit is true and the changeset runs
+     * in a transaction, the transaction is left open on success. The caller is then responsible for committing it
+     * (for example together with removing the DATABASECHANGELOG row) or rolling it back.
+     */
+    public void rollback(Database database, ChangeExecListener listener, boolean deferCommit) throws RollbackFailedException {
         setStartTime();
         getCurrentScope().addMdcValue(MdcKey.CHANGESET_OPERATION_START_TIME, startInstant.toString());
         addChangeSetMdcProperties();
@@ -1062,7 +1106,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
                 }
             }
 
-            if (runInTransaction) {
+            if (runInTransaction && !deferCommit) {
                 database.commit();
             }
             setStopTime();
@@ -1089,6 +1133,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             // but only if the database supports DDL in transactions
             getCurrentScope().getSingleton(ExecutorService.class).setExecutor("jdbc", database, originalExecutor);
             if (!runInTransaction && database.supportsDDLInTransaction()) {
+                restoreSearchPath(database);
                 try {
                     database.setAutoCommit(false);
                 } catch (DatabaseException e) {
@@ -1097,6 +1142,16 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             }
         }
 
+    }
+
+    private void restoreSearchPath(Database database) {
+        if (database instanceof PostgresDatabase pgDatabase) {
+            try {
+                pgDatabase.restoreSearchPath();
+            } catch (DatabaseException e) {
+                getCurrentScope().getLog(getClass()).warning("Could not restore search_path", e);
+            }
+        }
     }
 
     private void addSqlFileMdc(SQLFileChange change) {
@@ -1420,10 +1475,8 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             }
         }
         CheckSum currentMd5Sum = storedCheckSum != null ? generateCheckSum(ChecksumVersion.enumFromChecksumVersion(storedCheckSum.getVersion())) : null;
+        // A null current checksum also covers a null stored checksum, since the two are computed together above.
         if (currentMd5Sum == null) {
-            return true;
-        }
-        if (storedCheckSum == null) {
             return true;
         }
         if (currentMd5Sum.equals(storedCheckSum)) {
@@ -1610,6 +1663,10 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             } else {
                 return null;
             }
+        }
+
+        if("filePath".equals(field)) {
+            return this.getFilePath();
         }
 
         throw new UnexpectedLiquibaseException("Unexpected field request on changeSet: " + field);

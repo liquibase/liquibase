@@ -1,10 +1,15 @@
 name: Dry run release
 
+# Security: These write permissions are required for dry-run release testing
+# - actions: write - trigger downstream workflows
+# - contents: write - create/delete dry-run releases
+# - packages: write - test package publishing
+# - id-token: write - AWS OIDC authentication
 permissions:
   actions: write
   contents: write
   packages: write
-  id-token: write # Required for OIDC authentication with AWS
+  id-token: write
 
 on:
   workflow_dispatch: # Trigger on demand
@@ -13,27 +18,10 @@ on:
     - cron: "0 6 * * 3"
 
 jobs:
-  setup:
-    runs-on: ubuntu-latest
-    outputs:
-      dry_run_id: ${{ steps.get_run_id.outputs.dry_run_id }}
-      dry_run_branch_name: ${{ steps.get_run_id.outputs.dry_run_branch_name }}
-    steps:
-      - name: Get run-tests.yml runId
-        id: get_run_id
-        run: |
-          # Fetch the list of workflow runs
-          response=$(curl -s \
-            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            -H "Accept: application/vnd.github.v3+json" \
-            "https://api.github.com/repos/liquibase/liquibase/actions/workflows/run-tests.yml/runs?branch=master&status=success&per_page=1")
-            # Extract the last successful run ID
-          run_id=$(echo "$response" | jq -r '.workflow_runs[0].id')
-          echo "dry_run_id=$run_id" >> $GITHUB_OUTPUT
-          echo "dry_run_branch_name=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-
+  # [TECHOPS-1223] create-release.yml now builds from a pinned commit SHA instead of
+  # reusing another workflow run's uploaded artifact, so there is no run to scan for
+  # anymore. This job, and the 20-run scan it used to do, is deleted outright.
   dry-run-create-release:
-    needs: [setup]
     runs-on: ubuntu-latest
     outputs:
       dry_run_zip_url: ${{ steps.wait_and_get_outputs.outputs.dry_run_zip_url }}
@@ -41,23 +29,15 @@ jobs:
       dry_run_release_id: ${{ steps.wait_and_get_outputs.outputs.dry_run_release_id }}
     steps:
 
-      - name: Configure AWS credentials for vault access
-        uses: aws-actions/configure-aws-credentials@v5
+      - name: Get the GitHub App credentials from vault
+        uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
         with:
-          role-to-assume: ${{ secrets.LIQUIBASE_VAULT_OIDC_ROLE_ARN }}
-          aws-region: us-east-1
-
-      - name: Get secrets from vault
-        id: vault-secrets
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
-        with:
-          secret-ids: |
-            ,/vault/liquibase
-          parse-json-secrets: true
+          group: github-app-liquibase
+          role-arn: ${{ secrets.VAULT_GROUPED_GITHUB_APP_LIQUIBASE_ROLE_ARN }}
 
       - name: Get GitHub App token
         id: get-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ env.LIQUIBASE_GITHUB_APP_ID }}
           private-key: ${{ env.LIQUIBASE_GITHUB_APP_PRIVATE_KEY }}
@@ -67,13 +47,19 @@ jobs:
 
       - name: Invoke Create Release
         id: trigger-step
-        uses: the-actions-org/workflow-dispatch@v4
+        uses: liquibase/build-logic/.github/actions/dispatch-and-wait@d12b38713b9a20a72f95468749ee5031137689a6 # main
         with:
           workflow: create-release.yml
-          token: ${{ steps.get-token.outputs.token }}
-          inputs: '{"version": "dry-run-${{ github.run_id }}", "runId": "${{ needs.setup.outputs.dry_run_id }}", "standalone_zip": "false", "dry_run": "true", "branch": "master"}'
-          ref: master
-          wait-for-completion: true
+          ref: main
+          # caller_workflow lets create-release's green-SHA gate exclude THIS run.
+          # This workflow dispatches create-release and then waits on it, so it is always
+          # in flight on the same head_sha the gate judges. On the weekly schedule the
+          # gate's `event != "schedule"` filter hid that; on workflow_dispatch nothing did,
+          # so a manual dry run always failed with "still has workflows running: Dry run
+          # release". See the gate comment in create-release.yml.
+          inputs: '{"version": "dry-run-${{ github.run_id }}", "standalone_zip": "false", "dry_run": "true", "branch": "main", "caller_workflow": "${{ github.workflow }}"}'
+          wait: 'true'
+          gh-token: ${{ steps.get-token.outputs.token }}
 
       - name: Get Release Outputs
         id: wait_and_get_outputs
@@ -112,9 +98,17 @@ jobs:
           echo "Assets API Response status code: $?"
           echo "Assets API Response: $assets_response"
 
-          # Get URLs for zip and tar.gz files - getting browser_download_url instead of url
+          # The zip keeps browser_download_url: nothing downloads it, it is only
+          # surfaced in the summary and passed to consumers that ignore it.
+          #
+          # The tar.gz must use the asset API url. The ansible role deploy is the
+          # only consumer that actually fetches it, and at this point the release is
+          # still a draft, so browser_download_url is an untagged-<hash> path that
+          # 404s for a token-authenticated client. The asset API url resolves with
+          # the Accept: application/octet-stream + bearer token the role already
+          # sends (TECHOPS-1205).
           dry_run_zip_url=$(echo "$assets_response" | jq -r '.[] | select(.name | test("^liquibase-dry-run-.*\\.zip$")) | .browser_download_url')
-          dry_run_tar_gz_url=$(echo "$assets_response" | jq -r '.[] | select(.name | test("^liquibase-dry-run-.*\\.tar\\.gz$")) | .browser_download_url')
+          dry_run_tar_gz_url=$(echo "$assets_response" | jq -r '.[] | select(.name | test("^liquibase-dry-run-.*\\.tar\\.gz$")) | .url')
 
           echo "Found zip URL: $dry_run_zip_url"
           echo "Found tar.gz URL: $dry_run_tar_gz_url"
@@ -136,28 +130,50 @@ jobs:
           echo "dry_run_zip_url=$dry_run_zip_url" >> $GITHUB_OUTPUT
           echo "dry_run_release_id=$dry_run_release_id" >> $GITHUB_OUTPUT
 
+      - name: Add to Job Summary
+        run: |
+          cat >> $GITHUB_STEP_SUMMARY << EOF
+          ## Dry-Run Release Summary
+
+          ### Release Details
+          | Property | Value |
+          |----------|-------|
+          | **Version** | \`dry-run-${{ github.run_id }}\` |
+          | **Tag** | \`vdry-run-${{ github.run_id }}\` |
+          | **Release ID** | \`${{ steps.wait_and_get_outputs.outputs.dry_run_release_id }}\` |
+
+          ### Assets
+          | Asset | URL |
+          |-------|-----|
+          | **ZIP** | ${{ steps.wait_and_get_outputs.outputs.dry_run_zip_url }} |
+          | **TAR.GZ** | ${{ steps.wait_and_get_outputs.outputs.dry_run_tar_gz_url }} |
+
+          ### Build Source
+          | Property | Value |
+          |----------|-------|
+          | **Branch** | \`${{ github.ref_name }}\` |
+
+          ### Triggered Workflows
+          | Workflow | Link |
+          |----------|------|
+          | **create-release** | [View Runs](https://github.com/${{ github.repository }}/actions/workflows/create-release.yml) |
+          | **release-published-orchestrator** | [View Runs](https://github.com/${{ github.repository }}/actions/workflows/release-published-orchestrator.yml) |
+          EOF
+
   dry-run-release-published:
-    needs: [setup, dry-run-create-release]
+    needs: [dry-run-create-release]
     runs-on: ubuntu-latest
     steps:
 
-      - name: Configure AWS credentials for vault access
-        uses: aws-actions/configure-aws-credentials@v5
+      - name: Get the GitHub App credentials from vault
+        uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
         with:
-          role-to-assume: ${{ secrets.LIQUIBASE_VAULT_OIDC_ROLE_ARN }}
-          aws-region: us-east-1
-
-      - name: Get secrets from vault
-        id: vault-secrets
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
-        with:
-          secret-ids: |
-            ,/vault/liquibase
-          parse-json-secrets: true
+          group: github-app-liquibase
+          role-arn: ${{ secrets.VAULT_GROUPED_GITHUB_APP_LIQUIBASE_ROLE_ARN }}
 
       - name: Get GitHub App token
         id: get-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ env.LIQUIBASE_GITHUB_APP_ID }}
           private-key: ${{ env.LIQUIBASE_GITHUB_APP_PRIVATE_KEY }}
@@ -165,35 +181,28 @@ jobs:
           permission-contents: write
           permission-actions: write
 
-      - name: Trigger release-published workflow
-        uses: the-actions-org/workflow-dispatch@v4
+      - name: Trigger release-published-orchestrator workflow
+        uses: liquibase/build-logic/.github/actions/dispatch-and-wait@d12b38713b9a20a72f95468749ee5031137689a6 # main
         with:
-          workflow: release-published.yml
-          token: ${{ steps.get-token.outputs.token }}
-          inputs: '{"tag": "vdry-run-${{ github.run_id }}", "dry_run_release_id": "${{ needs.dry-run-create-release.outputs.dry_run_release_id }}", "dry_run_zip_url": "${{ needs.dry-run-create-release.outputs.dry_run_zip_url }}", "dry_run_tar_gz_url": "${{ needs.dry-run-create-release.outputs.dry_run_tar_gz_url }}", "dry_run": "true", "dry_run_branch_name": "${{ needs.setup.outputs.dry_run_branch_name }}"}'
-          ref: master
-          wait-for-completion: true
-          workflow-logs: json-output
+          workflow: release-published-orchestrator.yml
+          ref: main
+          inputs: '{"tag": "vdry-run-${{ github.run_id }}", "dry_run_release_id": "${{ needs.dry-run-create-release.outputs.dry_run_release_id }}", "dry_run_zip_url": "${{ needs.dry-run-create-release.outputs.dry_run_zip_url }}", "dry_run_tar_gz_url": "${{ needs.dry-run-create-release.outputs.dry_run_tar_gz_url }}", "dry_run": true, "dry_run_branch_name": "${{ github.ref_name }}"}'
+          wait: 'true'
+          gh-token: ${{ steps.get-token.outputs.token }}
 
   cleanup:
     runs-on: ubuntu-latest
     if: always()
-    needs: [setup, dry-run-create-release, dry-run-release-published]
+    needs: [dry-run-create-release, dry-run-release-published]
     steps:
-      - name: Checkout liquibase
-        uses: actions/checkout@v6
-
-      - name: Set up Git
-        run: |
-          git config user.name "liquibase-workflows[bot]"
-          git config user.email "1241802+liquibase-workflows[bot]@users.noreply.github.com"
-
-      - name: Delete liquibase dry-run tag
-        if: always()
-        run: |
-          git push origin --delete refs/tags/vdry-run-${{ github.run_id }}
-          echo "Remote tag vdry-run-${{ github.run_id }} deleted"
-
+      # [TECHOPS-1223] The checkout, the git identity and the tag deletion that used to
+      # live here are gone. They existed to remove `vdry-run-<run_id>`, which the old
+      # create-release.yml created with `git tag -f "v${VERSION}"` during a dry run.
+      # The release is now attached with `draft: true`, which creates no git ref, and
+      # `tag-release` is gated on `dry_run == false`, so a dry run never makes a tag.
+      # Left in place, `git push origin --delete` would fail on a ref that does not
+      # exist and take the weekly cron red. Dropping the checkout also stops persisting
+      # a credential on disk for a job that only needs the API call below.
       - name: Delete the dry-run draft release
         if: always()
         run: |
@@ -204,31 +213,33 @@ jobs:
   notify:
     if: failure()
     runs-on: ubuntu-latest
-    needs: [setup, dry-run-create-release, dry-run-release-published, cleanup]
+    needs: [dry-run-create-release, dry-run-release-published, cleanup]
     steps:
 
-      - name: Configure AWS credentials for vault access
-        uses: aws-actions/configure-aws-credentials@v5
+      - name: Get the dry-run Slack bot token from vault
+        uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
         with:
-          role-to-assume: ${{ secrets.LIQUIBASE_VAULT_OIDC_ROLE_ARN }}
-          aws-region: us-east-1
+          group: dry-run-slack-bot-token
+          role-arn: ${{ secrets.VAULT_GROUPED_DRY_RUN_SLACK_BOT_TOKEN_ROLE_ARN }}
 
-      - name: Get secrets from vault
-        id: vault-secrets
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+      - name: Get the dry-run Slack channel id from vault
+        uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
         with:
-          secret-ids: |
-            ,/vault/liquibase
-          parse-json-secrets: true
+          group: dryrun-releases-slack-id
+          role-arn: ${{ secrets.VAULT_GROUPED_DRYRUN_RELEASES_SLACK_ID_ROLE_ARN }}
 
       - name: Notify Slack on Build Failure
-        uses: rtCamp/action-slack-notify@v2
-        env:
-          SLACK_COLOR: failure
-          SLACK_MESSAGE: "View details on GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} <@U040C8J8143> <@U04P39MS2SW> <@UHHJ6UAEQ> <@U042HRTL4DT>" # Jandro, Sailee, Jake, Filipe
-          SLACK_TITLE: "❌ ${{ github.repository }} ❌ Build failed on branch ${{ github.ref }} for commit ${{ github.sha }} in repository ${{github.repository}}"
-          SLACK_USERNAME: liquibot
-          SLACK_WEBHOOK: ${{ env.DRY_RUN_RELEASE_SLACK_WEBHOOK }}
-          SLACK_ICON_EMOJI: ":robot_face:"
-          SLACK_FOOTER: "${{ github.repository }}"
-          SLACK_LINK_NAMES: true
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        with:
+          method: chat.postMessage
+          token: ${{ env.DRY_RUN_SLACK_BOT_TOKEN }}
+          payload: |
+            channel: ${{ env.DRYRUN_RELEASES_SLACK_ID }}
+            username: "liquibot"
+            icon_emoji: ":robot_face:"
+            link_names: true
+            attachments:
+              - color: "danger"
+                title: "❌ ${{ github.repository }} ❌ Build failed on branch ${{ github.ref }} for commit ${{ github.sha }}"
+                text: "View details on GitHub Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} <@U040C8J8143> <@U04P39MS2SW> <@UHHJ6UAEQ> <@U042HRTL4DT>"
+                footer: "${{ github.repository }}"

@@ -393,7 +393,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         }
     }
 
-    public ChangeSet  getChangeSet(RanChangeSet ranChangeSet) {
+    public ChangeSet getChangeSet(RanChangeSet ranChangeSet) {
         final ChangeSet changeSet = getChangeSet(ranChangeSet.getChangeLog(), ranChangeSet.getAuthor(), ranChangeSet.getId());
         if (changeSet != null) {
             changeSet.setStoredFilePath(ranChangeSet.getStoredChangeLog());
@@ -482,10 +482,12 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
                 handleModifyChangeSets(node, resourceAccessor);
                 break;
             case INCLUDE_CHANGELOG: {
+                validateAttributes(node, nodeName);
                 handleInclude(node, resourceAccessor, nodeScratch);
                 break;
             }
             case INCLUDE_ALL_CHANGELOGS: {
+                validateAttributes(node, nodeName);
                 handleIncludeAll(node, resourceAccessor, nodeScratch);
                 break;
             }
@@ -510,6 +512,35 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
                     throw new ParsedNodeException("Unexpected node found under databaseChangeLog: " + nodeName);
                 }
         }
+    }
+
+    private void validateNodeAttributes(ParsedNode node, String nodeName, List<String> attributes) throws ParsedNodeException {
+        for (String attribute : attributes) {
+            Object pathValue = node.getChildValue(null, attribute, Object.class);
+            if (pathValue == null) {
+                throw new IllegalArgumentException(
+                        String.format("The '%s' attribute cannot be null in <%s>", attribute, nodeName)
+                );
+            }
+            if (pathValue instanceof String) {
+                if (StringUtils.trimToNull((String) pathValue) == null) {
+                    throw new IllegalArgumentException(
+                            String.format("The '%s' attribute cannot be empty or null in <%s>", attribute, nodeName)
+                    );
+                }
+            }
+
+        }
+    }
+
+    private void validateAttributes(ParsedNode node, String nodeName) throws ParsedNodeException {
+
+        if (INCLUDE_CHANGELOG.equals(nodeName)) {
+            validateNodeAttributes(node, nodeName, List.of(FILE));
+        } else if (INCLUDE_ALL_CHANGELOGS.equals(nodeName)) {
+            validateNodeAttributes(node, nodeName, List.of(PATH));
+        }
+
     }
 
     private void handlePrecondition(ParsedNode node, ResourceAccessor resourceAccessor) throws ParsedNodeException {
@@ -585,11 +616,11 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     private void handleRemoveChangeSet(ParsedNode node, ResourceAccessor resourceAccessor) throws ParsedNodeException {
         List<ParsedNode> childNodes = node.getChildren();
         Optional<ParsedNode> changeNode = childNodes.stream().filter(n -> n.getName().equalsIgnoreCase("change")).findFirst();
-        if(changeNode.isPresent()){
+        if (changeNode.isPresent()) {
             ChangeVisitor changeVisitor = ChangeVisitorFactory.getInstance().create((String) changeNode.get().getValue());
-            if(changeVisitor != null){
+            if (changeVisitor != null) {
                 changeVisitor.load(node, resourceAccessor);
-                if(DatabaseList.definitionMatches(changeVisitor.getDbms(), changeLogParameters.getDatabase(), false)) {
+                if (DatabaseList.definitionMatches(changeVisitor.getDbms(), changeLogParameters.getDatabase(), false)) {
                     //add changeVisitor to this changeLog only if the running database matches with one of the removeChangeSetProperty's dbms
                     getChangeVisitors().add(changeVisitor);
                 }
@@ -600,12 +631,29 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     private void handleIncludeAll(ParsedNode node, ResourceAccessor resourceAccessor, Map<String, Object> nodeScratch)
             throws ParsedNodeException, SetupException {
         String path = node.getChildValue(null, PATH, String.class);
+        boolean relativeToChangelogFile = node.getChildValue(null, RELATIVE_TO_CHANGELOG_FILE, false);
+        // CWE-22 gate: reject classpath: / absolute paths when the embedder has opted out.
+        // <includeAll>'s relativeToChangelogFile defaults to false, so the gate is especially
+        // relevant for this directive.
+        requireRelativeChangelogPathOrThrow(path, relativeToChangelogFile, "includeAll");
         String resourceFilterDef = node.getChildValue(null, FILTER, String.class);
         if (resourceFilterDef == null) {
             resourceFilterDef = node.getChildValue(null, RESOURCE_FILTER, String.class);
         }
         IncludeAllFilter resourceFilter = null;
         if (resourceFilterDef != null) {
+            // CWE-470 gate: reject changelog-controlled FQCN loading when the embedder has
+            // explicitly opted out. The Class.forName(initialize=true) below would fire the
+            // named class's static <clinit> at load time, before the cast to IncludeAllFilter
+            // could reject it — same unsafe-reflection surface as <customChange> and
+            // <customPrecondition>, gated by liquibase.allowCustomChange.
+            if (!Boolean.TRUE.equals(GlobalConfiguration.ALLOW_INCLUDE_ALL_CLASSES.getCurrentValue())) {
+                throw new SetupException("includeAll with a resourceFilter class is disabled " +
+                        "because liquibase.allowIncludeAllClasses=false. The named class was " +
+                        "NOT loaded. Either remove the resourceFilter / filter attribute from " +
+                        "the includeAll directive, or set liquibase.allowIncludeAllClasses=true " +
+                        "to enable changelog-controlled class loading by includeAll.");
+            }
             try {
                 resourceFilter = (IncludeAllFilter) Class.forName(resourceFilterDef, true, Thread.currentThread().getContextClassLoader()).getConstructor().newInstance();
             } catch (ReflectiveOperationException e) {
@@ -623,7 +671,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
             ignore = false;
         }
         includeAll(path,
-                node.getChildValue(null, RELATIVE_TO_CHANGELOG_FILE, false), resourceFilter,
+                relativeToChangelogFile, resourceFilter,
                 node.getChildValue(null, ERROR_IF_MISSING_OR_EMPTY, true),
                 resourceComparator,
                 resourceAccessor,
@@ -648,9 +696,14 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         ContextExpression includeNodeContextFilter = determineContextExpression(node);
         Labels labels = new Labels(node.getChildValue(null, LABELS, String.class));
         Boolean ignore = node.getChildValue(null, IGNORE, Boolean.class);
+        boolean relativeToChangelogFile = node.getChildValue(null, RELATIVE_TO_CHANGELOG_FILE, false);
+        // CWE-22 gate: reject classpath: / absolute paths when the embedder has opted out.
+        // Fires here at the parse-time entry point so the configured-off rejection happens
+        // BEFORE the path reaches the ResourceAccessor and produces a real load attempt.
+        requireRelativeChangelogPathOrThrow(path, relativeToChangelogFile, "include");
         try {
             include(path,
-                    node.getChildValue(null, RELATIVE_TO_CHANGELOG_FILE, false),
+                    relativeToChangelogFile,
                     node.getChildValue(null, ERROR_IF_MISSING, true),
                     resourceAccessor,
                     includeNodeContextFilter,
@@ -696,6 +749,19 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         if (resourceComparatorDef == null) {
             resourceComparator = getStandardChangeLogComparator();
         } else {
+            // CWE-470 gate: must throw BEFORE the try/catch below so the existing
+            // ReflectiveOperationException-catches-and-falls-back-to-standard logic
+            // cannot silently degrade the configured-off intent into the default
+            // comparator (which would mask the rejection from the operator and look
+            // identical to the success path in logs).
+            if (!Boolean.TRUE.equals(GlobalConfiguration.ALLOW_INCLUDE_ALL_CLASSES.getCurrentValue())) {
+                throw new UnexpectedLiquibaseException("includeAll with a resourceComparator " +
+                        "class is disabled because liquibase.allowIncludeAllClasses=false. " +
+                        "The named class was NOT loaded. Either remove the resourceComparator " +
+                        "attribute from the includeAll directive, or set " +
+                        "liquibase.allowIncludeAllClasses=true to enable changelog-controlled " +
+                        "class loading by includeAll.");
+            }
             try {
                 resourceComparator = (Comparator<String>) Class.forName(resourceComparatorDef, true, Thread.currentThread().getContextClassLoader()).getConstructor().newInstance();
             } catch (ReflectiveOperationException e) {
@@ -794,7 +860,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         ChangeSetService changeSetService = ChangeSetServiceFactory.getInstance().createChangeSetService();
         ModifyChangeSets modifyChangeSets = changeSetService.createModifyChangeSets(null, null, false);
         includeAll(pathName, isRelativeToChangelogFile, resourceFilter, errorIfMissingOrEmpty, resourceComparator,
-                   resourceAccessor, includeContextFilter, labels, ignore, logicalFilePath, minDepth, maxDepth, "", modifyChangeSets);
+                resourceAccessor, includeContextFilter, labels, ignore, logicalFilePath, minDepth, maxDepth, "", modifyChangeSets);
     }
 
     /**
@@ -878,16 +944,16 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     }
 
     public SortedSet<Resource> findResources(
-                               String pathName,
-                               boolean isRelativeToChangelogFile,
-                               IncludeAllFilter resourceFilter,
-                               boolean errorIfMissingOrEmpty,
-                               Comparator<String> resourceComparator,
-                               ResourceAccessor resourceAccessor,
-                               int minDepth,
-                               int maxDepth,
-                               String endsWithFilter
-                               ) throws SetupException {
+            String pathName,
+            boolean isRelativeToChangelogFile,
+            IncludeAllFilter resourceFilter,
+            boolean errorIfMissingOrEmpty,
+            Comparator<String> resourceComparator,
+            ResourceAccessor resourceAccessor,
+            int minDepth,
+            int maxDepth,
+            String endsWithFilter
+    ) throws SetupException {
         try {
             if (pathName == null) {
                 throw new SetupException("No path attribute for findResources");
@@ -973,7 +1039,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
             path = normalizePath(path);
         }
 
-        if(path != null) {
+        if (path != null) {
             path = path.replace("\\", "/");
             if (StringUtil.isNotEmpty(path) && !(path.endsWith("/"))) {
                 path = path + '/';
@@ -1162,10 +1228,15 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
             // Do not update the logical file path if the change set has
             // already been executed because this would cause the addition
             // of another DBCL entry.  Also, skip setting the logical file
-            // path for raw SQL change sets
+            // path for raw SQL change sets.
+            //
+            // IMPORTANT: Only set logicalFilePath on changesets that originated from THIS changelog,
+            // not from included child changelogs. This prevents parent changelogs from overwriting
+            // the correct file paths of changesets from included changelogs (fixes issue #7222).
             //
             if (actualLogicalFilePath != null && changeSet.getLogicalFilePath() == null &&
-                ! (parser instanceof SqlChangeLogParser) && ! ranChangeSetExists(changeSet, ranChangeSets)) {
+                !(parser instanceof SqlChangeLogParser) && !ranChangeSetExists(changeSet, ranChangeSets) &&
+                changeSet.getChangeLog() == changeLog) {
                 changeSet.setLogicalFilePath(actualLogicalFilePath);
                 if (StringUtils.isNotEmpty(actualLogicalFilePath)) {
                     changeSet.setFilePath(actualLogicalFilePath);
@@ -1182,34 +1253,66 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
      * Search for the closest logicalfilePath for this changelog
      */
     private String getActualLogicalFilePath(String logicalFilePath, DatabaseChangeLog changeLog) {
-        DatabaseChangeLog currentChangeLog = changeLog;
-        do {
+        // First priority: if the included changelog itself has a logicalFilePath, use it
+        if (StringUtils.isNotBlank(changeLog.getRawLogicalFilePath())) {
+            return changeLog.getRawLogicalFilePath();
+        }
+
+        // Check configuration to determine behavior for all inheritance scenarios
+        if (!GlobalConfiguration.ALLOW_INHERIT_LOGICAL_FILE_PATH.getCurrentValue()) {
+            // Strict behavior: return null so changeset uses physical file path
+            // This ignores both explicit logicalFilePath on include statement and parent inheritance
+            return null;
+        }
+
+        // Legacy behavior (4.31.0+): allow inheritance
+        // Second priority: if include statement explicitly provided logicalFilePath, use it
+        if (StringUtils.isNotBlank(logicalFilePath)) {
+            return logicalFilePath;
+        }
+
+        // Third priority: search parent tree for logicalFilePath to inherit
+        return searchParentLogicalFilePath(changeLog, null);
+    }
+
+    /**
+     * Search parent changelog tree for a logicalFilePath value
+     *
+     * @param changeLog the changelog to start searching from
+     * @param fallbackValue value to return if no parent logicalFilePath is found
+     * @return the first non-blank logicalFilePath found in parent tree, or fallbackValue if none found
+     */
+    private String searchParentLogicalFilePath(DatabaseChangeLog changeLog, String fallbackValue) {
+        DatabaseChangeLog currentChangeLog = changeLog.getParentChangeLog();
+        while (currentChangeLog != null) {
             if (StringUtils.isNotBlank(currentChangeLog.getRawLogicalFilePath())) {
                 return currentChangeLog.getRawLogicalFilePath();
             }
-        } while ((currentChangeLog = currentChangeLog.getParentChangeLog()) != null);
+            currentChangeLog = currentChangeLog.getParentChangeLog();
+        }
 
         if (StringUtils.isNotBlank(this.getRawLogicalFilePath())) {
             return this.getRawLogicalFilePath();
         }
-        return logicalFilePath;
+
+        return fallbackValue;
     }
 
     /**
      *
      * Return true if there is a RanChangeSet instance for the change set
      *
-     * @param  changeSet                 The ChangeSet in question
-     * @param  ranChangeSets             The list of RanChangeSet to iterate
+     * @param changeSet     The ChangeSet in question
+     * @param ranChangeSets The list of RanChangeSet to iterate
      * @return boolean
      *
      */
     private boolean ranChangeSetExists(ChangeSet changeSet, List<RanChangeSet> ranChangeSets) {
         Optional<RanChangeSet> ranChangeSet =
-            ranChangeSets.stream().filter( rc ->
-                rc.getId().equals(changeSet.getId()) &&
-                rc.getAuthor().equals(changeSet.getAuthor()) &&
-                rc.getStoredChangeLog().equals(changeSet.getFilePath())).findFirst();
+                ranChangeSets.stream().filter(rc ->
+                        rc.getId().equals(changeSet.getId()) &&
+                                rc.getAuthor().equals(changeSet.getAuthor()) &&
+                                rc.getStoredChangeLog().equals(changeSet.getFilePath())).findFirst();
         return ranChangeSet.isPresent();
     }
 
@@ -1232,12 +1335,80 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         return Comparator.comparing(o -> o.replace("WEB-INF/classes/", ""));
     }
 
+    /**
+     * Defence-in-depth gate for {@code <include>}, {@code <includeAll>}, and {@code <sqlFile>}
+     * path resolution when {@link GlobalConfiguration#ALLOW_EXTERNAL_CHANGELOG_PATHS} has been
+     * set to {@code false}. Rejects two path forms that escape the configured ResourceAccessor
+     * search-path scope:
+     * <ul>
+     *   <li>The {@code classpath:} URI prefix — reaches JAR resources or other classpath
+     *       locations outside the search path.</li>
+     *   <li>Absolute filesystem paths (Unix {@code /...}, UNC {@code \\...}, Windows drive-letter
+     *       {@code C:...}) — reach arbitrary filesystem locations.</li>
+     * </ul>
+     * Bypassed when {@code relativeToChangelogFile=true} because the path is then resolved
+     * relative to the parent changelog file and cannot escape its directory. Bypassed when the
+     * flag is {@code true} (the default — preserves Spring Boot {@code classpath:db/changelog/...}
+     * patterns and other documented usage). See CWE-22.
+     *
+     * @throws SetupException with a message that names the flag in both directions and the
+     *         specific pattern detected, so the operator can either remove the offending prefix,
+     *         set {@code relativeToChangelogFile=true}, or re-enable external paths.
+     */
+    public static void requireRelativeChangelogPathOrThrow(String path, boolean relativeToChangelogFile, String elementName) throws SetupException {
+        if (path == null) {
+            return; // nothing to gate
+        }
+        if (Boolean.TRUE.equals(GlobalConfiguration.ALLOW_EXTERNAL_CHANGELOG_PATHS.getCurrentValue())) {
+            return; // gate disabled (default)
+        }
+        if (relativeToChangelogFile) {
+            return; // anchored to parent changelog — safe
+        }
+        String pattern = detectExternalChangelogPathForm(path);
+        if (pattern != null) {
+            throw new SetupException("<" + elementName + " path='" + path + "'> uses " + pattern +
+                    ", but liquibase.allowExternalChangelogPaths=false. The path was NOT resolved. " +
+                    "Either restructure the changelog to use a relative path under the configured " +
+                    "ResourceAccessor search path, set relativeToChangelogFile=true on the " +
+                    elementName + " to anchor the path to the parent changelog file, or set " +
+                    "liquibase.allowExternalChangelogPaths=true to allow this path form again.");
+        }
+    }
+
+    /**
+     * Returns a human-readable description of the external-path form detected in {@code path},
+     * or {@code null} if the path does not match any external pattern that
+     * {@link #requireRelativeChangelogPathOrThrow(String, boolean, String)} would reject. Public
+     * so callers (e.g. SQLFileChange.validate) can build context-appropriate error messages
+     * without re-implementing the detection.
+     */
+    public static String detectExternalChangelogPathForm(String path) {
+        if (path == null) {
+            return null;
+        }
+        if (path.startsWith(CLASSPATH_PROTOCOL)) {
+            return "the 'classpath:' URI prefix";
+        }
+        if (path.startsWith("/") || path.startsWith("\\\\")) {
+            return "an absolute filesystem path";
+        }
+        if (path.length() >= 2
+                && ((path.charAt(0) >= 'A' && path.charAt(0) <= 'Z') || (path.charAt(0) >= 'a' && path.charAt(0) <= 'z'))
+                && path.charAt(1) == ':') {
+            return "a Windows-style absolute path (drive letter)";
+        }
+        return null;
+    }
+
     public static String normalizePath(String filePath) {
         if (filePath == null) {
             return null;
         }
 
-        if (!GlobalConfiguration.PRESERVE_CLASSPATH_PREFIX_IN_NORMALIZED_PATHS.getCurrentValue() && filePath.startsWith(CLASSPATH_PROTOCOL)) {
+        // Check the prefix first: normalizePath runs for every DATABASECHANGELOG row, and resolving the
+        // configuration value on each call is expensive.
+        if (filePath.startsWith(CLASSPATH_PROTOCOL) && !GlobalConfiguration.PRESERVE_CLASSPATH_PREFIX_IN_NORMALIZED_PATHS.getCurrentValue()) {
             filePath = filePath.substring("classpath:".length());
         }
 
@@ -1261,7 +1432,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         if (normalized == null) {
             normalized = normalizePathViaPaths(filePath, true);
         }
-        
+
         if (normalized == null) {
             return null;
         }
@@ -1336,8 +1507,8 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
      *
      * Initialize and set min/max depth values validating maxDepth cannot be a lower value than minDepth
      *
-     * @param minDepth            The minDepth for searches
-     * @param maxDepth            The maxDepth for searches
+     * @param minDepth The minDepth for searches
+     * @param maxDepth The maxDepth for searches
      * @return ResourceAccessor.SearchOptions
      * @throws SetupException in case maxDepth is less than minDepth
      *

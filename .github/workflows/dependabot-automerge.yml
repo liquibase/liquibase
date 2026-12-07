@@ -7,7 +7,14 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   dependabot-automerge:
+    # Only Dependabot's own PRs. Without this gate every pull_request event runs
+    # the reusable workflow with inherited secrets. [TECHOPS-1111]
+    if: github.actor == 'dependabot[bot]'
     uses: liquibase/build-logic/.github/workflows/dependabot-automerge.yml@main
     secrets: inherit

@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<ChangeLogHistoryService> {
 
     private final List<ChangeLogHistoryService> explicitRegistered = new ArrayList<>();
-    private final Map<Database, ChangeLogHistoryService> services = new ConcurrentHashMap<>();
+    private final Map<Database, Binding> services = new ConcurrentHashMap<>();
 
     /**
      * @deprecated Instead use Scope.getCurrentScope().getSingleton(ChangeLogHistoryServiceFactory.class)
@@ -48,9 +48,27 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
     }
 
 
+    /**
+     * Registers a {@link ChangeLogHistoryService} that is already fully configured for the given database
+     * (e.g. an offline/simulated connection's history service), bypassing {@link #getPlugin(Object...)}'s
+     * generic type/priority-based lookup. That lookup can't distinguish between multiple pre-configured
+     * instances of the same class and priority registered concurrently for different databases - it only
+     * ever kept one, handing it out for every database.
+     */
+    public synchronized void registerForDatabase(Database database, ChangeLogHistoryService service) {
+        services.put(database, new Binding(database, service, false));
+    }
+
     public synchronized ChangeLogHistoryService getChangeLogService(Database database) {
-            if (services.containsKey(database)) {
-                return services.get(database);
+            // Databases sharing a connection are equal, yet each has its own liquibase schema: a service
+            // built here for one of them reads the other's history, so it is only reused by its own database.
+            Binding binding = services.get(database);
+            if (binding != null) {
+                if (!binding.rebuildable || binding.database == database) {
+                    return binding.service;
+                }
+                binding.service.reset();
+                services.remove(database);
             }
 
             ChangeLogHistoryService plugin = getPlugin(database);
@@ -63,6 +81,7 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
             try {
                 Class<? extends ChangeLogHistoryService> aClass = plugin.getClass();
                 ChangeLogHistoryService service;
+                boolean rebuildable = true;
                 try {
                     aClass.getConstructor();
                     service = aClass.getConstructor().newInstance();
@@ -70,27 +89,74 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
                 } catch (NoSuchMethodException e) {
                     // must have been manually added to the registry and so already configured.
                     service = plugin;
+                    rebuildable = false;
                 }
 
-                services.put(database, service);
+                services.put(database, new Binding(database, service, rebuildable));
                 return service;
             } catch (Exception e) {
                 throw new UnexpectedLiquibaseException(e);
             }
     }
 
+    /**
+     * Removes the given service from the plugin registry, so it is no longer a candidate for
+     * {@link #getChangeLogService(Database)} lookups that have not already been cached.
+     */
     public synchronized void unregister(final ChangeLogHistoryService service) {
         removeInstance(service);
     }
 
+    /**
+     * Invalidates the {@link ChangeLogHistoryService} cached for just the given database, as opposed to
+     * {@link #resetAll()} which invalidates and drops every database's entry. Since this factory is a
+     * single JVM-wide singleton, resetAll() called from one execution's cleanup would otherwise discard
+     * other concurrently running executions' (different database's) services too.
+     * <p>
+     * The entry is reset in place rather than removed: {@link liquibase.database.OfflineConnection}
+     * registers a service that {@link #getPlugin} cannot rebuild, whereas the stale data a finishing
+     * command wants dropped is exactly what {@link ChangeLogHistoryService#reset()} clears.
+     */
+    public synchronized void resetDatabase(Database database) {
+        Binding binding = services.get(database);
+        if (binding != null) {
+            binding.service.reset();
+        }
+    }
+
+    /**
+     * Resets and drops every database's {@link ChangeLogHistoryService}, discovered and
+     * {@link #registerForDatabase} registered alike. This is a full JVM-wide teardown; cleanup paths
+     * belonging to a single execution should use {@link #resetDatabase(Database)} instead, so they
+     * don't discard other concurrently running executions' services.
+     */
     public synchronized void resetAll() {
         for (ChangeLogHistoryService changeLogHistoryService : findAllInstances()) {
             changeLogHistoryService.reset();
         }
+        // Services registered for a database never enter the plugin registry, so findAllInstances()
+        // above does not cover them. reset() is idempotent, so overlap between the two is harmless.
+        services.values().forEach(binding -> binding.service.reset());
         services.clear();
         // unregister all self-registered
         explicitRegistered.forEach(this::removeInstance);
         explicitRegistered.clear();
+    }
+
+    /**
+     * A cached service, the database instance it is bound to, and whether this factory can build
+     * another one like it. A service that came in already configured cannot be rebuilt.
+     */
+    private static final class Binding {
+        private final Database database;
+        private final ChangeLogHistoryService service;
+        private final boolean rebuildable;
+
+        private Binding(Database database, ChangeLogHistoryService service, boolean rebuildable) {
+            this.database = database;
+            this.service = service;
+            this.rebuildable = rebuildable;
+        }
     }
 }
 

@@ -5,9 +5,17 @@ import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
 import liquibase.exception.DatabaseException;
 import liquibase.sql.visitor.SqlVisitor;
+import liquibase.structure.DatabaseObject;
+import liquibase.structure.core.Table;
+import liquibase.structure.core.View;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -154,6 +162,20 @@ public class MSSQLDatabaseTest extends AbstractJdbcDatabaseTest {
         assertEquals("decimal(19, 2)", database.unescapeDataTypeString("[decimal](19, 2)"));
     }
 
+    @ParameterizedTest
+    @MethodSource("systemObjectsProvider")
+    void testIsSystemObject(DatabaseObject example, boolean expected) {
+        assertEquals(expected, database.isSystemObject(example));
+    }
+
+    private static Stream<Arguments> systemObjectsProvider() {
+        return Stream.of(
+            Arguments.of(new Table("some_catalog_name", "dbo", "systranschemas"), true),
+            Arguments.of(new View("some_catalog_name", "dbo", "systranschemas"), true),
+            Arguments.of(new Table("some_catalog_name", "dbo", "user_table"), false)
+        );
+    }
+
     @Override
     protected List<SqlVisitor> getExpectedSqlVisitors(Database database) {
         if (database instanceof MSSQLDatabase) {
@@ -187,8 +209,8 @@ public class MSSQLDatabaseTest extends AbstractJdbcDatabaseTest {
             // When: Escaping the tablespace name
             String result = database.escapeTablespaceName(tablespaceName);
 
-            // Then: The tablespace name should be bracket-escaped (spaces require brackets) and wrapped in double quotes
-            assertEquals("\"[My Tablespace]\"", result);
+            // Then: The tablespace name should be bracket-escaped (spaces require brackets)
+            assertEquals("[My Tablespace]", result);
         } catch (final DatabaseException e) {
             throw e;
         }
@@ -251,10 +273,40 @@ public class MSSQLDatabaseTest extends AbstractJdbcDatabaseTest {
             // When: Escaping the tablespace name
             String result = database.escapeTablespaceName(tablespaceName);
 
-            // Then: The tablespace name should be bracket-escaped and double-quoted
-            assertEquals("\"[My €Tablespace]\"", result);
+            // Then: The tablespace name should be bracket-escaped
+            assertEquals("[My €Tablespace]", result);
         } catch (final DatabaseException e) {
             throw e;
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("alreadyQuotedTablespaceNames")
+    public void testEscapeTablespaceName_alreadyQuotedIsLeftUntouched(String tablespaceName) throws DatabaseException {
+        // changelogs written for versions before 5.0.2 spell the filegroup as [PRIMARY]
+        try (Database database = new MSSQLDatabase()) {
+            assertEquals(tablespaceName, database.escapeTablespaceName(tablespaceName));
+        }
+    }
+
+    private static Stream<String> alreadyQuotedTablespaceNames() {
+        return Stream.of("[PRIMARY]", "[My Tablespace]", "\"PRIMARY\"", "\"My Tablespace\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[Archive", "Archive]", "\"Archive", "Archive\"", "[", "\""})
+    public void testEscapeTablespaceName_unterminatedQuoteIsStillEscaped(String name) throws DatabaseException {
+        try (Database database = new MSSQLDatabase()) {
+            String escaped = database.escapeTablespaceName(name);
+            assertTrue(escaped.startsWith("[") && escaped.endsWith("]"),
+                    "expected a bracket-quoted identifier but was: " + escaped);
+        }
+    }
+
+    @Test
+    public void testEscapeTablespaceName_reservedWordIsQuoted() throws DatabaseException {
+        try (Database database = new MSSQLDatabase()) {
+            assertEquals("[PRIMARY]", database.escapeTablespaceName("PRIMARY"));
         }
     }
 }

@@ -15,6 +15,12 @@ on:
         type: boolean
         default: false
   
+      approved:
+        description: "True only when release-published-orchestrator has already cleared the manual-approval gate for this run."
+        required: false
+        type: boolean
+        default: false
+
   workflow_dispatch:
     inputs:
       tag:
@@ -33,40 +39,24 @@ permissions:
 
 jobs:
   deploy-javadocs:
-    name: Upload Javadocs to S3
+    name: Upload Javadocs to R2
     runs-on: ubuntu-22.04
     if: ${{ inputs.dry_run == false }}
+    # `approved` is `workflow_call`-only, so a direct dispatch cannot claim it and still meets the
+    # reviewers on `release`. An orchestrated run cleared that gate once already.
+    # Keep it that way: on `workflow_dispatch` anyone who can dispatch could pick `release-publish`,
+    # and a non-`boolean` input would do it silently because the string "false" is truthy.
+    environment:
+      name: ${{ inputs.approved && 'release-publish' || 'release' }}
     steps:
       - name: Download release javadocs
-        uses: robinraju/release-downloader@v1.12
-        with:
-          repository: "liquibase/liquibase"
-          tag: "${{ inputs.tag }}"
-          fileName: "liquibase-additional*.zip"
-          out-file-path: "."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --repo liquibase/liquibase --pattern "liquibase-additional*.zip" --dir "."
 
-      - name: Configure AWS credentials for vault access
-        uses: aws-actions/configure-aws-credentials@v5
-        with:
-          role-to-assume: ${{ secrets.LIQUIBASE_VAULT_OIDC_ROLE_ARN }}
-          aws-region: us-east-1
-
-      - name: Get secrets from vault
-        id: vault-secrets
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
-        with:
-          secret-ids: |
-            ,/vault/liquibase
-          parse-json-secrets: true
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v5
-        with:
-          role-to-assume: ${{ env.AWS_PROD_GITHUB_OIDC_ROLE_ARN_BUILD_LOGIC }}
-          aws-region: us-east-1
-
-      - name: Unpack javadoc files and upload to s3
-        # unzip archives, create directory for each jar, and extract jar contents to directory.  Then delete the jar and zip files.  Then upload to s3.
+      - name: Unpack javadoc files
+        # unzip archives, create directory for each jar, and extract jar contents to directory.  Then delete the jar and zip files.
         run: |
           unzip -j '*.zip' '*javadoc*.jar'
 
@@ -78,4 +68,62 @@ jobs:
           done
 
           rm -rf *.jar *.zip
-          aws s3 sync . s3://javadocsliquibasecom-origin --only-show-errors
+
+      # TECHOPS-921: the S3 origin (javadocsliquibasecom-origin) is decommissioned by
+      # liquibase-infrastructure#4397, so Cloudflare R2 is now the only publish target.
+      # javadocs.liquibase.com has been served from R2 since the TECHOPS-876 cutover;
+      # this workflow's S3 write and the vault/build-logic-role steps that fed it only
+      # existed to keep Sippy's lazy copy-on-first-read bridge stocked, and TECHOPS-923
+      # already tore Sippy down for this bucket.
+      #
+      # The R2 publish stays continue-on-error, same as before: release-published-orchestrator.yml
+      # gates deploy-maven on this job's result, so a hard failure here would skip the
+      # Maven Central deployment for the whole release. A broken R2 leg degrades to a
+      # warning and no published javadocs, never a failed release.
+      - name: Get the R2 access keys from vault
+        id: r2-creds
+        continue-on-error: true
+        # TECHOPS-1295: /vault/grouped/cloudflare-r2 holds exactly the keys this job uses,
+        # so the whole secret is parsed into the job env and nothing else comes along.
+        uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
+        with:
+          group: cloudflare-r2
+          role-arn: ${{ secrets.VAULT_GROUPED_CLOUDFLARE_R2_ROLE_ARN }}
+
+      - name: Publish javadocs to Cloudflare R2
+        # TECHOPS-1318: the id is what makes the warn step below able to see a
+        # failed sync. continue-on-error rewrites this step's *conclusion* to
+        # success while leaving its *outcome* as failure, so without an id there
+        # is no way to read the real result and a broken sync goes green.
+        id: r2-publish
+        continue-on-error: true
+        if: steps.r2-creds.outcome == 'success'
+        env:
+          R2_AKID: ${{ env.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+          R2_SECRET: ${{ env.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: https://${{ env.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        run: |
+          set -euo pipefail
+          if [ -z "${R2_AKID:-}" ] || [ -z "${R2_SECRET:-}" ] || [ "$R2_ENDPOINT" = "https://.r2.cloudflarestorage.com" ]; then
+            echo "::warning::R2 credentials unavailable; javadocs were NOT published this release."
+            exit 1
+          fi
+          # env -u drops the assumed-role session token: R2 does not recognise it and
+          # SigV4 fails when it is present. --checksum-algorithm CRC32 because the
+          # newer AWS CLI default checksum trailer is not supported by R2.
+          env -u AWS_SESSION_TOKEN \
+            AWS_ACCESS_KEY_ID="$R2_AKID" AWS_SECRET_ACCESS_KEY="$R2_SECRET" \
+            aws s3 sync . "s3://javadocs-liquibase-com" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --checksum-algorithm CRC32 \
+              --only-show-errors
+
+      - name: Warn if the R2 publish did not run
+        # Checks the publish outcome, not just the credential steps. A failed
+        # `aws s3 sync` (wrong bucket, SigV4 rejection, R2 5xx, token scope)
+        # leaves every credential step successful, so those clauses alone would
+        # stay false and the job would report green having published nothing. A
+        # skipped publish also has a non-success outcome, so the last clause
+        # subsumes the others; they are kept for legibility about what can go wrong.
+        if: steps.r2-creds.outcome != 'success' || steps.r2-publish.outcome != 'success'
+        run: echo "::warning::javadocs were NOT published to Cloudflare R2. javadocs.liquibase.com will serve the previous release until this is re-run."
