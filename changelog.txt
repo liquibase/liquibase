@@ -1,12 +1,6 @@
 Liquibase Core Changelog
 ===========================================
 
-Unreleased
-
-## Upgrade Notes
-
-* #7679: Specifying constraints.checkConstraint in addColumn or createTable now causes validation to fail, including when the value is empty or whitespace-only. Earlier versions accepted this attribute but did not generate a CHECK constraint. Use database-specific CHECK constraint SQL through the sql change type, or Liquibase Secure's addCheckConstraint change type on supported databases. Inspect existing databases to determine whether the intended constraints are actually present; this change does not add missing constraints automatically.
-
 Changes in version 5.0.4 (2026.08.19)
 
 # Liquibase Community 5.0.4 is a minor patch release

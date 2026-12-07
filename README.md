@@ -71,33 +71,6 @@ The commercial [`liquibase/liquibase-secure`](https://hub.docker.com/r/liquibase
 
 Visit the [Liquibase Documentation](https://docs.liquibase.com/home.html) website to find the information on how Liquibase works.
 
-### Upgrade note: column CHECK constraints
-
-In the upcoming release, specifying `constraints.checkConstraint` in `addColumn` or `createTable`
-causes validation to fail, including when the value is empty or whitespace-only. Earlier versions
-accepted this attribute but did not generate a CHECK constraint. The attribute remains in the XML
-schema for compatibility; schema acceptance does not mean these change types support it.
-
-Instead, use database-specific SQL through the `sql` change type. For example, on PostgreSQL,
-after creating the table and column:
-
-```xml
-<sql dbms="postgresql">
-    ALTER TABLE my_table
-    ADD CONSTRAINT ck_my_table_my_col
-    CHECK (my_col IN ('FOO', 'BAR', 'BAZ'))
-</sql>
-```
-
-Include this change in a changeset and provide appropriate rollback SQL. Alternatively, use
-Liquibase Secure's [addCheckConstraint change type](https://docs.liquibase.com/secure/reference-guide-5-1/change-types/addcheckconstraint)
-on supported databases.
-
-Inspect existing databases to determine whether the intended constraints are actually present.
-This validation change does not add missing constraints or modify previously deployed tables.
-Plan any corrective migration before removing the unsupported attribute, and account for
-Liquibase checksum validation when editing previously executed changesets.
-
 ## Courses
 
 Learn all about Liquibase by taking our free online courses at [Liquibase University](https://learn.liquibase.com/).

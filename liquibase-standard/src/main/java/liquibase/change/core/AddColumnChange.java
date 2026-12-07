@@ -1,5 +1,6 @@
 package liquibase.change.core;
 
+import liquibase.GlobalConfiguration;
 import liquibase.change.*;
 import liquibase.change.visitor.AddColumnChangeVisitor;
 import liquibase.change.visitor.ChangeVisitor;
@@ -7,6 +8,7 @@ import liquibase.database.Database;
 import liquibase.database.core.DB2Database;
 import liquibase.database.core.MySQLDatabase;
 import liquibase.exception.ValidationErrors;
+import liquibase.exception.Warnings;
 import liquibase.parser.core.ParsedNodeException;
 import liquibase.snapshot.SnapshotGeneratorFactory;
 import liquibase.sqlgenerator.SqlGeneratorFactory;
@@ -82,17 +84,32 @@ public class AddColumnChange extends AbstractChange implements ChangeWithColumns
     @Override
     public ValidationErrors validate(Database database) {
         ValidationErrors validationErrors = super.validate(database);
+        if (GlobalConfiguration.STRICT.getCurrentValue()) {
+            for (String message : getCheckConstraintWarnings().getMessages()) {
+                validationErrors.addError(message);
+            }
+        }
+        return validationErrors;
+    }
+
+    @Override
+    public Warnings warn(Database database) {
+        return super.warn(database).addAll(getCheckConstraintWarnings());
+    }
+
+    private Warnings getCheckConstraintWarnings() {
+        Warnings warnings = new Warnings();
         if (columns != null) {
             for (ColumnConfig column : columns) {
                 ConstraintsConfig constraints = column.getConstraints();
                 if (constraints != null && constraints.getCheckConstraint() != null) {
-                    validationErrors.addError("constraints.checkConstraint is not supported for column '" + column.getName()
+                    warnings.addWarning("constraints.checkConstraint is not supported for column '" + column.getName()
                             + "' in addColumn. Use the sql change type with database-specific CHECK constraint SQL, "
                             + "or the addCheckConstraint change type in Liquibase Secure on supported databases.");
                 }
             }
         }
-        return validationErrors;
+        return warnings;
     }
 
     @Override
