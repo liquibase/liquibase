@@ -20,6 +20,7 @@ See the [Liquibase Community 5.0.5 Release Notes](https://docs.liquibase.com/com
 
 ## Bug Fixes
 
+* Escape database object names in the SQL Server remarks, view and identity SQL by @filipelautert in https://github.com/liquibase/liquibase/pull/8252
 * Fix lock service shared by schemas of the same connection by @filipelautert in https://github.com/liquibase/liquibase/pull/8246
 * Fix update skipping schemas that share a connection by @filipelautert in https://github.com/liquibase/liquibase/pull/8244
 * Fix loadData failing on DB2 and Derby when a CSV value is NULL for a string column by @seonwooj0810 in https://github.com/liquibase/liquibase/pull/8082
