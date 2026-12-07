@@ -8,6 +8,7 @@ import liquibase.sqlgenerator.SqlGeneratorFactory
 import liquibase.statement.core.CreateViewStatement
 import liquibase.Scope
 import spock.lang.Specification
+import spock.lang.Unroll
 
 class CreateViewGeneratorTest extends Specification {
 
@@ -84,21 +85,21 @@ class CreateViewGeneratorTest extends Specification {
         then:
         sql.length == expectedNumOfSqlStatements
         if (sql.length == 1) {
-            sql[0].toString() == "CREATE OR REPLACE VIEW PUBLIC.my_view AS " + selectQuery + ";"
+            assert sql[0].toString() == "CREATE OR REPLACE VIEW " + viewName + " AS " + selectQuery + ";"
         }
         else {
-            sql[0].toString() == "DROP VIEW IF EXISTS PUBLIC.my_view;"
-            sql[1].toString() == "CREATE OR REPLACE VIEW PUBLIC.my_view AS " + selectQuery + ";"
+            assert sql[0].toString() == "DROP VIEW IF EXISTS " + viewName + ";"
+            assert sql[1].toString() == "CREATE VIEW " + viewName + " AS " + selectQuery + ";"
         }
 
         where:
-        database | alwaysDropInsteadOfReplacePropValue | expectedNumOfSqlStatements
-        new HsqlDatabase() | "false" | 2
-        new HsqlDatabase() | "true" | 2
-        new OracleDatabase() | "false" | 1
-        new OracleDatabase() | "true" | 1
-        new PostgresDatabase() | "false" | 1
-        new PostgresDatabase() | "true" | 2
+        database | alwaysDropInsteadOfReplacePropValue | expectedNumOfSqlStatements | viewName
+        new HsqlDatabase() | "false" | 2 | "\"SCHEMA\".my_view"
+        new HsqlDatabase() | "true" | 2 | "\"SCHEMA\".my_view"
+        new OracleDatabase() | "false" | 1 | "PUBLIC.my_view"
+        new OracleDatabase() | "true" | 1 | "PUBLIC.my_view"
+        new PostgresDatabase() | "false" | 1 | "schema.my_view"
+        new PostgresDatabase() | "true" | 2 | "schema.my_view"
     }
 
     def "full definition is used if it contains CREATE OR ALTER"() {
@@ -120,6 +121,29 @@ class CreateViewGeneratorTest extends Specification {
         then:
         sql.length == 1
         sql[0].toString() == fullDefinition + ";"
+    }
+
+    @Unroll
+    def "mssql replaceIfExists stub escapes schema [#schemaName] and view [#viewName] for the bracket and the string literal"() {
+        when:
+        def statement = new CreateViewStatement(null, schemaName, viewName, "SELECT 1 AS one", true)
+        def sql = new CreateViewGenerator().generateSql(statement, new MSSQLDatabase(), null)
+
+        then:
+        sql.length == 2
+        sql[0].toSql() == "IF NOT EXISTS (SELECT * FROM sys.views WHERE object_id = OBJECT_ID(N'" + expectedSchemaSpec + "[" + expectedView + "]'))\n" +
+                "    EXEC sp_executesql N'CREATE VIEW " + expectedSchemaSpec + "[" + expectedView + "] AS SELECT " +
+                "''This is a code stub which will be replaced by an Alter Statement'' as [code_stub]'"
+        sql[1].toSql().startsWith("ALTER VIEW ")
+
+        where:
+        schemaName | viewName        | expectedSchemaSpec | expectedView
+        "my_sch"   | "my_view"       | "[MY_SCH]."        | "my_view"
+        null       | "my_view"       | ""                 | "my_view"
+        "my_sch"   | "a'b"           | "[MY_SCH]."        | "a''b"
+        "my_sch"   | "a]b"           | "[MY_SCH]."        | "a]]b"
+        "s'c]h"    | "my_view"       | "[S''C]]H]."       | "my_view"
+        "my_sch"   | "v]'));DROP--'" | "[MY_SCH]."        | "v]]''));DROP--''"
     }
 
 }
