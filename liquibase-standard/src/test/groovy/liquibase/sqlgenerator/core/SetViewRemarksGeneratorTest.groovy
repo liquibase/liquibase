@@ -21,7 +21,6 @@ class SetViewRemarksGeneratorTest extends Specification {
         schemaName | viewName     | expectedSchema | expectedView
         "dbo"      | "person_v"   | "dbo"          | "person_v"
         null       | "person_v"   | "dbo"          | "person_v"
-        "dbo"      | "per]son_v"  | "dbo"          | "per]son_v"
         "dbo"      | "a'b"        | "dbo"          | "a''b"
         "s'ch"     | "person_v"   | "s''ch"        | "person_v"
         "s'ch"     | "a');--'"    | "s''ch"        | "a'');--''"

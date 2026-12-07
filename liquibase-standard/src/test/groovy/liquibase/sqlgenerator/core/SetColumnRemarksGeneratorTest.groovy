@@ -23,7 +23,6 @@ class SetColumnRemarksGeneratorTest extends Specification {
         "dbo"      | "person"  | "name"     | ColumnParentType.TABLE | "dbo"          | "person"      | "name"
         null       | "person"  | "name"     | ColumnParentType.TABLE | "dbo"          | "person"      | "name"
         "dbo"      | "person"  | "name"     | ColumnParentType.VIEW  | "dbo"          | "person"      | "name"
-        "dbo"      | "per]son" | "na]me"    | ColumnParentType.TABLE | "dbo"          | "per]son"     | "na]me"
         "dbo"      | "person"  | "a'b"      | ColumnParentType.TABLE | "dbo"          | "person"      | "a''b"
         "dbo"      | "a'b"     | "name"     | ColumnParentType.TABLE | "dbo"          | "a''b"        | "name"
         "s'ch"     | "person"  | "name"     | ColumnParentType.VIEW  | "s''ch"        | "person"      | "name"

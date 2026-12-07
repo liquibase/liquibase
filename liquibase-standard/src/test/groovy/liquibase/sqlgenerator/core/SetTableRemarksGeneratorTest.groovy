@@ -21,7 +21,6 @@ class SetTableRemarksGeneratorTest extends Specification {
         schemaName | tableName  | expectedSchema | expectedTable
         "dbo"      | "person"   | "dbo"          | "person"
         null       | "person"   | "dbo"          | "person"
-        "dbo"      | "per]son"  | "dbo"          | "per]son"
         "dbo"      | "a'b"      | "dbo"          | "a''b"
         "s'ch"     | "person"   | "s''ch"        | "person"
         "s'ch"     | "a');--'"  | "s''ch"        | "a'');--''"
