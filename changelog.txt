@@ -47,6 +47,7 @@ See the [Liquibase Community 5.0.5 Release Notes](https://docs.liquibase.com/com
 
 ## Security, Driver and Other Updates
 
+* Restrict the classes the value!{type} notation can instantiate in changelog and snapshot files by @filipelautert in https://github.com/liquibase/liquibase/security/advisories/GHSA-gwgq-2w5j-4vrf
 * chore(deps): bump the build-tools group with 3 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8248
 * chore(deps): bump targetMavenVersion from 3.9.16 to 3.10.2 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8250
 * chore(deps-dev): bump org.apache.felix:maven-bundle-plugin from 6.1.2 to 6.2.0 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8012
