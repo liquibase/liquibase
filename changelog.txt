@@ -1,6 +1,97 @@
 Liquibase Core Changelog
 ===========================================
 
+Changes in version 5.0.5 (2026.12.09)
+
+# Liquibase Community 5.0.5 is a minor patch release
+See the [Liquibase Community 5.0.5 Release Notes](https://docs.liquibase.com/community/release-notes/liquibase-community-5-0-5-release-notes) for the complete set of release information.
+
+
+## New Features
+
+* Improve Oracle snapshot performance: use USER_* views for not-null constraints of the connected user's schema by @ponziani in https://github.com/liquibase/liquibase/pull/8068
+* Fix: clear an old occurrence of a tag before applying it again by @om7057 in https://github.com/liquibase/liquibase/pull/7960
+* Add `Database#supportsSqlOutput()` so databases which cannot produce SQL can make the `*-sql` commands fail fast by @rursprung in https://github.com/liquibase/liquibase/pull/8054
+* Add a `RanChangeSet` constructor which builds an entry equal to the stored `DATABASECHANGELOG` row by @rursprung in https://github.com/liquibase/liquibase/pull/8055
+* Log SQL run through JdbcExecutor query and update paths at liquibase.sql.logLevel by @seonwooj0810 in https://github.com/liquibase/liquibase/pull/8049
+* feat(lockservice): opt-in PostgreSQL session (advisory) lock service by @ymajoros in https://github.com/liquibase/liquibase/pull/7795
+* fix: commit a changeset and its DATABASECHANGELOG update atomically (update and rollback) by @nishanksogani in https://github.com/liquibase/liquibase/pull/8021
+* Allow sequence startValue and incrementBy on Firebird by @makssent in https://github.com/liquibase/liquibase/pull/7922
+
+## Bug Fixes
+
+* Fix lock service shared by schemas of the same connection by @filipelautert in https://github.com/liquibase/liquibase/pull/8246
+* Fix update skipping schemas that share a connection by @filipelautert in https://github.com/liquibase/liquibase/pull/8244
+* Fix loadData failing on DB2 and Derby when a CSV value is NULL for a string column by @seonwooj0810 in https://github.com/liquibase/liquibase/pull/8082
+* Fix #4837: Fail validation for a changeset with no author instead of running it by @arturobernalg in https://github.com/liquibase/liquibase/pull/8080
+* [SECURE-1155] Fix a diff narrowing the compared types of a shared CompareControl for later diffs and snapshots by @rafael-infante-liquibase in https://github.com/liquibase/liquibase/pull/8069
+* Docker: support LIQUIBASE_DEFAULTS_FILE environment variable by @filipelautert in https://github.com/liquibase/liquibase/pull/8094
+* Fix #7607: Do not quote an MSSQL tablespace name that is already quoted by @arturobernalg in https://github.com/liquibase/liquibase/pull/8076
+* Fix TIMESTAMPTZ and TIMESTAMP_WITH_TIMEZONE losing the time zone under a Turkish default locale by @sharanggupta in https://github.com/liquibase/liquibase/pull/8072
+* Fix #7993: Accept customChange parameters spelled with an initial uppercase letter by @arturobernalg in https://github.com/liquibase/liquibase/pull/8075
+* Fix #7770: Log rows affected for DML statements spanning several lines by @arturobernalg in https://github.com/liquibase/liquibase/pull/8074
+* Fix PostgreSQL jsonb ?, ?| and ?& operators being rewritten to $1 in sql and sqlFile changes by @seonwooj0810 in https://github.com/liquibase/liquibase/pull/8063
+* Fix #8058: Preserve PostgreSQL catalog case in correctObjectName by @arturobernalg in https://github.com/liquibase/liquibase/pull/8070
+* fix(docker): distrust emSign Root CA - G1 in the Alpine image (CVE-2026-114820) by @marco-quintella in https://github.com/liquibase/liquibase/pull/8089
+* Fix: loadData aborts update/update-sql on a missing file despite failOnError=false by @om7057 in https://github.com/liquibase/liquibase/pull/8040
+* Fix slow no-op runs: check the classpath: prefix before resolving configuration in normalizePath by @mhjalmarson in https://github.com/liquibase/liquibase/pull/8043
+* Guard against null version in version check by @rursprung in https://github.com/liquibase/liquibase/pull/8053
+* fix: Preserve REAL expression defaults in snapshots by @Destrolaric in https://github.com/liquibase/liquibase/pull/8039
+* fix: scope the setColumnRemarks view check to the target schema on Snowflake by @anjeongkyun in https://github.com/liquibase/liquibase/pull/7982
+* Fix concurrent updates leaving each other's changelog locks set by resetting only the finishing database's LockService by @houssain-barouni in https://github.com/liquibase/liquibase/pull/7957
+* Fix: skip leading comment/blank lines before reading the CSV header in loadData by @om7057 in https://github.com/liquibase/liquibase/pull/7919
+* Fix: acquire changelog lock lazily for updateCount/updateSql, after the fast-check by @om7057 in https://github.com/liquibase/liquibase/pull/7905
+* Fix columnExists false negative on H2 when catalogName is set by @kalayciburak in https://github.com/liquibase/liquibase/pull/8024
+* [TECHOPS-1244] Apply Ubuntu security patches at build time by @sayaliM0412 in https://github.com/liquibase/liquibase/pull/8007
+
+## Security, Driver and Other Updates
+
+* chore(deps): bump the build-tools group with 3 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8248
+* chore(deps): bump targetMavenVersion from 3.9.16 to 3.10.2 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8250
+* chore(deps-dev): bump org.apache.felix:maven-bundle-plugin from 6.1.2 to 6.2.0 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8012
+* chore(deps): bump org.apache.maven:apache-maven from 3.9.16 to 3.10.2 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8031
+* chore(deps): bump the production-deps group across 1 directory with 7 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8062
+* chore(deps-dev): bump the test-deps group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8044
+* Update the installer JRE to 21.0.13.1+2 by @filipelautert in https://github.com/liquibase/liquibase/pull/8115
+* chore(deps): bump the build-tools group across 1 directory with 14 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/8095
+* chore(deps): bump the test-deps group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7977
+* chore(deps): bump the build-tools group across 1 directory with 11 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7997
+* chore(deps): bump org.yaml:snakeyaml from 2.6 to 2.7 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7967
+* chore(deps-dev): bump org.apache.felix:maven-bundle-plugin from 6.1.0 to 6.1.2 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7969
+* chore(deps): bump org.projectlombok:lombok from 1.18.46 to 1.18.48 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7979
+* chore(deps): bump the production-deps group across 1 directory with 3 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7983
+* chore(deps): bump ant.version from 1.10.17 to 1.10.18 by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7980
+* [TECHOPS-1111] Harden kept workflows: baseline permissions, persist-credentials, scoped vault read by @jandroav in https://github.com/liquibase/liquibase/pull/7961
+* [TECHOPS-1107] Scope the release chain's vault reads to the keys each job uses by @jandroav in https://github.com/liquibase/liquibase/pull/7962
+* chore(deps): bump the test-deps group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7949
+* ci: route branch/commit metadata through env: in fork-PR workflows (TECHOPS-525, TECHOPS-526) by @mariiapisarenko in https://github.com/liquibase/liquibase/pull/7931
+* chore(deps-dev): bump the build-tools group across 1 directory with 2 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7942
+* chore(deps): bump the production-deps group with 6 updates by @dependabot[bot] in https://github.com/liquibase/liquibase/pull/7943
+* fix(ci): let a dispatched dry run pass the green-SHA gate (TECHOPS-929) by @jandroav in https://github.com/liquibase/liquibase/pull/8015
+* fix(docker): match the zlib rule on fields Grype populates (TECHOPS-929) by @jandroav in https://github.com/liquibase/liquibase/pull/8014
+* feat(docker): add community Grype ignore rules with the zlib no-fix entry (TECHOPS-929) by @jandroav in https://github.com/liquibase/liquibase/pull/8013
+* fix(ci): force bash for Build & Test so env vars expand on Windows (TECHOPS-526) by @jandroav in https://github.com/liquibase/liquibase/pull/7946
+* [TECHOPS-1086] Persist the main-HEAD scan even when the CVE threshold trips by @jandroav in https://github.com/liquibase/liquibase/pull/7930
+
+
+## New Contributors
+* @mariiapisarenko made their first contribution in https://github.com/liquibase/liquibase/pull/7931
+* @kalayciburak made their first contribution in https://github.com/liquibase/liquibase/pull/8024
+* @houssain-barouni made their first contribution in https://github.com/liquibase/liquibase/pull/7957
+* @anjeongkyun made their first contribution in https://github.com/liquibase/liquibase/pull/7982
+* @Destrolaric made their first contribution in https://github.com/liquibase/liquibase/pull/8039
+* @nishanksogani made their first contribution in https://github.com/liquibase/liquibase/pull/8021
+* @ymajoros made their first contribution in https://github.com/liquibase/liquibase/pull/7795
+* @mhjalmarson made their first contribution in https://github.com/liquibase/liquibase/pull/8043
+* @marco-quintella made their first contribution in https://github.com/liquibase/liquibase/pull/8089
+* @faridSoussi made their first contribution in https://github.com/liquibase/liquibase/pull/8059
+* @sharanggupta made their first contribution in https://github.com/liquibase/liquibase/pull/8072
+* @rafael-infante-liquibase made their first contribution in https://github.com/liquibase/liquibase/pull/8069
+* @costajohnt made their first contribution in https://github.com/liquibase/liquibase/pull/8093
+
+**Full Changelog**: https://github.com/liquibase/liquibase/compare/v5.0.4...v5.0.5
+
+
 Changes in version 5.0.4 (2026.08.19)
 
 # Liquibase Community 5.0.4 is a minor patch release
