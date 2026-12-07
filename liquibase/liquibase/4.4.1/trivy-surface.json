@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a24085-055d-7c55-9481-73c78f28bde2",
-  "CreatedAt": "2026-12-04T10:06:29.213810323Z",
+  "ReportID": "01a24ff7-6104-7f24-b68f-a75263a8572f",
+  "CreatedAt": "2026-12-07T10:05:42.020994645Z",
   "ArtifactID": "sha256:8f534e665875322d13ea835c2af24feb1dc5ec4070e31588608d24ba78d7ff8b",
   "ArtifactName": "liquibase/liquibase:4.4.1",
   "ArtifactType": "container_image",
@@ -10930,7 +10930,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -12276,7 +12276,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -15032,7 +15032,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -16721,7 +16721,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -17359,7 +17359,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -17997,7 +17997,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -20164,7 +20164,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "cbl-mariner": 3,
             "nvd": 3,
             "oracle-oval": 2,
@@ -23052,7 +23052,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "cbl-mariner": 3,
             "julia": 3,
@@ -26554,7 +26554,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "cbl-mariner": 3,
             "julia": 3,
@@ -26894,7 +26894,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "azure": 4,
             "bottlerocket": 2,
             "cbl-mariner": 4,
@@ -28475,6 +28475,7 @@
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/TZQTSMESZD2RJ5XBPSXH3TIQVUW5DIUU/",
             "https://nvd.nist.gov/vuln/detail/CVE-2024-1597",
             "https://security.netapp.com/advisory/ntap-20240419-0008/",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2024-1597",
             "https://www.enterprisedb.com/docs/jdbc_connector/latest/01_jdbc_rel_notes/",
             "https://www.enterprisedb.com/docs/security/assessments/cve-2024-1597/",
@@ -28555,6 +28556,7 @@
             "https://nvd.nist.gov/vuln/detail/CVE-2022-21724",
             "https://security.netapp.com/advisory/ntap-20220311-0005",
             "https://security.netapp.com/advisory/ntap-20220311-0005/",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2022-21724",
             "https://www.debian.org/security/2022/dsa-5196"
           ],
@@ -28643,6 +28645,7 @@
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/UTFE6SV33P5YYU2GNTQZQKQRVR3GYE4S",
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/UTFE6SV33P5YYU2GNTQZQKQRVR3GYE4S/",
             "https://nvd.nist.gov/vuln/detail/CVE-2022-31197",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2022-31197"
           ],
           "PublishedDate": "2022-08-03T19:15:08.63Z",

@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a24085-65d3-7876-8671-f8567174592d",
-  "CreatedAt": "2026-12-04T10:06:53.907556592Z",
+  "ReportID": "01a24ff8-546d-7bf8-a6fa-15600dd794d6",
+  "CreatedAt": "2026-12-07T10:06:44.333786303Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -958,6 +958,7 @@
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/TZQTSMESZD2RJ5XBPSXH3TIQVUW5DIUU/",
             "https://nvd.nist.gov/vuln/detail/CVE-2024-1597",
             "https://security.netapp.com/advisory/ntap-20240419-0008/",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2024-1597",
             "https://www.enterprisedb.com/docs/jdbc_connector/latest/01_jdbc_rel_notes/",
             "https://www.enterprisedb.com/docs/security/assessments/cve-2024-1597/",

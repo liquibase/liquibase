@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a24085-3975-7745-b127-12736caf6c3e",
-  "CreatedAt": "2026-12-04T10:06:42.549479169Z",
+  "ReportID": "01a24ff7-b3da-72b8-8a4e-de01dd1ce60c",
+  "CreatedAt": "2026-12-07T10:06:03.226180197Z",
   "ArtifactID": "sha256:9e2d79aaf2c7d4bdf30df2141c506f86350e66ee370f36c42dfaf75a2a3063bc",
   "ArtifactName": "liquibase/liquibase:4.25.1",
   "ArtifactType": "container_image",
@@ -12202,6 +12202,7 @@
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/TZQTSMESZD2RJ5XBPSXH3TIQVUW5DIUU/",
             "https://nvd.nist.gov/vuln/detail/CVE-2024-1597",
             "https://security.netapp.com/advisory/ntap-20240419-0008/",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2024-1597",
             "https://www.enterprisedb.com/docs/jdbc_connector/latest/01_jdbc_rel_notes/",
             "https://www.enterprisedb.com/docs/security/assessments/cve-2024-1597/",
@@ -12841,7 +12842,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 3,
+            "amazon": 2,
             "azure": 2,
             "bitnami": 3,
             "cbl-mariner": 2,
@@ -13352,7 +13353,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "bitnami": 3,
             "oracle-oval": 3,
@@ -14184,7 +14185,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-32281"
           ],
           "PublishedDate": "2026-04-08T02:16:03.35Z",
-          "LastModifiedDate": "2026-07-25T10:10:00.167Z"
+          "LastModifiedDate": "2026-12-04T18:40:30.247Z"
         },
         {
           "VulnerabilityID": "CVE-2026-32283",
@@ -14741,6 +14742,7 @@
             "https://access.redhat.com/errata/RHSA-2026:65126",
             "https://access.redhat.com/errata/RHSA-2026:66350",
             "https://access.redhat.com/security/cve/CVE-2026-33814",
+            "https://advisory.echohq.com/cve/CVE-2026-33814",
             "https://bugzilla.redhat.com/2467822",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2467809",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2467810",
@@ -15283,6 +15285,7 @@
             "https://access.redhat.com/errata/RHSA-2026:67517",
             "https://access.redhat.com/errata/RHSA-2026:68504",
             "https://access.redhat.com/security/cve/CVE-2026-39821",
+            "https://advisory.echohq.com/cve/CVE-2026-39821",
             "https://bugzilla.redhat.com/2467809",
             "https://bugzilla.redhat.com/2467820",
             "https://bugzilla.redhat.com/2480756",
@@ -16393,6 +16396,7 @@
             "https://access.redhat.com/errata/RHSA-2026:93617",
             "https://access.redhat.com/errata/RHSA-2026:98479",
             "https://access.redhat.com/security/cve/CVE-2026-78669",
+            "https://advisory.echohq.com/cve/CVE-2026-78669",
             "https://bugzilla.redhat.com/2548334",
             "https://bugzilla.redhat.com/2548336",
             "https://bugzilla.redhat.com/2548341",

@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a24085-8903-72b2-a331-106dfde0ab08",
-  "CreatedAt": "2026-12-04T10:07:02.915179396Z",
+  "ReportID": "01a24ff8-4230-771c-a008-38d19843066a",
+  "CreatedAt": "2026-12-07T10:06:39.664467774Z",
   "ArtifactID": "sha256:d2ad381244ad087ec0c44faacfed4eef39240c2965f37afa23519688cb8ad01e",
   "ArtifactName": "liquibase/liquibase:4.33.0",
   "ArtifactType": "container_image",
@@ -14839,7 +14839,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 3,
+            "amazon": 2,
             "azure": 2,
             "bitnami": 3,
             "cbl-mariner": 2,
@@ -15350,7 +15350,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "bitnami": 3,
             "oracle-oval": 3,
@@ -16182,7 +16182,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-32281"
           ],
           "PublishedDate": "2026-04-08T02:16:03.35Z",
-          "LastModifiedDate": "2026-07-25T10:10:00.167Z"
+          "LastModifiedDate": "2026-12-04T18:40:30.247Z"
         },
         {
           "VulnerabilityID": "CVE-2026-32283",
@@ -16739,6 +16739,7 @@
             "https://access.redhat.com/errata/RHSA-2026:65126",
             "https://access.redhat.com/errata/RHSA-2026:66350",
             "https://access.redhat.com/security/cve/CVE-2026-33814",
+            "https://advisory.echohq.com/cve/CVE-2026-33814",
             "https://bugzilla.redhat.com/2467822",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2467809",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2467810",
@@ -17281,6 +17282,7 @@
             "https://access.redhat.com/errata/RHSA-2026:67517",
             "https://access.redhat.com/errata/RHSA-2026:68504",
             "https://access.redhat.com/security/cve/CVE-2026-39821",
+            "https://advisory.echohq.com/cve/CVE-2026-39821",
             "https://bugzilla.redhat.com/2467809",
             "https://bugzilla.redhat.com/2467820",
             "https://bugzilla.redhat.com/2480756",
@@ -18391,6 +18393,7 @@
             "https://access.redhat.com/errata/RHSA-2026:93617",
             "https://access.redhat.com/errata/RHSA-2026:98479",
             "https://access.redhat.com/security/cve/CVE-2026-78669",
+            "https://advisory.echohq.com/cve/CVE-2026-78669",
             "https://bugzilla.redhat.com/2548334",
             "https://bugzilla.redhat.com/2548336",
             "https://bugzilla.redhat.com/2548341",

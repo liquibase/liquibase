@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a24084-b4ba-749a-ae26-a43de7a8659b",
-  "CreatedAt": "2026-12-04T10:06:08.570303211Z",
+  "ReportID": "01a24ff7-8682-798e-9e66-4944cb216662",
+  "CreatedAt": "2026-12-07T10:05:51.618627805Z",
   "ArtifactID": "sha256:7c0d79b300bd50f729e54f4ed719f7195e986e67d8bacfd4ac67159fe30889ec",
   "ArtifactName": "liquibase/liquibase:4.2.0",
   "ArtifactType": "container_image",
@@ -12970,6 +12970,7 @@
             "https://security.gentoo.org/glsa/202105-31",
             "https://security.netapp.com/advisory/ntap-20211022-0002/",
             "https://ubuntu.com/security/notices/USN-4906-1",
+            "https://ubuntu.com/security/notices/USN-9498-1",
             "https://www.cve.org/CVERecord?id=CVE-2021-20305",
             "https://www.debian.org/security/2021/dsa-4933"
           ],
@@ -16040,6 +16041,7 @@
             "https://security.gentoo.org/glsa/202105-31",
             "https://security.netapp.com/advisory/ntap-20211022-0002/",
             "https://ubuntu.com/security/notices/USN-4906-1",
+            "https://ubuntu.com/security/notices/USN-9498-1",
             "https://www.cve.org/CVERecord?id=CVE-2021-20305",
             "https://www.debian.org/security/2021/dsa-4933"
           ],
@@ -18738,7 +18740,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "cbl-mariner": 3,
             "julia": 3,
@@ -21809,7 +21811,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "cbl-mariner": 3,
             "julia": 3,
@@ -22479,7 +22481,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 3,
+            "amazon": 2,
             "azure": 4,
             "bottlerocket": 2,
             "cbl-mariner": 4,
@@ -24102,6 +24104,7 @@
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/TZQTSMESZD2RJ5XBPSXH3TIQVUW5DIUU/",
             "https://nvd.nist.gov/vuln/detail/CVE-2024-1597",
             "https://security.netapp.com/advisory/ntap-20240419-0008/",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2024-1597",
             "https://www.enterprisedb.com/docs/jdbc_connector/latest/01_jdbc_rel_notes/",
             "https://www.enterprisedb.com/docs/security/assessments/cve-2024-1597/",
@@ -24273,6 +24276,7 @@
             "https://nvd.nist.gov/vuln/detail/CVE-2022-21724",
             "https://security.netapp.com/advisory/ntap-20220311-0005",
             "https://security.netapp.com/advisory/ntap-20220311-0005/",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2022-21724",
             "https://www.debian.org/security/2022/dsa-5196"
           ],
@@ -24361,6 +24365,7 @@
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/UTFE6SV33P5YYU2GNTQZQKQRVR3GYE4S",
             "https://lists.fedoraproject.org/archives/list/package-announce@lists.fedoraproject.org/message/UTFE6SV33P5YYU2GNTQZQKQRVR3GYE4S/",
             "https://nvd.nist.gov/vuln/detail/CVE-2022-31197",
+            "https://ubuntu.com/security/notices/USN-9491-1",
             "https://www.cve.org/CVERecord?id=CVE-2022-31197"
           ],
           "PublishedDate": "2022-08-03T19:15:08.63Z",
