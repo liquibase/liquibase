@@ -326,6 +326,18 @@ class TypedValueNotationTest extends Specification {
                   name: id
                   type: int
 '''
+        "json" | '''{"databaseChangeLog": [
+  {"changeSet": {
+    "id": "1", "author": "test",
+    "preConditions": [
+      {"sqlCheck": {"expectedResult": "TARGET!{java.io.FileOutputStream}", "sql": "select 1"}}
+    ],
+    "changes": [
+      {"createTable": {"tableName": "t1", "columns": [{"column": {"name": "id", "type": "int"}}]}}
+    ]
+  }}
+]}
+'''
     }
 
     def "column auto-increment loading reads allowed values and rejects others"() {
