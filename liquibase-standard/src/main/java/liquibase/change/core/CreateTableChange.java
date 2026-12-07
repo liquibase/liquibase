@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import liquibase.ChecksumVersion;
+import liquibase.GlobalConfiguration;
 import liquibase.change.AbstractChange;
 import liquibase.change.Change;
 import liquibase.change.ChangeMetaData;
@@ -21,6 +22,7 @@ import liquibase.datatype.DataTypeFactory;
 import liquibase.datatype.LiquibaseDataType;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.exception.ValidationErrors;
+import liquibase.exception.Warnings;
 import liquibase.snapshot.SnapshotGeneratorFactory;
 import liquibase.sqlgenerator.SqlGeneratorFactory;
 import liquibase.statement.AutoIncrementConstraint;
@@ -75,15 +77,14 @@ public class CreateTableChange extends AbstractChange implements ChangeWithColum
     public ValidationErrors validate(Database database) {
         ValidationErrors validationErrors = new ValidationErrors();
         validationErrors.addAll(super.validate(database));
+        if (GlobalConfiguration.STRICT.getCurrentValue()) {
+            for (String message : getCheckConstraintWarnings().getMessages()) {
+                validationErrors.addError(message);
+            }
+        }
 
         if (columns != null) {
             for (ColumnConfig columnConfig : columns) {
-                ConstraintsConfig constraints = columnConfig.getConstraints();
-                if (constraints != null && constraints.getCheckConstraint() != null) {
-                    validationErrors.addError("constraints.checkConstraint is not supported for column '" + columnConfig.getName()
-                            + "' in createTable. Use the sql change type with database-specific CHECK constraint SQL, "
-                            + "or the addCheckConstraint change type in Liquibase Secure on supported databases.");
-                }
                 if (columnConfig.getType() == null && !ObjectUtil.defaultIfNull(columnConfig.getComputed(), false)) {
                     validationErrors.addError("column 'type' is required for all columns");
                 }
@@ -93,6 +94,26 @@ public class CreateTableChange extends AbstractChange implements ChangeWithColum
             }
         }
         return validationErrors;
+    }
+
+    @Override
+    public Warnings warn(Database database) {
+        return super.warn(database).addAll(getCheckConstraintWarnings());
+    }
+
+    private Warnings getCheckConstraintWarnings() {
+        Warnings warnings = new Warnings();
+        if (columns != null) {
+            for (ColumnConfig column : columns) {
+                ConstraintsConfig constraints = column.getConstraints();
+                if (constraints != null && constraints.getCheckConstraint() != null) {
+                    warnings.addWarning("constraints.checkConstraint is not supported for column '" + column.getName()
+                            + "' in createTable. Use the sql change type with database-specific CHECK constraint SQL, "
+                            + "or the addCheckConstraint change type in Liquibase Secure on supported databases.");
+                }
+            }
+        }
+        return warnings;
     }
 
     @Override
