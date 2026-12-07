@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Encapsulates logic for evaluating if a set of runtime contexts matches a context expression string.
@@ -14,6 +15,28 @@ import java.util.*;
 @NoArgsConstructor
 @Setter
 public class ContextExpression {
+
+    /**
+     * Pseudo-context that evaluates to {@code true} when no runtime contexts are specified.
+     * <p>
+     * This can be used in context expressions to opt into stricter context-matching behaviour while
+     * keeping backward compatibility.  For example, a changeset with
+     * {@code context="!nocontexts AND specificcontext"} will only be applied when at least one
+     * runtime context is provided <em>and</em> that context matches {@code specificcontext}.
+     * When no runtime context is specified the {@code nocontexts} pseudo-context evaluates to
+     * {@code true}, so {@code !nocontexts} evaluates to {@code false} and the changeset is
+     * skipped.
+     * </p>
+     */
+    public static final String NOCONTEXTS = "nocontexts";
+
+    /**
+     * Matches the {@code nocontexts} pseudo-context token as a whole word, but only when it is
+     * <em>not</em> preceded by the {@code @} required-context prefix (i.e. {@code @nocontexts}
+     * falls through to normal matching and is intentionally excluded).
+     */
+    private static final Pattern NOCONTEXTS_PATTERN =
+            Pattern.compile("(?i)(?<![\\w@])" + NOCONTEXTS + "(?!\\w)");
 
     private HashSet<String> contexts = new HashSet<>();
     @Getter
@@ -51,10 +74,34 @@ public class ContextExpression {
         if (contexts == null) {
             return;
         }
-        for (String context : StringUtil.splitAndTrim(contexts, ",")) {
+        for (String context : splitAndTrimContextExpressions(contexts)) {
             this.contexts.add(context.toLowerCase());
         }
 
+    }
+
+    static List<String> splitAndTrimContextExpressions(String contexts) {
+        List<String> splitContexts = new ArrayList<>();
+        int parenthesesDepth = 0;
+        int start = 0;
+
+        for (int i = 0; i < contexts.length(); i++) {
+            char currentChar = contexts.charAt(i);
+            if (currentChar == '(') {
+                parenthesesDepth++;
+            } else if (currentChar == ')' && parenthesesDepth > 0) {
+                parenthesesDepth--;
+            } else if (currentChar == ',' && parenthesesDepth == 0) {
+                splitContexts.add(contexts.substring(start, i).trim());
+                start = i + 1;
+            }
+        }
+
+        splitContexts.add(contexts.substring(start).trim());
+        while (!splitContexts.isEmpty() && splitContexts.get(splitContexts.size() - 1).isEmpty()) {
+            splitContexts.remove(splitContexts.size() - 1);
+        }
+        return splitContexts;
     }
 
     public boolean add(String context) {
@@ -83,10 +130,15 @@ public class ContextExpression {
         // If there are required runtime contexts, we need to evaluate those match as well
         boolean noRequiredRuntime = runtimeContexts.getContexts()
                 .stream()
-                .noneMatch(context -> context.startsWith("@"));
+                .noneMatch(ContextExpression::isRequiredRuntimeContext);
 
         if (this.contexts.isEmpty() && noRequiredRuntime) {
-            return true;
+            // Legacy behaviour: an empty context expression matches anything when no required
+            // runtime contexts are present. Exception: if any of the items being matched against
+            // mentions the `nocontexts` pseudo-context, the changeset author has opted into
+            // strict matching, so we fall through to per-expression evaluation instead.
+            return runtimeContexts.getContexts().stream()
+                    .noneMatch(item -> NOCONTEXTS_PATTERN.matcher(item).find());
         }
 
         for (String expression : this.contexts) {
@@ -95,6 +147,14 @@ public class ContextExpression {
             }
         }
         return false;
+    }
+
+    private static boolean isRequiredRuntimeContext(String context) {
+        String normalizedContext = context.trim();
+        while (normalizedContext.startsWith("(")) {
+            normalizedContext = normalizedContext.substring(1).trim();
+        }
+        return normalizedContext.startsWith("@");
     }
 
     private boolean matches(String expression, Contexts runtimeContexts) {

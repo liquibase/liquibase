@@ -243,6 +243,21 @@ Global Options
                                environment variable:
                                'LIQUIBASE_ANALYTICS_ENABLED')
 
+      --atomic-history-updates=PARAM
+                             If true, a changeset that runs in a transaction is
+                               committed together with its DATABASECHANGELOG
+                               update (the row added by update or removed by
+                               rollback), so losing the connection between the
+                               two can no longer leave the schema and
+                               DATABASECHANGELOG out of sync. Applies only to
+                               databases that support DDL inside transactions,
+                               such as PostgreSQL; changesets with
+                               runInTransaction=false are unaffected.
+                             DEFAULT: false
+                             (defaults file: 'liquibase.atomicHistoryUpdates',
+                               environment variable:
+                               'LIQUIBASE_ATOMIC_HISTORY_UPDATES')
+
       --auto-reorg=PARAM     Should Liquibase automatically include REORG TABLE
                                commands when needed?
                              DEFAULT: true
@@ -279,6 +294,18 @@ Global Options
       --classpath=PARAM      Additional classpath entries to use
                              (defaults file: 'liquibase.classpath', environment
                                variable: 'LIQUIBASE_CLASSPATH')
+
+      --clear-duplicate-tags=PARAM
+                             If true, applying a tag that is already in use
+                               clears it from the changesets that previously
+                               held it before tagging the latest changeset. If
+                               false (default), duplicate tags are kept and
+                               rollback by tag resolves to the oldest matching
+                               changeset.
+                             DEFAULT: false
+                             (defaults file: 'liquibase.clearDuplicateTags',
+                               environment variable:
+                               'LIQUIBASE_CLEAR_DUPLICATE_TAGS')
 
       --convert-data-types=PARAM
                              Should Liquibase convert to/from STANDARD data
@@ -718,6 +745,25 @@ Global Options
                                environment variable:
                                'LIQUIBASE_USE_PROCEDURE_SCHEMA')
 
+      --use-session-lock=PARAM
+                             Use a session-level lock (e.g. a PostgreSQL
+                               advisory lock) to guard the changelog instead of
+                               the LOCKED row in DATABASECHANGELOGLOCK. A
+                               session lock is released automatically by the
+                               database when the connection drops, so a process
+                               killed mid-update (OOM, eviction, kill -9) does
+                               not leave a stale lock behind. Only supported
+                               databases honour this; others fall back to
+                               StandardLockService. Give Liquibase a dedicated,
+                               non-pooled connection when enabling this:
+                               closing a pooled connection only returns it to
+                               the pool and leaves the database session alive,
+                               so the automatic release does not apply to it.
+                             DEFAULT: false
+                             (defaults file: 'liquibase.useSessionLock',
+                               environment variable:
+                               'LIQUIBASE_USE_SESSION_LOCK')
+
   -v, --version              Print version information and exit
 
       --validate-xml-changelog-files=PARAM
@@ -995,6 +1041,34 @@ https://docs.liquibase.com
         null                                                                 | "SEVERE Test exception"
         Level.SEVERE                                                         | "SEVERE Test exception"
         Level.WARNING                                                        | "WARNING Test exception"
+    }
+
+    def "loads URL from driver properties file"() {
+        expect:
+        new LiquibaseCommandLine().execute(
+                "--changelog-file=changelog.xml",
+                "--driver-properties-file=src/test/resources/driver-properties-with-url.properties",
+                "update",
+                "--show-summary=OFF") == 0
+    }
+
+    def "explicit URL takes precedence over driver properties file URL"() {
+        expect:
+        new LiquibaseCommandLine().execute(
+                "--changelog-file=changelog.xml",
+                "--driver-properties-file=src/test/resources/driver-properties-with-invalid-url.properties",
+                "--url=jdbc:h2:mem:liquibaseExplicitUrl",
+                "update",
+                "--show-summary=OFF") == 0
+    }
+
+    def "blank URL in driver properties file is treated as missing"() {
+        expect:
+        new LiquibaseCommandLine().execute(
+                "--changelog-file=changelog.xml",
+                "--driver-properties-file=src/test/resources/driver-properties-with-blank-url.properties",
+                "update",
+                "--show-summary=OFF") == 1
     }
 
     def "help output" () {

@@ -6,28 +6,23 @@ on:
     branches:
       - main
 
-permissions:
-  # write permission is required to create a github release
-  contents: write
-  # write permission is required for autolabeler
-  # otherwise, read permission is required at least
-  pull-requests: write
+# Deny by default so a new job cannot silently pick up the org-wide write default.
+permissions: {}
 
 jobs:
   create_draft_release_main_branch:
     permissions:
       # write permission is required to create a github release
       contents: write
-      # write permission is required for autolabeler
-      # otherwise, read permission is required at least
-      pull-requests: write
+      # read is enough: this calls the drafter, not the autolabeler, and release-drafter-main.yml declares no autolabeler rules.
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Create Draft Release (Main)
         if: github.ref == 'refs/heads/main'
 
         # Drafts your next Release notes as Pull Requests are merged into the default branch
-        uses: release-drafter/release-drafter@693d20e7c1ce1a81d3a41962f85914253b518449 # v7.3.1
+        uses: release-drafter/release-drafter@34d80673e067bdc0c24568d3af899c216adcfaa9 # v7.7.0
         with:
           config-name: release-drafter-main.yml # located in .github/ in default branch
           token: ${{ secrets.GITHUB_TOKEN }}

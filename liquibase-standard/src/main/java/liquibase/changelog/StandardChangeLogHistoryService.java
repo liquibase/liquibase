@@ -80,6 +80,11 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         this.ranChangeSetList = null;
         this.serviceInitialized = false;
         this.hasDatabaseChangeLogTable = null;
+        // Cached MAX(ORDEREXECUTED), incremented in memory by getNextSequenceValue(). Unlike
+        // databaseChecksumsCompatible it is not recomputed by init(), so it has to be dropped here or
+        // it would survive a reset and hand out sequence values based on a stale read - notably after
+        // acquiring the changelog lock, where another process may have written in the meantime.
+        this.lastChangeSetSequenceValue = null;
     }
 
     public boolean hasDatabaseChangeLogTable() {
@@ -391,6 +396,15 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         return super.getRanChangeSet(changeSet);
     }
 
+    /**
+     * Returns true: {@link #setExecType} and {@link #removeFromHistory} write on the same connection as the
+     * changeset and commit it.
+     */
+    @Override
+    public boolean supportsAtomicHistoryUpdates() {
+        return true;
+    }
+
     @Override
     public void setExecType(ChangeSet changeSet, ChangeSet.ExecType execType) throws DatabaseException {
         SqlStatement markChangeSetRanStatement = new MarkChangeSetRanStatement(changeSet, execType);
@@ -403,7 +417,8 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
             throw new DatabaseException(e);
         }
         if (this.ranChangeSetList != null) {
-            this.ranChangeSetList.add(new RanChangeSet(changeSet, execType, null, null));
+            // ORDEREXECUTED is obtained inside the SQL generator and is not reliably known here
+            this.ranChangeSetList.add(new RanChangeSet(changeSet, execType, null));
         }
 
     }
@@ -449,7 +464,15 @@ public class StandardChangeLogHistoryService extends AbstractChangeLogHistorySer
         getDatabase().commit();
 
         if (this.ranChangeSetList != null) {
-            ranChangeSetList.get(ranChangeSetList.size() - 1).setTag(tagString);
+            if (GlobalConfiguration.CLEAR_DUPLICATE_TAGS.getCurrentValue()) {
+                // Reload from the database instead of patching the cache in place: the UPDATE above compares
+                // TAG using the column's collation (e.g. case-insensitive on some databases), which a Java
+                // String.equals comparison here could disagree with, leaving the cache out of sync with what
+                // was actually cleared (#3763).
+                reset();
+            } else {
+                ranChangeSetList.get(ranChangeSetList.size() - 1).setTag(tagString);
+            }
         }
     }
 

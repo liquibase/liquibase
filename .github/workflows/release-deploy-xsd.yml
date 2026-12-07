@@ -15,6 +15,12 @@ on:
         type: boolean
         default: false
   
+      approved:
+        description: "True only when release-published-orchestrator has already cleared the manual-approval gate for this run."
+        required: false
+        type: boolean
+        default: false
+
   workflow_dispatch:
     inputs:
       version:
@@ -36,51 +42,28 @@ jobs:
     name: Upload xsds
     runs-on: ubuntu-22.04
     if: ${{ inputs.dry_run == false }}
+    # `approved` is `workflow_call`-only, so a direct dispatch cannot claim it and still meets the
+    # reviewers on `release`. An orchestrated run cleared that gate once already.
+    # Keep it that way: on `workflow_dispatch` anyone who can dispatch could pick `release-publish`,
+    # and a non-`boolean` input would do it silently because the string "false" is truthy.
+    environment:
+      name: ${{ inputs.approved && 'release-publish' || 'release' }}
     steps:
       - name: Download liquibase xsd
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # This job runs no networked git command, so the token does not need to
+          # sit in .git/config. [TECHOPS-1111]
+          persist-credentials: false
           # Relative path under $GITHUB_WORKSPACE to place the repository
           path: liquibase-core-repo
           repository: "liquibase/liquibase"
 
-      - name: Configure AWS credentials for vault access
-        uses: aws-actions/configure-aws-credentials@99214aa6889fcddfa57764031d71add364327e59 # v6.1.3
+      - name: Get the WPEngine SFTP credentials from vault
+        uses: liquibase/build-logic/.github/actions/setup-aws-vault@2003fece51886ec69cda3df1cb4520b3ceeb2e0c # main
         with:
-          role-to-assume: ${{ secrets.LIQUIBASE_VAULT_OIDC_ROLE_ARN }}
-          aws-region: us-east-1
-
-      - name: Get secrets from vault
-        id: vault-secrets
-        uses: aws-actions/aws-secretsmanager-get-secrets@2cb1a461cbd4865ac4299648312e4704c646cd53 # v3.0.1
-        with:
-          secret-ids: |
-            ,/vault/liquibase
-          parse-json-secrets: true
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@99214aa6889fcddfa57764031d71add364327e59 # v6.1.3
-        with:
-          role-to-assume: ${{ env.AWS_PROD_GITHUB_OIDC_ROLE_ARN_BUILD_LOGIC }}
-          aws-region: us-east-1
-
-      - name: Upload to s3
-        # aws s3 sync syncs directories and S3 prefixes.
-        run: |
-          aws s3 sync liquibase-core-repo/liquibase-standard/src/main/resources/www.liquibase.org/xml/ns/dbchangelog/ s3://liquibaseorg-origin/xml/ns/dbchangelog/ --content-type application/octet-stream --only-show-errors
-
-      - name: Index.htm file upload
-        # get the major.minor xsd version. grab the index.htm from s3, add the new verison of xsd and sync with the s3 again
-        run: |
-          version=${{ inputs.version }}
-          arr=(${version//./ })
-          xsd_version=${arr[0]}"."${arr[1]}
-          mkdir index-file
-          aws s3 cp s3://liquibaseorg-origin/xml/ns/dbchangelog/index.htm index-file
-          if ! grep -q ${xsd_version} index-file/index.htm ; then
-            sed -ie "s/<\/ul>/  <li><a href=\"\/xml\/ns\/dbchangelog\/dbchangelog-${xsd_version}.xsd\">dbchangelog-${xsd_version}.xsd<\/a><\/li>\n<\/ul>/" index-file/index.htm
-            aws s3 sync index-file s3://liquibaseorg-origin/xml/ns/dbchangelog/ --only-show-errors
-          fi
+          group: wpengine-sftp
+          role-arn: ${{ secrets.VAULT_GROUPED_WPENGINE_SFTP_ROLE_ARN }}
 
       # WPEngine only accepts files via SFTP, so S3-direct is not an option here.
       # Replaced third-party SFTP action with sshpass + sftp CLI to reduce supply chain risk.
@@ -105,6 +88,51 @@ jobs:
           put -r liquibase-core-repo/liquibase-standard/src/main/resources/www.liquibase.org/xml/ns/dbchangelog/* /xml/ns/dbchangelog/
           bye
           SFTP_EOF
+
+      - name: Prepare updated index.htm
+        # Fetches index.htm from WPEngine (customers' actual copy) and adds the new
+        # xsd version if not listed; previously round-tripped through S3, which nothing read.
+        env:
+          VERSION: ${{ inputs.version }}
+          SSHPASS: ${{ env.WPENGINE_SFTP_PASSWORD }}
+          SFTP_USER: ${{ env.WPENGINE_SFTP_USER }}
+          SFTP_HOST: ${{ env.WPENGINE_SFTP_HOST }}
+          SFTP_PORT: ${{ env.WPENGINE_SFTP_PORT }}
+        run: |
+          set -euo pipefail
+          # inputs.version is dispatch-controlled; read via env and validated before
+          # use, never interpolated straight into the script.
+          version="$VERSION"
+          IFS='.' read -r major minor _ <<< "$version"
+          if [[ ! $major =~ ^[0-9]+$ || ! $minor =~ ^[0-9]+$ ]]; then
+            echo "::error::version must start with numeric major.minor components, got '$version'"
+            exit 1
+          fi
+          xsd_version="${major}.${minor}"
+          mkdir index-file
+          # -b - makes a failed/partial `get` exit non-zero; plain stdin-piped sftp
+          # prints the error and continues to `bye`, exiting 0 regardless. set -e then
+          # stops this step, and the unconditional upload after it, on a truncated file.
+          sshpass -e sftp -b - -P "$SFTP_PORT" -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
+          get /xml/ns/dbchangelog/index.htm index-file/index.htm
+          bye
+          SFTP_EOF
+          # Defense in depth on top of -b -: refuse unless the download looks like the
+          # real listing, since this file gets SFTP'd back to the live site next.
+          if [ ! -s index-file/index.htm ]; then
+            echo "::error::downloaded index.htm is empty or missing, refusing to publish"
+            exit 1
+          fi
+          if ! grep -q '</ul>' index-file/index.htm; then
+            echo "::error::downloaded index.htm is missing the expected </ul> listing marker, refusing to publish"
+            exit 1
+          fi
+          # Match the full filename, not a version substring: "4.2" would also match
+          # "dbchangelog-4.20.xsd" and wrongly skip that entry. The full ".xsd"-included
+          # string only lines up when the major.minor is exact.
+          if ! grep -Fq "dbchangelog-${xsd_version}.xsd" index-file/index.htm ; then
+            sed -ie "s/<\/ul>/  <li><a href=\"\/xml\/ns\/dbchangelog\/dbchangelog-${xsd_version}.xsd\">dbchangelog-${xsd_version}.xsd<\/a><\/li>\n<\/ul>/" index-file/index.htm
+          fi
 
       - name: Liquibase index.htm SFTP upload
         env:

@@ -62,7 +62,11 @@ public class TimestampType extends DateTimeType {
         if (database instanceof MySQLDatabase) {
             // MySQL uses plain TIMESTAMP which automatically converts to/from UTC
             // All timestamp types (with or without timezone) map to TIMESTAMP
-            String lowerDef = originalDefinition.toLowerCase();
+            String lowerDef = originalDefinition.toLowerCase(Locale.US);
+
+            if (isNativeMySqlTimestampDefinitionWithColumnAttributes(lowerDef)) {
+                return new DatabaseDataType(getRawDefinition());
+            }
 
             if (lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
                     || lowerDef.startsWith("java.sql.types.timestamp")
@@ -119,7 +123,7 @@ public class TimestampType extends DateTimeType {
          */
 
         // Check if this is a timezone-aware timestamp specification
-        String lowerDef = originalDefinition.toLowerCase();
+        String lowerDef = originalDefinition.toLowerCase(Locale.US);
         boolean isTimezoneAware = lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
                 || lowerDef.startsWith("timestamptz")
                 || lowerDef.contains(" with time zone")
@@ -151,28 +155,22 @@ public class TimestampType extends DateTimeType {
             type = new DatabaseDataType("TIMESTAMP");
         }
 
-        if ((originalDefinition.toUpperCase().startsWith("JAVA.SQL.TYPES.TIMESTAMP_WITH_TIMEZONE")
-            && (database instanceof PostgresDatabase
+        if (isTimezoneAware
+            && (database instanceof AbstractPostgresDatabase
             || database instanceof OracleDatabase
             || database instanceof H2Database
             || database instanceof HsqlDatabase
-            || database instanceof SybaseASADatabase)) || (originalDefinition.toLowerCase().startsWith("timestamptz"))) {
+            || database instanceof SybaseASADatabase)) {
 
-            if (database instanceof PostgresDatabase
-                    || database instanceof H2Database
-                    || database instanceof SybaseASADatabase
-                    || database instanceof OracleDatabase) {
-                type.addAdditionalInformation("WITH TIME ZONE");
-            } else {
-                type.addAdditionalInformation("WITH TIMEZONE");
-            }
+            type.addAdditionalInformation("WITH TIME ZONE");
+
             return type;
         }
 
 
 
         if (getAdditionalInformation() != null
-                && (database instanceof PostgresDatabase
+                && (database instanceof AbstractPostgresDatabase
                 || database instanceof OracleDatabase
                 || database instanceof H2Database
                 || database instanceof HsqlDatabase
@@ -182,7 +180,7 @@ public class TimestampType extends DateTimeType {
             if (additionalInformation != null) {
                 String additionInformation = additionalInformation.toUpperCase(Locale.US);
                 // Normalize "TIMEZONE" to "TIME ZONE" for databases that require it
-                if ((database instanceof PostgresDatabase || database instanceof H2Database || database instanceof SybaseASADatabase || database instanceof OracleDatabase)
+                if ((database instanceof AbstractPostgresDatabase || database instanceof H2Database || database instanceof SybaseASADatabase || database instanceof OracleDatabase)
                         && additionInformation.contains("TIMEZONE")) {
                     additionalInformation = additionInformation.replace("TIMEZONE", "TIME ZONE");
                 }
@@ -213,12 +211,26 @@ public class TimestampType extends DateTimeType {
         // Firebird doesn't support TIMESTAMP(precision) syntax, so let it fall through to super
         if (getParameters().length > 0
                 && !(database instanceof SybaseASADatabase)
-                && !(database instanceof PostgresDatabase)
+                && !(database instanceof AbstractPostgresDatabase)
                 && !(database instanceof FirebirdDatabase)) {
             return type;
         }
 
         return super.toDatabaseDataType(database);
+    }
+
+    /**
+     * Returns true for lowercased MySQL-like TIMESTAMP definitions that include
+     * column attributes to preserve, while excluding plain TIMESTAMP precision
+     * forms and WITH/WITHOUT TIME ZONE aliases that should keep normal handling.
+     */
+    private boolean isNativeMySqlTimestampDefinitionWithColumnAttributes(String lowerDefinition) {
+        if (!lowerDefinition.matches("^timestamp(\\s|\\(|$).*")
+                || lowerDefinition.matches("^timestamp\\s*(\\([^)]*\\))?\\s*$")) {
+            return false;
+        }
+
+        return !lowerDefinition.matches("^timestamp\\s*(\\([^)]*\\))?\\s+(with|without)\\s+time\\s*zone$");
     }
 
     @Override

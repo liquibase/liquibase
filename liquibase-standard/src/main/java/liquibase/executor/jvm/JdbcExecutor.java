@@ -41,6 +41,8 @@ import java.util.regex.Pattern;
  */
 public class JdbcExecutor extends AbstractExecutor {
 
+    private static final Pattern DML_PATTERN = Pattern.compile("^\\s*?(SELECT\\s|INSERT\\s|UPDATE\\s|DELETE\\s|MERGE\\s)(.*)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
     public static final String SHOULD_UPDATE_ROWS_AFFECTED_SCOPE_KEY = "shouldUpdateRowsAffected";
     public static final String ROWS_AFFECTED_SCOPE_KEY = "rowsAffected";
 
@@ -163,6 +165,7 @@ public class JdbcExecutor extends AbstractExecutor {
 
             String finalSql = applyVisitors((RawParameterizedSqlStatement) sql, sqlVisitors);
 
+            logSql(finalSql);
             try (PreparedStatement pstmt = factory.create(finalSql)) {
                 setParameters(pstmt, (RawParameterizedSqlStatement) sql);
                 pstmt.execute();
@@ -239,6 +242,7 @@ public class JdbcExecutor extends AbstractExecutor {
 
             String finalSql = applyVisitors((RawParameterizedSqlStatement) sql, sqlVisitors);
 
+            logSql(finalSql);
             try (PreparedStatement pstmt = factory.create(finalSql)) {
                 setParameters(pstmt, (RawParameterizedSqlStatement) sql);
                 try (ResultSet rs = pstmt.executeQuery()) {
@@ -354,6 +358,7 @@ public class JdbcExecutor extends AbstractExecutor {
                 for (SqlListener listener : Scope.getCurrentScope().getListeners(SqlListener.class)) {
                     listener.writeSqlWillRun(sqlToExecute[0]);
                 }
+                logSql(sqlToExecute[0]);
                 return stmt.executeUpdate(sqlToExecute[0]);
             }
 
@@ -452,6 +457,15 @@ public class JdbcExecutor extends AbstractExecutor {
         }
     }
 
+    /**
+     * Logs the given SQL at the level configured by {@link SqlConfiguration#SHOW_AT_LOG_LEVEL}, the same way
+     * {@link ExecuteStatementCallback} does, so that queries and updates are visible alongside executed statements.
+     */
+    private void logSql(String sql) {
+        Level sqlLogLevel = SqlConfiguration.SHOW_AT_LOG_LEVEL.getCurrentValue();
+        Scope.getCurrentScope().getLog(JdbcExecutor.class).log(sqlLogLevel, System.lineSeparator() + sql, null);
+    }
+
     String getErrorCode(Throwable e) {
         if (e instanceof SQLException) {
             return "(" + ((SQLException) e).getErrorCode() + ") ";
@@ -480,8 +494,7 @@ public class JdbcExecutor extends AbstractExecutor {
         }
 
         private boolean isDML(String statement) {
-            Pattern dmlPattern = Pattern.compile("^\\s*?(SELECT\\s|INSERT\\s|UPDATE\\s|DELETE\\s|MERGE\\s)(.*)", Pattern.CASE_INSENSITIVE);
-            Matcher m = dmlPattern.matcher(statement);
+            Matcher m = DML_PATTERN.matcher(statement);
             if (!m.matches()) {
                 return false;
             }
@@ -588,6 +601,7 @@ public class JdbcExecutor extends AbstractExecutor {
                     throw new DatabaseException("Can only query with statements that return one sql statement");
                 }
 
+                logSql(sqlToExecute[0]);
                 try {
                     rs = stmt.executeQuery(sqlToExecute[0]);
                     ResultSet rsToUse = rs;
