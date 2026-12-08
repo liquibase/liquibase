@@ -83,7 +83,9 @@ class StrictJsonParser {
                     case 't': result.append('\t'); break
                     case 'u':
                         if (index + 4 > text.length()) throw error("Short unicode escape")
-                        result.append((char) Integer.parseInt(text.substring(index, index + 4), 16))
+                        String hex = text.substring(index, index + 4)
+                        if (!(hex ==~ /[0-9A-Fa-f]{4}/)) throw error("Invalid unicode escape")
+                        result.append((char) Integer.parseInt(hex, 16))
                         index += 4
                         break
                     default: throw error("Invalid escape")
@@ -97,6 +99,8 @@ class StrictJsonParser {
             while (!atEnd() && (int) "-+0123456789.eE".indexOf((int) text.charAt(index)) >= 0) index++
             String token = text.substring(start, index)
             if (token.isEmpty()) throw error("Expected JSON value")
+            // JSON rejects forms BigDecimal would otherwise accept, such as 1., 01 or +1
+            if (!(token ==~ /-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/)) throw error("Invalid JSON number")
             return new BigDecimal(token)
         }
 

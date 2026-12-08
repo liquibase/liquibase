@@ -155,4 +155,30 @@ class JsonChangeLogSerializerEdgeBugFixRegressionTest extends Specification {
         cleanup:
         file.delete()
     }
+    def "strict parser rejects malformed numbers and unicode escapes"() {
+        expect: "valid forms still parse"
+        StrictJsonParser.parse('{"a": 1.5}').a == 1.5
+        StrictJsonParser.parse('{"a": -12e3}').a == new BigDecimal("-12e3")
+        StrictJsonParser.parse('{"a": "\\u0041"}').a == "A"
+
+        when: "a number with a trailing dot"
+        StrictJsonParser.parse('{"a": 1.}')
+        then:
+        thrown(IllegalArgumentException)
+
+        when: "a number with a leading zero"
+        StrictJsonParser.parse('{"a": 01}')
+        then:
+        thrown(IllegalArgumentException)
+
+        when: "a number with a leading sign"
+        StrictJsonParser.parse('{"a": +1}')
+        then:
+        thrown(IllegalArgumentException)
+
+        when: "a unicode escape with a non-hex digit"
+        StrictJsonParser.parse('{"a": "\\u+041"}')
+        then:
+        thrown(IllegalArgumentException)
+    }
 }

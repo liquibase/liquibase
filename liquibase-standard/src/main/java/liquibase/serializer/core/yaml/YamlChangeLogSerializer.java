@@ -88,13 +88,10 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
                     throw new IOException("Unsupported databaseChangeLog value shape in " + changeLogFile);
                 }
             }
-            String item = yaml.dumpAsMap(Collections.singletonList(toMap(changeSet))).trim();
-            String indentedItem = item.lines().map(line -> "  " + line).collect(java.util.stream.Collectors.joining("\n"));
-            if (existing.trim().length() > 0) {
-                writeAtomically(changeLogFile, existing.stripTrailing() + "\n" + indentedItem + "\n");
-                return;
-            }
-            writeAtomically(changeLogFile, "databaseChangeLog:\n" + indentedItem + "\n");
+            // No textual anchor: the file has no databaseChangeLog key at all (comment-only file,
+            // other root keys, or an unusual shape). Appending a bare list item would attach it to
+            // an unrelated key or leave it without a list header, so rebuild from the parsed model.
+            writeAtomically(changeLogFile, yaml.dumpAsMap(root) + "\n");
             return;
         }
         writeAtomically(changeLogFile, yaml.dumpAsMap(root) + "\n");
@@ -107,6 +104,7 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
             lineEnd = existing.length() - 1;
         }
         int indent = 2;
+        boolean indentCaptured = false;
         int insertion = existing.length();
         int cursor = lineEnd + 1;
         while (cursor <= existing.length()) {
@@ -115,9 +113,12 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
             String stripped = line.stripLeading();
             if (!stripped.isEmpty() && !stripped.startsWith("#")) {
                 if (line.startsWith(" ") || line.startsWith("\t")) {
-                    if (stripped.startsWith("- ")) {
+                    // the first list item belongs to the root list; deeper items are nested inside
+                    // changeSet entries and must not set the indentation of the new item
+                    if (!indentCaptured && stripped.startsWith("- ")) {
                         int leading = line.length() - stripped.length();
                         indent = leading;
+                        indentCaptured = true;
                     }
                 } else {
                     insertion = cursor;

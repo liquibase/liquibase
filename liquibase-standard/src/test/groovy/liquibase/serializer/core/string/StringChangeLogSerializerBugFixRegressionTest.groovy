@@ -20,6 +20,5 @@ class StringChangeLogSerializerBugFixRegressionTest extends Specification {
 
         then:
         !(serialized =~ /,\s*(\]|\})/)
-        !(serialized =~ /,\s*(\]|\})/)
     }
 }

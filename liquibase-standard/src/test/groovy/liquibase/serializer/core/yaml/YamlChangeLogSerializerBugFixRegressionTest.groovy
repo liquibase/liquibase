@@ -168,4 +168,51 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         cleanup:
         file.delete()
     }
+    def "block append places the new changeset in the root list, not in nested changes"() {
+        given:
+        def file = File.createTempFile("yaml-nested-indent", ".yaml")
+        file.text = '''databaseChangeLog:
+  - changeSet:
+      id: existing
+      author: author
+      changes:
+        - createTable:
+            tableName: t
+'''
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 2
+        parsed.databaseChangeLog[0].changeSet.id == "existing"
+        parsed.databaseChangeLog[0].changeSet.changes.size() == 1
+        parsed.databaseChangeLog[1].changeSet.id == "new"
+
+        cleanup:
+        file.delete()
+    }
+
+    def "append to a changelog without the databaseChangeLog key rebuilds a valid document"() {
+        given:
+        def file = File.createTempFile("yaml-no-key", ".yaml")
+        file.text = fileText
+        def changeSet = new ChangeSet("new", "author", false, false, null, null, null, null)
+
+        when:
+        new YamlChangeLogSerializer().append(changeSet, file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 1
+        parsed.databaseChangeLog[0].changeSet.id == "new"
+
+        cleanup:
+        file.delete()
+
+        where:
+        fileText << ['# just a comment\n', 'metadata:\n  version: 1\n']
+    }
 }
