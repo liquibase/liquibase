@@ -7,6 +7,8 @@ import liquibase.database.core.H2Database
 import liquibase.resource.ClassLoaderResourceAccessor
 import spock.lang.Specification
 
+import java.util.regex.Pattern
+
 class CommandLineBusinessRequirementsTest extends Specification {
 
     def "missing listener class returns null"() {
@@ -35,20 +37,24 @@ class CommandLineBusinessRequirementsTest extends Specification {
     }
 
     def "banner honors the banner configuration and includes version metadata"() {
-        given:
-        def banner = new Banner()
-
-        when:
+        when: "a fresh banner is rendered with the setting enabled and disabled"
         def withBanner = Scope.child([(GlobalConfiguration.SHOW_BANNER.key): true], {
-            return banner.toString()
+            return new Banner().toString()
         } as Scope.ScopedRunnerWithReturn<String>)
         def withoutBanner = Scope.child([(GlobalConfiguration.SHOW_BANNER.key): false], {
-            return banner.toString()
+            return new Banner().toString()
         } as Scope.ScopedRunnerWithReturn<String>)
 
-        then:
+        then: "the banner art is printed only when the setting is enabled"
+        withBanner.contains("##")
+        !withoutBanner.contains("##")
+
+        and: "the startup line follows the localized resource bundle in any JVM locale"
+        def startupMessage = ResourceBundle.getBundle("liquibase/i18n/liquibase-core").getString("starting.liquibase.at.timestamp")
+        def startupRegex = startupMessage.split(/%(\d+\$)?s/).collect { Pattern.quote(it) }.join("(?s).*")
+        withoutBanner.matches("(?s).*" + startupRegex + ".*")
+
+        and: "version metadata is rendered"
         withBanner.contains("Liquibase")
-        withBanner != withoutBanner
-        withoutBanner.contains("Starting Liquibase at")
     }
 }
