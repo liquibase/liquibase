@@ -3,7 +3,6 @@ package liquibase.sqlgenerator.core;
 import liquibase.database.Database;
 import liquibase.database.core.HsqlDatabase;
 import liquibase.database.core.MySQLDatabase;
-import liquibase.database.core.MariaDBDatabase;
 import liquibase.datatype.DataTypeFactory;
 import liquibase.datatype.LiquibaseDataType;
 import liquibase.datatype.core.BooleanType;
@@ -45,10 +44,7 @@ public class AddDefaultValueGenerator extends AbstractSqlGenerator<AddDefaultVal
             LiquibaseDataType dataType = DataTypeFactory.getInstance().fromDescription(columnDataType, database);
             boolean typeMismatch = false;
             if (dataType instanceof BooleanType) {
-                boolean numericBoolean = defaultValue instanceof Number
-                        && (database instanceof MySQLDatabase || database instanceof MariaDBDatabase);
-                if (!(defaultValue instanceof Boolean) && !(defaultValue instanceof DatabaseFunction)
-                        && !numericBoolean) {
+                if (!(defaultValue instanceof Boolean) && !(defaultValue instanceof DatabaseFunction)) {
                     typeMismatch = true;
                 }
             } else if (dataType instanceof CharType) {

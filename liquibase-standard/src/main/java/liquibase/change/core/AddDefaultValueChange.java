@@ -47,9 +47,6 @@ public class AddDefaultValueChange extends AbstractChange {
 
     private String defaultValueConstraintName;
 
-    @Setter
-    private Boolean notNull;
-
     @Override
     public ValidationErrors validate(Database database) {
         ValidationErrors validate = new ValidationErrors();
@@ -183,7 +180,6 @@ public class AddDefaultValueChange extends AbstractChange {
 
         AddDefaultValueStatement statement = new AddDefaultValueStatement(getCatalogName(), getSchemaName(), getTableName(), getColumnName(), getColumnDataType(), defaultValue);
         statement.setDefaultValueConstraintName(this.getDefaultValueConstraintName());
-        statement.setNotNull(notNull);
 
         return new SqlStatement[]{
                 statement

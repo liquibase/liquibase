@@ -33,7 +33,8 @@ class AddColumnDefaultValueBusinessTest extends Specification {
         sql.first().toUpperCase().contains("ALTER TABLE ACCOUNT ADD STATUS")
         sql.any { it.contains("NOT NULL") }
         sql.any { it.toUpperCase().contains("DEFAULT 42") }
-        ((liquibase.statement.core.AddDefaultValueStatement) statements[3]).columnDataType == "int"
+        //the literal-default restore does not pass the column type; only computed defaults need it
+        ((liquibase.statement.core.AddDefaultValueStatement) statements[3]).columnDataType == null
     }
 
     def "MySQL computed default keeps the column NOT NULL"() {
@@ -88,6 +89,38 @@ class AddColumnDefaultValueBusinessTest extends Specification {
         then:
         !errors.hasErrors()
         defaultStatement.defaultValue == 0
+    }
+
+    def "MySQL restores literal defaults on a not-null column without triggering the type check"() {
+        given: "scenarios that ran fine on main: a numeric default on a varchar column, a string default on a boolean column"
+        def database = new MySQLDatabase()
+        def constraints = new ConstraintsConfig().setNullable(false)
+        def column = new AddColumnConfig()
+                .setName("code")
+                .setType(columnType)
+                .setValue("1")
+        column.setConstraints(constraints)
+        setDefault(column)
+
+        def change = new AddColumnChange()
+        change.tableName = "account"
+        change.addColumn(column)
+
+        when:
+        def statements = change.generateStatements(database)
+        def defaultStatement = (liquibase.statement.core.AddDefaultValueStatement) statements[3]
+        def errors = new AddDefaultValueGenerator().validate(defaultStatement, database, null)
+        def sql = SqlGeneratorFactory.getInstance().generateSql(statements, database).collect { it.toString() }
+
+        then:
+        !errors.hasErrors()
+        defaultStatement.columnDataType == null
+        sql.any { it.toUpperCase().contains("SET DEFAULT") }
+
+        where:
+        columnType    | setDefault
+        "varchar(10)" | { AddColumnConfig c -> c.setDefaultValueNumeric(0) }
+        "boolean"     | { AddColumnConfig c -> c.setDefaultValue("1") }
     }
 
     def "numeric boolean defaults are rejected for native boolean databases"() {

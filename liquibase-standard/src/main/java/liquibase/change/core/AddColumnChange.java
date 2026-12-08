@@ -312,8 +312,13 @@ public class AddColumnChange extends AbstractChange implements ChangeWithColumns
             change.setSchemaName(this.getSchemaName());
             change.setTableName(this.getTableName());
             change.setColumnName(column.getName());
-            change.setColumnDataType(column.getType());
-            change.setNotNull(constraints.isNullable() != null && !constraints.isNullable());
+            // Only the computed-default branch of the MySQL generator reads the column type (it
+            // rewrites the column definition via MODIFY COLUMN). Passing it for literal defaults
+            // would needlessly subject the restore statement to the type check in
+            // AddDefaultValueGenerator and reject changelogs that run fine without it.
+            if (column.getDefaultValueComputed() != null) {
+                change.setColumnDataType(column.getType());
+            }
 
             if (column.getDefaultValueDate() != null) {
                 change.setDefaultValueDate(new ISODateFormat().format(column.getDefaultValueDate()));
@@ -330,7 +335,16 @@ public class AddColumnChange extends AbstractChange implements ChangeWithColumns
             }
             change.setDefaultValueConstraintName(column.getDefaultValueConstraintName());
 
-            returnList.addAll(Arrays.asList(change.generateStatements(database)));
+            SqlStatement[] defaultValueStatements = change.generateStatements(database);
+            for (SqlStatement statement : defaultValueStatements) {
+                if (statement instanceof AddDefaultValueStatement) {
+                    //the MySQL MODIFY COLUMN restore rewrites the column definition, so it must
+                    //carry NOT NULL to keep the constraint added above
+                    ((AddDefaultValueStatement) statement).setNotNull(
+                            constraints.isNullable() != null && !constraints.isNullable());
+                }
+            }
+            returnList.addAll(Arrays.asList(defaultValueStatements));
         }
 
         return returnList;
