@@ -22,8 +22,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Collections;
-import java.util.IdentityHashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,8 +33,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ColumnAutoIncrementService {
 
-    private final Map<Database, Map<String, Map<String, Column.AutoIncrementInformation>>> autoIncrementColumnsByDatabase =
-            Collections.synchronizedMap(new IdentityHashMap<>());
+    private static final String AUTO_INCREMENT_COLUMNS_SCRATCH_KEY =
+            ColumnAutoIncrementService.class.getName() + ".byCatalogAndSchema";
 
 
     /**
@@ -48,11 +47,11 @@ public class ColumnAutoIncrementService {
      * @return Map with the sequence name and auto increment details
      */
     public Map<String, Column.AutoIncrementInformation> obtainSequencesInformation(Database database, Schema schema, DatabaseSnapshot snapshot) {
-        String cacheKey = String.valueOf(schema.getCatalogName()) + "|" + String.valueOf(schema.getName());
-        Map<String, Map<String, Column.AutoIncrementInformation>> schemaCache;
-        synchronized (autoIncrementColumnsByDatabase) {
-            schemaCache = autoIncrementColumnsByDatabase.computeIfAbsent(database, ignored -> new ConcurrentHashMap<>());
-        }
+        // The cache lives in the snapshot scratch data, so it is discarded together with the snapshot
+        // and never retains a closed database beyond its snapshot run.
+        Map<List<String>, Map<String, Column.AutoIncrementInformation>> schemaCache = getSchemaCache(snapshot);
+        // A value-based key keeps catalog and schema names separate even if they contain separators
+        List<String> cacheKey = Arrays.asList(String.valueOf(schema.getCatalogName()), String.valueOf(schema.getName()));
         Map<String, Column.AutoIncrementInformation> cached = schemaCache.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -73,17 +72,26 @@ public class ColumnAutoIncrementService {
                 Column.AutoIncrementInformation info = new Column.AutoIncrementInformation(startValue, incrementBy);
                 autoIncrementColumns.put(String.format("%s.%s.%s", schemaName, tableName, columnName), info);
             }
-            schemaCache.put(cacheKey, autoIncrementColumns);
-            snapshot.setScratchData("autoIncrementColumns", autoIncrementColumns);
         } catch (DatabaseException e) {
-            schemaCache.put(cacheKey, autoIncrementColumns);
             Scope.getCurrentScope().getLog(getClass()).info("Could not read identity information", e);
         } catch (LiquibaseException e) {
             Scope.getCurrentScope().getLog(getClass()).fine(e.getMessage());
             schemaCache.put(cacheKey, autoIncrementColumns);
             return autoIncrementColumns;
         }
+        schemaCache.put(cacheKey, autoIncrementColumns);
         return autoIncrementColumns;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<List<String>, Map<String, Column.AutoIncrementInformation>> getSchemaCache(DatabaseSnapshot snapshot) {
+        Map<List<String>, Map<String, Column.AutoIncrementInformation>> cache =
+                (Map<List<String>, Map<String, Column.AutoIncrementInformation>>) snapshot.getScratchData(AUTO_INCREMENT_COLUMNS_SCRATCH_KEY);
+        if (cache == null) {
+            cache = new ConcurrentHashMap<>();
+            snapshot.setScratchData(AUTO_INCREMENT_COLUMNS_SCRATCH_KEY, cache);
+        }
+        return cache;
     }
 
     private String getQueryForDatabaseAndSchema(Database database, Schema schema) throws LiquibaseException {

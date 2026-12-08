@@ -445,8 +445,10 @@ public class JdbcDatabaseSnapshot extends DatabaseSnapshot {
             @Override
             public boolean bulkContainsSchema(String schemaKey) {
                 String catalogs = getAllCatalogsStringScratchData();
+                // the cache keys are normalized with Locale.US; this comparison must use the same
+                // locale so that, for example, a Turkish default locale does not break the match
                 return catalogs != null && schemaKey != null
-                        && catalogs.contains("'" + schemaKey.toUpperCase() + "'")
+                        && catalogs.contains("'" + schemaKey.toUpperCase(Locale.US) + "'")
                         && database instanceof OracleDatabase;
             }
 

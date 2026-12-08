@@ -62,4 +62,49 @@ class SnapshotCoreBusinessRequirementsTest extends Specification {
         snapshot.referencedObjects != null
         snapshot.get(Schema.class)*.name.contains("PUBLIC")
     }
+
+    def "bulk-fetched rows stay partitioned by schema under the turkish locale"() {
+        given: "schemas INV and OTHER; the tr locale lowercases INV to a dotless i"
+        def original = Locale.default
+        Locale.setDefault(new Locale("tr"))
+        def oracle = new liquibase.database.core.OracleDatabase()
+        def extractor = new ResultSetCache.ResultSetExtractor(oracle) {
+            @Override
+            boolean bulkContainsSchema(String schemaKey) { true }
+
+            @Override
+            String getSchemaKey(CachedRow row) { row.getString("TABLE_SCHEM") }
+
+            @Override
+            protected boolean shouldBulkSelect(String schemaKey, ResultSetCache resultSetCache) { true }
+
+            @Override
+            ResultSetCache.RowData rowKeyParameters(CachedRow row) {
+                new ResultSetCache.RowData(null, row.getString("TABLE_SCHEM"), oracle, row.getString("TABLE_NAME"))
+            }
+
+            @Override
+            ResultSetCache.RowData wantedKeyParameters() {
+                new ResultSetCache.RowData(null, "INV", oracle, "T")
+            }
+
+            @Override
+            List<CachedRow> fastFetch() { [] }
+
+            @Override
+            List<CachedRow> bulkFetch() {
+                [new CachedRow([TABLE_SCHEM: "INV", TABLE_NAME: "T", MARK: "inv"]),
+                 new CachedRow([TABLE_SCHEM: "OTHER", TABLE_NAME: "T", MARK: "other"])]
+            }
+        }
+
+        when:
+        def rows = new ResultSetCache().get(extractor)
+
+        then: "only the rows of the requested schema are returned"
+        rows*.getString("MARK") == ["inv"]
+
+        cleanup:
+        Locale.setDefault(original)
+    }
 }

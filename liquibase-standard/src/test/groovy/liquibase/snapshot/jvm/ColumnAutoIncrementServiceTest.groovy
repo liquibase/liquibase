@@ -130,4 +130,40 @@ class ColumnAutoIncrementServiceTest extends Specification {
         expect:
         service.obtainSequencesInformation(new OracleDatabase(), new liquibase.structure.core.Schema("cat", "one"), snapshot).isEmpty()
     }
+
+    def "identity metadata is cached per catalog and schema only within one snapshot"() {
+        given: "catalog/schema names that would collide under a separator-joined string key"
+        def database = new MSSQLDatabase()
+        def executor = Mock(Executor)
+        Scope.getCurrentScope().getSingleton(ExecutorService).setExecutor("jdbc", database, executor)
+        def service = new ColumnAutoIncrementService()
+        def firstSnapshot = stubbedSnapshot()
+        def secondSnapshot = stubbedSnapshot()
+
+        when: "the same schema is requested twice and a colliding key pair is requested once"
+        def first = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one|two"), firstSnapshot)
+        def repeated = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one|two"), firstSnapshot)
+        def colliding = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat|one", "two"), firstSnapshot)
+        def nextSnapshot = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one|two"), secondSnapshot)
+
+        then: "each schema is queried once per snapshot, and the colliding pair is a separate entry"
+        3 * executor.queryForList(_) >> { liquibase.statement.core.RawParameterizedSqlStatement stmt ->
+            def matcher = stmt.sql =~ /object_schema_name\(object_id\) = '([^']*)'/
+            String schemaName = matcher[0][1]
+            [[SCHEMA_NAME: schemaName, TABLE_NAME: "t", COLUMN_NAME: "c",
+              START_VALUE: (long) schemaName.length(), INCREMENT_BY: 1L]]
+        }
+        first["one|two.t.c"].startWith == BigInteger.valueOf(7)
+        repeated.is(first)
+        colliding["two.t.c"] != null
+        !nextSnapshot.is(first)
+    }
+
+    private DatabaseSnapshot stubbedSnapshot() {
+        def scratch = [:]
+        Stub(DatabaseSnapshot) {
+            getScratchData(_) >> { String key -> scratch[key] }
+            setScratchData(_, _) >> { String key, Object value -> scratch[key] = value }
+        }
+    }
 }
