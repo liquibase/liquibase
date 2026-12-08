@@ -2,6 +2,7 @@ package liquibase.parser.core
 
 import liquibase.changelog.ChangeLogParameters
 import liquibase.database.core.H2Database
+import liquibase.exception.UnknownChangelogFormatException
 import liquibase.parser.ChangeLogParserFactory
 import liquibase.resource.ClassLoaderResourceAccessor
 import spock.lang.Specification
@@ -37,6 +38,6 @@ class ParserMatrixBusinessRequirementsTest extends Specification {
         ChangeLogParserFactory.getInstance().getParser("unknown.txt", new ClassLoaderResourceAccessor())
 
         then:
-        thrown(Exception)
+        thrown(UnknownChangelogFormatException)
     }
 }
