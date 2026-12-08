@@ -91,7 +91,7 @@ public class Catalog extends AbstractDatabaseObject {
 
     @Override
     public int hashCode() {
-        return (getName() != null) ? getName().toUpperCase().hashCode() : 0;
+        return (getName() != null) ? getName().hashCode() : 0;
     }
 
     @Override

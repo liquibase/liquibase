@@ -240,15 +240,11 @@ public class UniqueConstraint extends AbstractDatabaseObject {
     @Override
 	public int hashCode() {
 		Relation relation = this.getRelation();
-		String name = this.getName();
 		String columnNames = getColumnNames();
 
 		int result = 0;
 		if (relation != null) {
 			result = relation.hashCode();
-		}
-		if (name != null) {
-            result = (31 * result) + name.toUpperCase().hashCode();
 		}
 		if (columnNames != null) {
             result = (31 * result) + columnNames.toUpperCase(java.util.Locale.ROOT).hashCode();

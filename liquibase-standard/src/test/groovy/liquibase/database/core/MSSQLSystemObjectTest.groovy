@@ -6,7 +6,7 @@ import liquibase.structure.core.View
 import spock.lang.Specification
 import spock.lang.Unroll
 
-class MSSQLSystemObjectCoverageTest extends Specification {
+class MSSQLSystemObjectTest extends Specification {
 
     def database = new MSSQLDatabase()
 
@@ -36,11 +36,12 @@ class MSSQLSystemObjectCoverageTest extends Specification {
         database.isSystemObject(view)
     }
 
-    def "table without a schema is classified by the parent implementation"() {
+    def "case-sensitive servers do not treat a user SYS schema as system"() {
         given:
-        def table = new Table("cat", null, "my_table")
+        def caseSensitive = Spy(MSSQLDatabase) { isCaseSensitive() >> true }
+        def table = new Table("cat", "SYS", "my_table")
 
         expect:
-        !database.isSystemObject(table)
+        !caseSensitive.isSystemObject(table)
     }
 }
