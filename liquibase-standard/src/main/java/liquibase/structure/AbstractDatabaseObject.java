@@ -6,14 +6,13 @@ import liquibase.parser.core.ParsedNode;
 import liquibase.parser.core.ParsedNodeException;
 import liquibase.resource.ResourceAccessor;
 import liquibase.serializer.LiquibaseSerializable;
+import liquibase.serializer.TypedValueNotation;
 import liquibase.structure.core.Column;
 import liquibase.structure.core.Schema;
-import liquibase.util.ISODateFormat;
 import liquibase.util.ObjectUtil;
 import liquibase.util.StringUtil;
 
 import java.util.*;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -28,8 +27,11 @@ import java.util.regex.Pattern;
 public abstract class AbstractDatabaseObject implements DatabaseObject {
 
     private final Map<String, Object> attributes = new HashMap<>();
-    private static final String CURLY_BRACKET_REGEX = "(.*)!\\{(.*)\\}";
-    public static final Pattern CURLY_BRACKET_PATTERN = Pattern.compile(CURLY_BRACKET_REGEX);
+    /**
+     * @deprecated use {@link TypedValueNotation#PATTERN}, which also checks the named type.
+     */
+    @Deprecated
+    public static final Pattern CURLY_BRACKET_PATTERN = TypedValueNotation.PATTERN;
 
     private String snapshotId;
 
@@ -198,23 +200,7 @@ public abstract class AbstractDatabaseObject implements DatabaseObject {
             } else {
                 Object childValue = child.getValue();
                 if ((childValue instanceof String)) {
-                    Matcher matcher = CURLY_BRACKET_PATTERN.matcher((String) childValue);
-                    if (matcher.matches()) {
-                        String stringValue = matcher.group(1);
-                        try {
-                            Class<?> aClass = Class.forName(matcher.group(2));
-                            if (Date.class.isAssignableFrom(aClass)) {
-                                Date date = new ISODateFormat().parse(stringValue);
-                                childValue = aClass.getConstructor(long.class).newInstance(date.getTime());
-                            } else if (Enum.class.isAssignableFrom(aClass)) {
-                                childValue = Enum.valueOf((Class<? extends Enum>) aClass, stringValue);
-                            } else {
-                                childValue = aClass.getConstructor(String.class).newInstance(stringValue);
-                            }
-                        } catch (Exception e) {
-                            throw new UnexpectedLiquibaseException(e);
-                        }
-                    }
+                    childValue = TypedValueNotation.read((String) childValue);
                 }
 
                 this.attributes.put(name, childValue);
