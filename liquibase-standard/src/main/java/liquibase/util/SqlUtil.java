@@ -197,7 +197,9 @@ public abstract class SqlUtil {
                 return value;
             } else if (liquibaseDataType instanceof BlobType || typeId == Types.BLOB) {
                 if (strippedSingleQuotes) {
-                    return stringVal;
+                    //the database reports the default as a SQL literal; keep the raw value so that
+                    //objectToSql applies exactly one level of escaping when it is rendered again
+                    return stringVal.replace("''", "'");
                 } else {
                     return new DatabaseFunction(stringVal);
                 }

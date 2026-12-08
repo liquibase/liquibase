@@ -38,7 +38,7 @@ public class TimestampType extends DateTimeType {
 
             if (isNativeMySqlTimestampDefinitionWithColumnAttributes(lowerDef)) {
                 int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
-                return new DatabaseDataType(clampMySqlNativeTimestampDefinition(getRawDefinition(), maxFractionalDigits));
+                return new DatabaseDataType(clampMySqlNativeTimestampDefinition(originalDefinition, maxFractionalDigits));
             }
 
             if (lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
@@ -127,7 +127,11 @@ public class TimestampType extends DateTimeType {
         DatabaseDataType type;
         if (getParameters().length > 0 && !(database instanceof SybaseASADatabase)) {
             int fractionalDigits = 0;
-            String fractionalDigitsInput = getParameters()[0].toString();
+            Object[] parameters = getParameters();
+            // A two-parameter PostgreSQL definition carries the precision in the second parameter,
+            // mirroring DateTimeType
+            int precisionIndex = ((database instanceof AbstractPostgresDatabase) && (parameters.length == 2)) ? 1 : 0;
+            String fractionalDigitsInput = parameters[precisionIndex].toString();
             try {
                 fractionalDigits = Integer.parseInt(fractionalDigitsInput);
             } catch (NumberFormatException e) {
@@ -220,7 +224,7 @@ public class TimestampType extends DateTimeType {
 
     private String clampMySqlNativeTimestampDefinition(String definition, int maxFractionalDigits) {
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("(?i)^(timestamp)\\s*\\(([+-]?\\d+)\\)(.*)$")
+                .compile("(?i)^(timestamp)\\s*\\(\\s*([+-]?\\d+)\\s*\\)(.*)$")
                 .matcher(definition);
         if (!matcher.matches()) {
             return definition;
@@ -230,24 +234,48 @@ public class TimestampType extends DateTimeType {
             return definition;
         }
         String attributes = matcher.group(3);
-        java.util.regex.Matcher timestampFunction = java.util.regex.Pattern
-                .compile("(?i)(DEFAULT|ON UPDATE)(\\s+)CURRENT_TIMESTAMP\\s*\\(\\s*\\d+\\s*\\)")
-                .matcher(attributes);
-        StringBuffer normalizedAttributes = new StringBuffer();
-        while (timestampFunction.find()) {
-            String replacement = timestampFunction.group(1) + timestampFunction.group(2)
-                    + (maxFractionalDigits == 0
-                        ? "CURRENT_TIMESTAMP"
-                        : "CURRENT_TIMESTAMP(" + maxFractionalDigits + ")");
-            timestampFunction.appendReplacement(normalizedAttributes, replacement);
-        }
-        timestampFunction.appendTail(normalizedAttributes);
-        attributes = normalizedAttributes.toString();
 
         if (maxFractionalDigits == 0) {
-            return matcher.group(1) + attributes;
+            return matcher.group(1) + clampCurrentTimestampPrecision(attributes, maxFractionalDigits);
         }
-        return matcher.group(1) + "(" + maxFractionalDigits + ")" + attributes;
+        return matcher.group(1) + "(" + maxFractionalDigits + ")" + clampCurrentTimestampPrecision(attributes, maxFractionalDigits);
+    }
+
+    /**
+     * Rewrites {@code CURRENT_TIMESTAMP(p)} in DEFAULT and ON UPDATE attributes to the given maximum
+     * precision, leaving quoted string literals (e.g. COMMENT text) untouched.
+     */
+    private String clampCurrentTimestampPrecision(String attributes, int maxFractionalDigits) {
+        String functionReplacement = maxFractionalDigits == 0
+                ? "CURRENT_TIMESTAMP"
+                : "CURRENT_TIMESTAMP(" + maxFractionalDigits + ")";
+        java.util.regex.Pattern functionPattern = java.util.regex.Pattern
+                .compile("(?i)(DEFAULT|ON\\s+UPDATE)(\\s+)CURRENT_TIMESTAMP\\s*\\(\\s*\\d+\\s*\\)");
+        // single-quoted strings (with '' escapes) and double-quoted strings must not be rewritten
+        java.util.regex.Matcher quoted = java.util.regex.Pattern
+                .compile("'([^']|'')*'|\"([^\"]|\"\")*\"")
+                .matcher(attributes);
+        StringBuilder result = new StringBuilder();
+        int position = 0;
+        while (quoted.find()) {
+            result.append(replaceTimestampFunctions(attributes.substring(position, quoted.start()),
+                    functionPattern, functionReplacement));
+            result.append(quoted.group());
+            position = quoted.end();
+        }
+        result.append(replaceTimestampFunctions(attributes.substring(position), functionPattern, functionReplacement));
+        return result.toString();
+    }
+
+    private String replaceTimestampFunctions(String text, java.util.regex.Pattern functionPattern, String functionReplacement) {
+        java.util.regex.Matcher timestampFunction = functionPattern.matcher(text);
+        StringBuffer normalized = new StringBuffer();
+        while (timestampFunction.find()) {
+            String replacement = timestampFunction.group(1) + timestampFunction.group(2) + functionReplacement;
+            timestampFunction.appendReplacement(normalized, java.util.regex.Matcher.quoteReplacement(replacement));
+        }
+        timestampFunction.appendTail(normalized);
+        return normalized.toString();
     }
 
     /**

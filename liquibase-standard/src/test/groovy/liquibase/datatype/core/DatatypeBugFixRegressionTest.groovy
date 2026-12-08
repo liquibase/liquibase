@@ -22,6 +22,28 @@ class DatatypeBugFixRegressionTest extends Specification {
         new BlobType().objectToSql("O'Reilly", new H2Database()) == "'O''Reilly'"
     }
 
+    def "blob defaults with apostrophes replay with exactly one escape"() {
+        given: "a snapshot default as the database reports it, already SQL-escaped"
+        def database = new H2Database()
+
+        when: "the snapshot value is parsed"
+        def parsed = liquibase.util.SqlUtil.parseValue(database, "'O''Reilly'", new liquibase.structure.core.DataType("blob"))
+
+        then: "the in-memory value is the raw string"
+        parsed == "O'Reilly"
+
+        when: "a generated changelog stores the value"
+        def column = new liquibase.structure.core.Column(liquibase.structure.core.Table.class, null, null, "docs", "payload")
+        column.setType(new liquibase.structure.core.DataType("blob"))
+        column.setDefaultValue(parsed)
+        def columnConfig = new liquibase.change.ColumnConfig()
+        liquibase.diff.output.changelog.core.MissingTableChangeGenerator.setDefaultValue(columnConfig, column, database)
+
+        then: "the raw value is stored, so replay escapes it exactly once"
+        columnConfig.getDefaultValue() == "O'Reilly"
+        new BlobType().objectToSql(columnConfig.getDefaultValue(), database) == "'O''Reilly'"
+    }
+
     @Unroll
     def "non numeric #dataType precision does not crash on #database"() {
         when:
@@ -181,6 +203,61 @@ class DatatypeBugFixRegressionTest extends Specification {
 
         expect:
         type.toDatabaseDataType(database).toString() == "timestamp(6) DEFAULT CURRENT_TIMESTAMP(6)"
+    }
+
+    def "mysql native timestamp definition with leading whitespace is clamped"() {
+        given:
+        def database = new MySQLDatabase()
+        def type = new TimestampType()
+        type.finishInitialization(" timestamp(12) DEFAULT CURRENT_TIMESTAMP(12)")
+        type.addParameter(12)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp(6) DEFAULT CURRENT_TIMESTAMP(6)"
+    }
+
+    def "mysql native timestamp precision with inner whitespace is clamped"() {
+        given:
+        def database = new MySQLDatabase()
+        def type = new TimestampType()
+        type.finishInitialization("timestamp( 12 ) DEFAULT CURRENT_TIMESTAMP(12)")
+        type.addParameter(12)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp(6) DEFAULT CURRENT_TIMESTAMP(6)"
+    }
+
+    def "mysql native timestamp on update with extra spacing is clamped"() {
+        given:
+        def database = new MySQLDatabase()
+        def type = new TimestampType()
+        type.finishInitialization("timestamp(9) ON  UPDATE CURRENT_TIMESTAMP(9)")
+        type.addParameter(9)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp(6) ON  UPDATE CURRENT_TIMESTAMP(6)"
+    }
+
+    def "mysql native timestamp comment containing a default expression is not rewritten"() {
+        given:
+        def database = new MySQLDatabase()
+        def type = new TimestampType()
+        type.finishInitialization("timestamp(9) COMMENT 'DEFAULT CURRENT_TIMESTAMP(9)'")
+        type.addParameter(9)
+
+        expect:
+        type.toDatabaseDataType(database).toString() == "timestamp(6) COMMENT 'DEFAULT CURRENT_TIMESTAMP(9)'"
+    }
+
+    def "postgres two-parameter timestamp uses the second precision value"() {
+        given:
+        def type = new TimestampType()
+        type.finishInitialization("timestamp")
+        type.addParameter(19)
+        type.addParameter(3)
+
+        expect:
+        type.toDatabaseDataType(new PostgresDatabase()).toString() == "TIMESTAMP(3) WITHOUT TIME ZONE"
     }
 
     def "mysql without fractional precision support drops the precision"() {
