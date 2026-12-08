@@ -293,7 +293,8 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
             for (ChangeSet changeSet : this.changeSets) {
                 if (changeSet.getAuthor().equalsIgnoreCase(author) && changeSet.getId().equalsIgnoreCase(id) && isDbmsMatch(changeSet.getDbmsSet())) {
                     final String changesetNormalizedPath = normalizePath(changeSet.getFilePath());
-                    if (changesetNormalizedPath != null && changesetNormalizedPath.equalsIgnoreCase(normalizedPath)) {
+                    if ((changesetNormalizedPath != null && changesetNormalizedPath.equalsIgnoreCase(normalizedPath))
+                            || isEmptyStoredPathMatch(normalizedPath, changeSet)) {
                         changeSetsToReturn.add(changeSet);
                     }
                 }
@@ -1312,8 +1313,20 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
                 ranChangeSets.stream().filter(rc ->
                         rc.getId().equals(changeSet.getId()) &&
                                 rc.getAuthor().equals(changeSet.getAuthor()) &&
-                                rc.getStoredChangeLog().equals(changeSet.getFilePath())).findFirst();
+                                (rc.getStoredChangeLog().equals(changeSet.getFilePath())
+                                        || isEmptyStoredPathMatch(rc.getStoredChangeLog(), changeSet))).findFirst();
         return ranChangeSet.isPresent();
+    }
+
+    /**
+     * A changelog with an empty logicalFilePath stored its changesets under an empty path. Now that an
+     * empty logical path falls back to the physical path, keep matching those history rows so the
+     * changesets are not treated as pending again.
+     */
+    private boolean isEmptyStoredPathMatch(String storedPath, ChangeSet changeSet) {
+        return StringUtils.isEmpty(storedPath)
+                && (changeSet.getChangeLog() != null)
+                && StringUtils.isEmpty(changeSet.getChangeLog().getRawLogicalFilePath());
     }
 
     private void modifyChangeSets(ModifyChangeSets modifyChangeSets, ChangeSet changeSet) {
