@@ -118,9 +118,7 @@ class SnapshotJvmBusinessRequirementsTest extends Specification {
         name.defaultValue.toString().contains("new")
         amount.type.toString().toUpperCase().contains("DECIMAL")
         active.defaultValue.toString().toUpperCase().contains("TRUE")
-        (payload.type.toString().toUpperCase().contains("BINARY") ||
-                payload.type.toString().toUpperCase().contains("BLOB"))
-        (note.type.toString().toUpperCase().contains("CHARACTER") ||
-                note.type.toString().toUpperCase().contains("CLOB"))
+        (payload.type.typeName.toUpperCase() in ["BLOB", "BINARY LARGE OBJECT"])
+        (note.type.typeName.toUpperCase() in ["CLOB", "CHARACTER LARGE OBJECT"])
     }
 }
