@@ -1,4 +1,4 @@
-*       @filipelautert @wwillard7800
+*       @filipelautert @wwillard7800 @abrackx
 
 # Last matching pattern wins, so path rules stay below the catch-all.
 # Covers everything under .github/ that executes in CI, not just the workflow files.
