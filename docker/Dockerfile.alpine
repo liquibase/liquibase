@@ -38,8 +38,8 @@ RUN sed -i 's|^mozilla/emSign_Root_CA_-_G1\.crt$|!&|' /etc/ca-certificates.conf 
 
 WORKDIR /liquibase
 
-ARG LIQUIBASE_VERSION=5.0.4
-ARG LB_SHA256=bb08638d70dddd6af8cca6e033148576f8214b5996831b1f8864eb3528f4cfce
+ARG LIQUIBASE_VERSION=5.0.5
+ARG LB_SHA256=215cb40d13d7da1c03241efdb7fbb931d04eddbeeb4c02c538175cfe19607a60
 
 # Download, verify, extract
 RUN set -x && \
