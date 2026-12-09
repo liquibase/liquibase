@@ -113,7 +113,9 @@ jobs:
           # -b - makes a failed/partial `get` exit non-zero; plain stdin-piped sftp
           # prints the error and continues to `bye`, exiting 0 regardless. set -e then
           # stops this step, and the unconditional upload after it, on a truncated file.
-          sshpass -e sftp -b - -P "$SFTP_PORT" -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
+          # -b also injects `-oBatchMode yes`, which disables password auth and breaks
+          # sshpass. -oBatchMode=no must come before -b: ssh keeps the first value seen.
+          sshpass -e sftp -oBatchMode=no -b - -P "$SFTP_PORT" -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
           get /xml/ns/dbchangelog/index.htm index-file/index.htm
           bye
           SFTP_EOF
