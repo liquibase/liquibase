@@ -10,6 +10,65 @@ import spock.lang.Specification
 
 class DatabaseUtilsTest extends Specification {
 
+    def "PostgreSQL #operation initializes the schema when search path matches the catalog with autoCommit=#autoCommit"() {
+        given:
+        def database = new PostgresDatabase()
+        database.connection = Stub(DatabaseConnection) {
+            getAutoCommit() >> autoCommit
+            getCatalog() >> "app"
+        }
+        database.defaultSchemaName = "target"
+        def executor = Mock(Executor) {
+            updatesDatabase() >> true
+        }
+        def executorService = Scope.currentScope.getSingleton(ExecutorService)
+        executorService.setExecutor("jdbc", database, executor)
+        def setCommand = autoCommit ? "SET SEARCH_PATH" : "SET LOCAL SEARCH_PATH"
+
+        when:
+        if (operation == "initialize") {
+            DatabaseUtils.initializeDatabase(database.defaultCatalogName, database.defaultSchemaName, database)
+        } else {
+            new SqlPrecondition(sql: "select count(*) from test", expectedResult: "1").check(database, null, null, null)
+        }
+
+        then:
+        1 * executor.queryForObject({ it.sql == "SHOW SEARCH_PATH" }, String) >> "app"
+
+        then:
+        1 * executor.execute({ it.sql == "${setCommand} TO target, \"app\"" })
+
+        then:
+        (operation == "precondition" ? 1 : 0) * executor.queryForObject({ it.sql == "select count(*) from test" }, String) >> "1"
+
+        cleanup:
+        executorService.clearExecutor("jdbc", database)
+
+        where:
+        [operation, autoCommit] << [["initialize", "precondition"], [false, true]].combinations()
+    }
+
+    def "PostgreSQL skips initialization when search path already starts with the schema: #searchPath"() {
+        given:
+        def database = new PostgresDatabase()
+        def executor = Mock(Executor)
+        def executorService = Scope.currentScope.getSingleton(ExecutorService)
+        executorService.setExecutor("jdbc", database, executor)
+
+        when:
+        DatabaseUtils.initializeDatabase("app", "target", database)
+
+        then:
+        1 * executor.queryForObject({ it.sql == "SHOW SEARCH_PATH" }, String) >> searchPath
+        0 * executor._
+
+        cleanup:
+        executorService.clearExecutor("jdbc", database)
+
+        where:
+        searchPath << ["target", '"target"', "target, public", '"target", public']
+    }
+
     def "PostgreSQL #operation quotes schema #schemaName exactly once with preserveCase=#preserveCase and autoCommit=#autoCommit"() {
         given:
         def database = new PostgresDatabase()
