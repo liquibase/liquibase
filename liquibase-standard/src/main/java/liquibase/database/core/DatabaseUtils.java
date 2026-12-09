@@ -39,7 +39,7 @@ public class DatabaseUtils {
             } else if (database instanceof PostgresDatabase pgDataBase && defaultSchemaName != null) {
                 String searchPath = executor.queryForObject(new RawParameterizedSqlStatement("SHOW SEARCH_PATH"), String.class);
 
-                if (!searchPath.equals(defaultCatalogName) && !searchPath.equals(defaultSchemaName) && !searchPath.equals("\"" + defaultSchemaName + "\"") && !searchPath.startsWith(defaultSchemaName + ",") && !searchPath.startsWith("\"" + defaultSchemaName + "\",")) {
+                if (!searchPath.equals(defaultSchemaName) && !searchPath.equals("\"" + defaultSchemaName + "\"") && !searchPath.startsWith(defaultSchemaName + ",") && !searchPath.startsWith("\"" + defaultSchemaName + "\",")) {
                     // Quote embedded quotes directly here: legacy mixed-case escaping only wraps the name.
                     // Keep this search-path fix local rather than changing quoting for every database object.
                     String finalSearchPath = defaultSchemaName.contains("\"")
