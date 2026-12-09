@@ -39,8 +39,9 @@ public class SetTableRemarksGenerator extends AbstractSqlGenerator<SetTableRemar
 			if (schemaName == null) {
 				schemaName = database.getDefaultSchemaName() != null ? database.getDefaultSchemaName() : "dbo";
 			}
-			String tableName = statement.getTableName();
-			String qualifiedTableName = String.format("%s.%s", schemaName, statement.getTableName());
+			schemaName = database.escapeStringForDatabase(schemaName);
+			String tableName = database.escapeStringForDatabase(statement.getTableName());
+			String qualifiedTableName = String.format("%s.%s", schemaName, tableName);
 
 			sql = "IF EXISTS( " +
 					" SELECT extended_properties.value" +

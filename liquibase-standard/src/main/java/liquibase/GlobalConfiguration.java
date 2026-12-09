@@ -60,6 +60,7 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
     public static final ConfigurationDefinition<Boolean> ALLOW_EXECUTE_COMMAND;
     public static final ConfigurationDefinition<Boolean> ALLOW_EXTERNAL_CHANGELOG_PATHS;
     public static final ConfigurationDefinition<Boolean> ALLOW_INCLUDE_ALL_CLASSES;
+    public static final ConfigurationDefinition<String> TRUSTED_VALUE_CLASSES;
     public static final ConfigurationDefinition<Boolean> ALLOW_PARENT_DIRECTORY_REFERENCES;
     public static final ConfigurationDefinition<Boolean> ALLOW_SQL_PRECONDITION;
     public static final ConfigurationDefinition<String> SEARCH_PATH;
@@ -307,6 +308,15 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
                         "<customPrecondition> changelog elements); operators wanting to fully lock down " +
                         "changelog-controlled class loading must set both flags to false.")
                 .setDefaultValue(true)
+                .build();
+
+        TRUSTED_VALUE_CLASSES = builder.define("trustedValueClasses", String.class)
+                .setDescription("Comma-separated list of fully qualified class names (nested classes use $, as in Outer$Inner) that Liquibase may use " +
+                        "to read values written as value!{class} in snapshot files and changelogs, added to " +
+                        "the built-in set (JDK number, date, String and Boolean types, Liquibase database functions and " +
+                        "Liquibase enums). Only enum, java.lang.Number and java.util.Date subclasses can be " +
+                        "added; any other class stays rejected. Use it when a snapshot written with a " +
+                        "third-party extension fails to load because it names a type that is not accepted.")
                 .build();
 
         ALLOW_PARENT_DIRECTORY_REFERENCES = builder.define("allowParentDirectoryReferences", Boolean.class)
