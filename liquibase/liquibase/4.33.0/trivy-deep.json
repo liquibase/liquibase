@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2551f-1707-77c2-83a6-965016b29930",
-  "CreatedAt": "2026-12-08T10:07:10.59951073Z",
+  "ReportID": "01a25a46-2902-7c18-afb6-456650c477a7",
+  "CreatedAt": "2026-12-09T10:07:57.186795023Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -470,6 +470,7 @@
           },
           "References": [
             "https://access.redhat.com/security/cve/CVE-2026-68494",
+            "https://advisory.echohq.com/cve/CVE-2026-68494",
             "https://github.com/FasterXML/jackson-core",
             "https://github.com/FasterXML/jackson-core/commit/050b429804dce2a7e08f0be1b0b4c3d040fdb9cd",
             "https://github.com/FasterXML/jackson-core/commit/4cdd529749da396cc7edf6d4a2aad41d47902641",
@@ -518,6 +519,7 @@
             "amazon": 3,
             "ghsa": 3,
             "oracle-oval": 3,
+            "photon": 3,
             "redhat": 2,
             "rocky": 3
           },
@@ -535,6 +537,7 @@
             "https://access.redhat.com/errata/RHSA-2026:98493",
             "https://access.redhat.com/errata/RHSA-2026:98606",
             "https://access.redhat.com/security/cve/CVE-2026-89407",
+            "https://advisory.echohq.com/cve/CVE-2026-89407",
             "https://bugzilla.redhat.com/2519756",
             "https://bugzilla.redhat.com/2519775",
             "https://bugzilla.redhat.com/2538720",
@@ -547,6 +550,7 @@
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-89425",
             "https://errata.almalinux.org/10/ALSA-2026-98606.html",
             "https://errata.rockylinux.org/RLSA-2026:98493",
+            "https://getsafety.com/vulnerabilities/SFTY-20260922-89449/CVE-2026-89407",
             "https://github.com/FasterXML/jackson-core",
             "https://github.com/FasterXML/jackson-core/commit/731e794f62623aa0d86ced52490166be903fbb1d",
             "https://github.com/FasterXML/jackson-core/commit/e7acd64cc99bd346704423dc2bfea1ab0a08ddff",
@@ -596,6 +600,7 @@
             "amazon": 3,
             "ghsa": 3,
             "oracle-oval": 3,
+            "photon": 3,
             "redhat": 3,
             "rocky": 3,
             "ubuntu": 2
@@ -673,6 +678,7 @@
             "amazon": 3,
             "ghsa": 3,
             "oracle-oval": 3,
+            "photon": 3,
             "redhat": 3,
             "rocky": 3,
             "ubuntu": 2
@@ -747,6 +753,7 @@
             "amazon": 3,
             "ghsa": 3,
             "oracle-oval": 3,
+            "photon": 3,
             "redhat": 3,
             "rocky": 3,
             "ubuntu": 2
@@ -786,6 +793,7 @@
             "https://access.redhat.com/errata/RHSA-2026:66488",
             "https://access.redhat.com/errata/RHSA-2026:66545",
             "https://access.redhat.com/security/cve/CVE-2026-54513",
+            "https://advisory.echohq.com/cve/CVE-2026-54513",
             "https://bugzilla.redhat.com/2492010",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2492010",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2492015",
@@ -847,6 +855,7 @@
             "amazon": 3,
             "ghsa": 3,
             "oracle-oval": 3,
+            "photon": 3,
             "redhat": 3,
             "rocky": 3,
             "ubuntu": 2
@@ -920,6 +929,7 @@
           "VendorSeverity": {
             "amazon": 3,
             "ghsa": 3,
+            "photon": 3,
             "redhat": 3,
             "ubuntu": 2
           },
@@ -985,6 +995,7 @@
             "amazon": 3,
             "ghsa": 3,
             "oracle-oval": 3,
+            "photon": 3,
             "redhat": 3,
             "rocky": 3,
             "ubuntu": 2
@@ -1891,8 +1902,8 @@
             }
           },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2024:5534",
             "https://access.redhat.com/errata/RHSA-2024:6311",
-            "https://access.redhat.com/errata/RHSA-2024:6726",
             "https://access.redhat.com/security/cve/CVE-2024-6345",
             "https://bugzilla.redhat.com/2292788",
             "https://bugzilla.redhat.com/2297771",
@@ -1900,7 +1911,7 @@
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-6345",
             "https://errata.almalinux.org/8/ALSA-2024-6311.html",
-            "https://errata.rockylinux.org/RLSA-2024:6726",
+            "https://errata.rockylinux.org/RLSA-2024:5534",
             "https://github.com/advisories/GHSA-cx63-2mw6-8hw5",
             "https://github.com/pypa/setuptools",
             "https://github.com/pypa/setuptools/commit/88807c7062788254f654ea8c03427adc859321f0",
@@ -1974,8 +1985,8 @@
             }
           },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2024:5534",
             "https://access.redhat.com/errata/RHSA-2024:6311",
-            "https://access.redhat.com/errata/RHSA-2024:6726",
             "https://access.redhat.com/security/cve/CVE-2024-6345",
             "https://bugzilla.redhat.com/2292788",
             "https://bugzilla.redhat.com/2297771",
@@ -1983,7 +1994,7 @@
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-6345",
             "https://errata.almalinux.org/8/ALSA-2024-6311.html",
-            "https://errata.rockylinux.org/RLSA-2024:6726",
+            "https://errata.rockylinux.org/RLSA-2024:5534",
             "https://github.com/advisories/GHSA-cx63-2mw6-8hw5",
             "https://github.com/pypa/setuptools",
             "https://github.com/pypa/setuptools/commit/88807c7062788254f654ea8c03427adc859321f0",
@@ -2057,8 +2068,8 @@
             }
           },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2024:5534",
             "https://access.redhat.com/errata/RHSA-2024:6311",
-            "https://access.redhat.com/errata/RHSA-2024:6726",
             "https://access.redhat.com/security/cve/CVE-2024-6345",
             "https://bugzilla.redhat.com/2292788",
             "https://bugzilla.redhat.com/2297771",
@@ -2066,7 +2077,7 @@
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-6345",
             "https://errata.almalinux.org/8/ALSA-2024-6311.html",
-            "https://errata.rockylinux.org/RLSA-2024:6726",
+            "https://errata.rockylinux.org/RLSA-2024:5534",
             "https://github.com/advisories/GHSA-cx63-2mw6-8hw5",
             "https://github.com/pypa/setuptools",
             "https://github.com/pypa/setuptools/commit/88807c7062788254f654ea8c03427adc859321f0",
@@ -3082,6 +3093,7 @@
             }
           },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2024:2159",
             "https://access.redhat.com/errata/RHSA-2024:2987",
             "https://access.redhat.com/security/cve/CVE-2023-43804",
             "https://bugzilla.redhat.com/2158559",
@@ -3089,19 +3101,11 @@
             "https://bugzilla.redhat.com/2242493",
             "https://bugzilla.redhat.com/2249755",
             "https://bugzilla.redhat.com/2257854",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2158559",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2240059",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2242493",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2249755",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2257854",
             "https://creativecommons.org/licenses/by/4.0/",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-40897",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-48560",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-48565",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2023-43804",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-22195",
             "https://errata.almalinux.org/8/ALSA-2024-2987.html",
-            "https://errata.rockylinux.org/RLSA-2024:2987",
+            "https://errata.rockylinux.org/RLSA-2024:2159",
             "https://github.com/pypa/advisory-database/tree/main/vulns/urllib3/PYSEC-2023-192.yaml",
             "https://github.com/urllib3/urllib3",
             "https://github.com/urllib3/urllib3/commit/01220354d389cd05474713f8c982d05c9b17aafb",
@@ -3186,6 +3190,7 @@
             }
           },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2024:2159",
             "https://access.redhat.com/errata/RHSA-2024:2987",
             "https://access.redhat.com/security/cve/CVE-2023-43804",
             "https://bugzilla.redhat.com/2158559",
@@ -3193,19 +3198,11 @@
             "https://bugzilla.redhat.com/2242493",
             "https://bugzilla.redhat.com/2249755",
             "https://bugzilla.redhat.com/2257854",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2158559",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2240059",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2242493",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2249755",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2257854",
             "https://creativecommons.org/licenses/by/4.0/",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-40897",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-48560",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-48565",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2023-43804",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-22195",
             "https://errata.almalinux.org/8/ALSA-2024-2987.html",
-            "https://errata.rockylinux.org/RLSA-2024:2987",
+            "https://errata.rockylinux.org/RLSA-2024:2159",
             "https://github.com/pypa/advisory-database/tree/main/vulns/urllib3/PYSEC-2023-192.yaml",
             "https://github.com/urllib3/urllib3",
             "https://github.com/urllib3/urllib3/commit/01220354d389cd05474713f8c982d05c9b17aafb",
@@ -3290,6 +3287,7 @@
             }
           },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2024:2159",
             "https://access.redhat.com/errata/RHSA-2024:2987",
             "https://access.redhat.com/security/cve/CVE-2023-43804",
             "https://bugzilla.redhat.com/2158559",
@@ -3297,19 +3295,11 @@
             "https://bugzilla.redhat.com/2242493",
             "https://bugzilla.redhat.com/2249755",
             "https://bugzilla.redhat.com/2257854",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2158559",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2240059",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2242493",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2249755",
-            "https://bugzilla.redhat.com/show_bug.cgi?id=2257854",
             "https://creativecommons.org/licenses/by/4.0/",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-40897",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-48560",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-48565",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2023-43804",
-            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2024-22195",
             "https://errata.almalinux.org/8/ALSA-2024-2987.html",
-            "https://errata.rockylinux.org/RLSA-2024:2987",
+            "https://errata.rockylinux.org/RLSA-2024:2159",
             "https://github.com/pypa/advisory-database/tree/main/vulns/urllib3/PYSEC-2023-192.yaml",
             "https://github.com/urllib3/urllib3",
             "https://github.com/urllib3/urllib3/commit/01220354d389cd05474713f8c982d05c9b17aafb",
