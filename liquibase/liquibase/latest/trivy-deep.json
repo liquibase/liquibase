@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a259a1-f650-764a-95a6-db5d06b2bb77",
-  "CreatedAt": "2026-12-09T07:08:36.304413459Z",
+  "ReportID": "01a25bb4-61af-7c98-b7b1-4b76ac1e1660",
+  "CreatedAt": "2026-12-09T16:47:57.871826585Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -16,10 +16,10 @@
         {
           "Name": "com.h2database:h2",
           "Identifier": {
-            "PURL": "pkg:maven/com.h2database/h2@2.4.240",
-            "UID": "80efe96e3013b2c"
+            "PURL": "pkg:maven/com.h2database/h2@2.5.252",
+            "UID": "3306f5e544b87f1d"
           },
-          "Version": "2.4.240",
+          "Version": "2.5.252",
           "FilePath": "internal-jars/lib/h2.jar",
           "AnalyzedBy": "jar"
         },
@@ -66,10 +66,10 @@
         {
           "Name": "org.apache.commons:commons-lang3",
           "Identifier": {
-            "PURL": "pkg:maven/org.apache.commons/commons-lang3@3.20.0",
-            "UID": "17c4230168b511c9"
+            "PURL": "pkg:maven/org.apache.commons/commons-lang3@3.22.0",
+            "UID": "bfdad23704497cbd"
           },
-          "Version": "3.20.0",
+          "Version": "3.22.0",
           "FilePath": "internal-jars/lib/commons-lang3.jar",
           "AnalyzedBy": "jar"
         },
@@ -86,20 +86,20 @@
         {
           "Name": "org.liquibase:liquibase-core",
           "Identifier": {
-            "PURL": "pkg:maven/org.liquibase/liquibase-core@5.0.4",
-            "UID": "f317dc20d85f9864"
+            "PURL": "pkg:maven/org.liquibase/liquibase-core@5.0.5",
+            "UID": "4cdfb750b4e5a0ac"
           },
-          "Version": "5.0.4",
+          "Version": "5.0.5",
           "FilePath": "internal-jars/lib/liquibase-core.jar",
           "AnalyzedBy": "jar"
         },
         {
           "Name": "org.yaml:snakeyaml",
           "Identifier": {
-            "PURL": "pkg:maven/org.yaml/snakeyaml@2.6",
-            "UID": "ccf7cbc3eccd5024"
+            "PURL": "pkg:maven/org.yaml/snakeyaml@2.7",
+            "UID": "54bf89add2822dd8"
           },
-          "Version": "2.6",
+          "Version": "2.7",
           "FilePath": "internal-jars/lib/snakeyaml.jar",
           "AnalyzedBy": "jar"
         }
