@@ -8,6 +8,7 @@ import liquibase.exception.DatabaseException
 import liquibase.exception.PreconditionErrorException
 import liquibase.executor.Executor
 import liquibase.executor.ExecutorService
+import liquibase.executor.LoggingExecutor
 import liquibase.parser.core.ParsedNodeException
 import liquibase.sdk.supplier.resource.ResourceSupplier
 import spock.lang.Shared
@@ -24,7 +25,9 @@ class SqlPreconditionTest extends Specification {
         def database = new PostgresDatabase()
         database.connection = connection
         database.defaultSchemaName = "precheck_schema"
-        def executor = Mock(Executor)
+        def executor = Mock(Executor) {
+            updatesDatabase() >> true
+        }
         def executorService = Scope.currentScope.getSingleton(ExecutorService)
         executorService.setExecutor("jdbc", database, executor)
         def precondition = new SqlPrecondition(sql: "select count(*) from test;", expectedResult: "1")
@@ -54,7 +57,9 @@ class SqlPreconditionTest extends Specification {
         given:
         def database = new PostgresDatabase()
         database.defaultSchemaName = "precheck_schema"
-        def executor = Mock(Executor)
+        def executor = Mock(Executor) {
+            updatesDatabase() >> true
+        }
         def executorService = Scope.currentScope.getSingleton(ExecutorService)
         executorService.setExecutor("jdbc", database, executor)
         def failure = new DatabaseException("Cannot read search path")
@@ -73,6 +78,29 @@ class SqlPreconditionTest extends Specification {
         executorService.clearExecutor("jdbc", database)
     }
 
+    def "check does not initialize the PostgreSQL schema or emit SQL with a LoggingExecutor"() {
+        given:
+        def database = new PostgresDatabase()
+        database.defaultSchemaName = "precheck_schema"
+        def readExecutor = Mock(Executor)
+        def output = new StringWriter()
+        def executor = new LoggingExecutor(readExecutor, output, database)
+        def executorService = Scope.currentScope.getSingleton(ExecutorService)
+        executorService.setExecutor("jdbc", database, executor)
+        def precondition = new SqlPrecondition(sql: "select 1;", expectedResult: "1")
+
+        when:
+        precondition.check(database, null, null, null)
+
+        then:
+        1 * readExecutor.queryForObject({ it.sql == "select 1" }, String) >> "1"
+        0 * readExecutor._
+        output.toString() == ""
+
+        cleanup:
+        executorService.clearExecutor("jdbc", database)
+    }
+
     def "check does not initialize a schema for #database"() {
         given:
         def executor = Mock(Executor)
@@ -84,6 +112,7 @@ class SqlPreconditionTest extends Specification {
         precondition.check(database, null, null, null)
 
         then:
+        _ * executor.updatesDatabase() >> true
         1 * executor.queryForObject({ it.sql == "select 1" }, String) >> "1"
         0 * executor._
 
