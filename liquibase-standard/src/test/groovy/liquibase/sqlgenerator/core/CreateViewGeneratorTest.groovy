@@ -8,6 +8,7 @@ import liquibase.sqlgenerator.SqlGeneratorFactory
 import liquibase.statement.core.CreateViewStatement
 import liquibase.Scope
 import spock.lang.Specification
+import spock.lang.Unroll
 
 class CreateViewGeneratorTest extends Specification {
 
@@ -120,6 +121,29 @@ class CreateViewGeneratorTest extends Specification {
         then:
         sql.length == 1
         sql[0].toString() == fullDefinition + ";"
+    }
+
+    @Unroll
+    def "mssql replaceIfExists stub escapes schema [#schemaName] and view [#viewName] for the bracket and the string literal"() {
+        when:
+        def statement = new CreateViewStatement(null, schemaName, viewName, "SELECT 1 AS one", true)
+        def sql = new CreateViewGenerator().generateSql(statement, new MSSQLDatabase(), null)
+
+        then:
+        sql.length == 2
+        sql[0].toSql() == "IF NOT EXISTS (SELECT * FROM sys.views WHERE object_id = OBJECT_ID(N'" + expectedSchemaSpec + "[" + expectedView + "]'))\n" +
+                "    EXEC sp_executesql N'CREATE VIEW " + expectedSchemaSpec + "[" + expectedView + "] AS SELECT " +
+                "''This is a code stub which will be replaced by an Alter Statement'' as [code_stub]'"
+        sql[1].toSql().startsWith("ALTER VIEW ")
+
+        where:
+        schemaName | viewName        | expectedSchemaSpec | expectedView
+        "my_sch"   | "my_view"       | "[MY_SCH]."        | "my_view"
+        null       | "my_view"       | ""                 | "my_view"
+        "my_sch"   | "a'b"           | "[MY_SCH]."        | "a''b"
+        "my_sch"   | "a]b"           | "[MY_SCH]."        | "a]]b"
+        "s'c]h"    | "my_view"       | "[S''C]]H]."       | "my_view"
+        "my_sch"   | "v]'));DROP--'" | "[MY_SCH]."        | "v]]''));DROP--''"
     }
 
 }
