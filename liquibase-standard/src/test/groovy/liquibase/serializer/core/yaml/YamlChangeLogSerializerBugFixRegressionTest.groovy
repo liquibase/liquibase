@@ -215,4 +215,25 @@ class YamlChangeLogSerializerBugFixRegressionTest extends Specification {
         where:
         fileText << ['# just a comment\n', 'metadata:\n  version: 1\n']
     }
+    def "append after write keeps the document parseable with both changesets"() {
+        given: "a changelog produced by write(), whose list items sit at column 0"
+        def file = File.createTempFile("yaml-write-append", ".yaml")
+        def serializer = new YamlChangeLogSerializer()
+        def existing = new ChangeSet("existing", "author", false, false, null, null, null, null)
+        file.withOutputStream { out ->
+            serializer.write([existing], out)
+        }
+
+        when:
+        serializer.append(new ChangeSet("new", "author", false, false, null, null, null, null), file)
+        def parsed = new org.yaml.snakeyaml.Yaml().load(file.text)
+
+        then:
+        parsed.databaseChangeLog.size() == 2
+        parsed.databaseChangeLog[0].changeSet.id == "existing"
+        parsed.databaseChangeLog[1].changeSet.id == "new"
+
+        cleanup:
+        file.delete()
+    }
 }

@@ -107,7 +107,7 @@ public class StringChangeLogSerializer implements ChangeLogSerializer {
                 returnString.append(indent(indent)).append(object.toString()).append(",\n");
             }
         }
-        returnString = new StringBuilder(returnString.toString().replaceFirst(",\s*$", ""));
+        returnString = new StringBuilder(returnString.toString().replaceFirst(",$", ""));
         returnString.append(indent(indent - 1)).append("]");
 
         return returnString.toString();
@@ -127,7 +127,7 @@ public class StringChangeLogSerializer implements ChangeLogSerializer {
                 returnString.append(indent(indent)).append(object.toString()).append(",\n");
             }
         }
-        returnString = new StringBuilder(returnString.toString().replaceFirst(",\s*$", ""));
+        returnString = new StringBuilder(returnString.toString().replaceFirst(",$", ""));
         returnString.append(indent(indent - 1)).append("]");
 
         return returnString.toString();
@@ -149,7 +149,7 @@ public class StringChangeLogSerializer implements ChangeLogSerializer {
                 .append("\",\n");
         }
         return String.format("%s%s}",
-            returnString.toString().replaceFirst(",\s*$", ""),
+            returnString.toString().replaceFirst(",$", ""),
             indent(indent - 1)
         );
     }

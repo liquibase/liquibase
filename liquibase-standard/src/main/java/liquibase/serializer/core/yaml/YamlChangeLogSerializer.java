@@ -112,15 +112,16 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
             String line = existing.substring(cursor, nextLine < 0 ? existing.length() : nextLine);
             String stripped = line.stripLeading();
             if (!stripped.isEmpty() && !stripped.startsWith("#")) {
-                if (line.startsWith(" ") || line.startsWith("\t")) {
-                    // the first list item belongs to the root list; deeper items are nested inside
-                    // changeSet entries and must not set the indentation of the new item
-                    if (!indentCaptured && stripped.startsWith("- ")) {
+                // a block list item belongs to the root list even at column 0 (that is what
+                // write() produces); deeper items are nested inside changeSet entries and must
+                // not set the indentation of the new item
+                if (stripped.startsWith("- ")) {
+                    if (!indentCaptured) {
                         int leading = line.length() - stripped.length();
                         indent = leading;
                         indentCaptured = true;
                     }
-                } else {
+                } else if (!line.startsWith(" ") && !line.startsWith("\t")) {
                     insertion = cursor;
                     break;
                 }
