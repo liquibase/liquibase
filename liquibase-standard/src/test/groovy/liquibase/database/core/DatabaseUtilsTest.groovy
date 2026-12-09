@@ -54,6 +54,7 @@ class DatabaseUtilsTest extends Specification {
                 [
                         ["precheck_schema", false, "precheck_schema"],
                         ["precheck_schema", true, '"precheck_schema"'],
+                        ["PrecheckSchema", false, '"PrecheckSchema"'],
                         ["PrecheckSchema", true, '"PrecheckSchema"'],
                         ["precheck@schema", false, '"precheck@schema"'],
                         ["precheck-schema", false, '"precheck-schema"'],

@@ -40,8 +40,11 @@ public class DatabaseUtils {
                 String searchPath = executor.queryForObject(new RawParameterizedSqlStatement("SHOW SEARCH_PATH"), String.class);
 
                 if (!searchPath.equals(defaultCatalogName) && !searchPath.equals(defaultSchemaName) && !searchPath.equals("\"" + defaultSchemaName + "\"") && !searchPath.startsWith(defaultSchemaName + ",") && !searchPath.startsWith("\"" + defaultSchemaName + "\",")) {
-                    // Escape the raw name once, honoring preserve-case and all special identifiers.
-                    String finalSearchPath = pgDataBase.escapeObjectName(defaultSchemaName, Schema.class);
+                    // Quote embedded quotes directly here: legacy mixed-case escaping only wraps the name.
+                    // Keep this search-path fix local rather than changing quoting for every database object.
+                    String finalSearchPath = defaultSchemaName.contains("\"")
+                            ? pgDataBase.quoteObject(defaultSchemaName, Schema.class)
+                            : pgDataBase.escapeObjectName(defaultSchemaName, Schema.class);
 
                     String quotedSearchPath = null;
                     if (StringUtils.isNotEmpty(searchPath)) {
