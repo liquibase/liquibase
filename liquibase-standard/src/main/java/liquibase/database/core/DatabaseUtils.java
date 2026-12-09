@@ -45,6 +45,8 @@ public class DatabaseUtils {
                     String finalSearchPath = defaultSchemaName.contains("\"")
                             ? pgDataBase.quoteObject(defaultSchemaName, Schema.class)
                             : pgDataBase.escapeObjectName(defaultSchemaName, Schema.class);
+                    // Escape the raw name once, honoring preserve-case and all special identifiers.
+                    String finalSearchPath = pgDataBase.escapeObjectName(defaultSchemaName, Schema.class);
 
                     String quotedSearchPath = null;
                     if (StringUtils.isNotEmpty(searchPath)) {

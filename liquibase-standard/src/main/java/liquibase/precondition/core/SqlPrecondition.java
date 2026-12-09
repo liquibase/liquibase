@@ -80,6 +80,12 @@ public class SqlPrecondition extends AbstractPrecondition {
                 DatabaseUtils.initializeDatabase(database.getDefaultCatalogName(), database.getDefaultSchemaName(), database);
             }
             Object oResult = executor.queryForObject(new RawParameterizedSqlStatement(getSql().replaceFirst(";$","")), String.class);
+            if (database instanceof PostgresDatabase) {
+                // SET LOCAL SEARCH_PATH expires at transaction boundaries, which can occur
+                // before either changelog-level or changeset-level preconditions are checked.
+                DatabaseUtils.initializeDatabase(database.getDefaultCatalogName(), database.getDefaultSchemaName(), database);
+            }
+            Object oResult = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database).queryForObject(new RawParameterizedSqlStatement(getSql().replaceFirst(";$","")), String.class);
             if (oResult == null) {
                 throw new PreconditionFailedException("No rows returned from SQL Precondition", changeLog, this);
             }
