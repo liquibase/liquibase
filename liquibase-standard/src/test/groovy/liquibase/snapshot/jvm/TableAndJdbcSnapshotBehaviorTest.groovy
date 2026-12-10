@@ -1,27 +1,151 @@
 package liquibase.snapshot.jvm
 
+import java.sql.Connection
+import java.sql.DriverManager
+import java.sql.Statement
 import liquibase.CatalogAndSchema
 import liquibase.database.Database
 import liquibase.database.DatabaseFactory
+import liquibase.database.core.H2Database
+import liquibase.database.core.InformixDatabase
+import liquibase.database.core.PostgresDatabase
+import liquibase.snapshot.CachedRow
 import liquibase.snapshot.DatabaseSnapshot
 import liquibase.snapshot.SnapshotControl
 import liquibase.snapshot.SnapshotGeneratorFactory
 import liquibase.structure.core.Column
 import liquibase.structure.core.ForeignKey
+import liquibase.structure.core.ForeignKeyConstraintType
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
 import liquibase.structure.core.Sequence
-import liquibase.structure.core.ForeignKeyConstraintType
-import liquibase.structure.core.UniqueConstraint
 import liquibase.structure.core.Table
+import liquibase.structure.core.UniqueConstraint
 import liquibase.structure.core.View
 import spock.lang.Specification
+import spock.lang.Unroll
 
-import java.sql.Connection
-import java.sql.DriverManager
-import java.sql.Statement
+class TableAndJdbcSnapshotBehaviorTest extends Specification {
 
-class SnapshotJvmBusinessRequirementsTest extends Specification {
+    // ---- merged from JdbcSnapshotGeneratorBugFixRegressionTest.groovy ----
+
+
+    def "postgres quoted identifiers are unescaped, not stripped"() {
+        given:
+        def generator = new ColumnSnapshotGenerator()
+
+        expect:
+        generator.cleanNameFromDatabase('"a""b"', new PostgresDatabase()) == 'a"b'
+        generator.cleanNameFromDatabase('"plain"', new PostgresDatabase()) == "plain"
+        generator.cleanNameFromDatabase("plain", new PostgresDatabase()) == "plain"
+    }
+
+    // ---- merged from TableSnapshotGeneratorBugFixRegressionTest.groovy ----
+
+
+    def "lowercase temporary table metadata is recognized"() {
+        given:
+        def row = new CachedRow([
+                TABLE_NAME: "t",
+                TABLE_CAT: "cat",
+                TABLE_SCHEM: "schema",
+                REMARKS: null,
+                TABLESPACE_NAME: null,
+                DEFAULT_TABLESPACE: null,
+                TEMPORARY: "y",
+                DURATION: "sys\$session"
+        ])
+
+        when:
+        def table = new TableSnapshotGenerator().readTable(row, new H2Database())
+
+        then:
+        table.getAttribute("temporary", String.class) == "GLOBAL"
+        table.getAttribute("duration", String.class) == "ON COMMIT PRESERVE ROWS"
+    }
+
+    // ---- merged from JdbcSnapshotNameCoverageTest.groovy ----
+
+
+    def generator = new ColumnSnapshotGenerator()
+
+    @Unroll
+    def "clean name handles #label"() {
+        expect:
+        generator.cleanNameFromDatabase(input, database) == expected
+
+        where:
+        label                    | database            | input       | expected
+        "null"                   | new H2Database()    | null        | null
+        "whitespace"             | new H2Database()    | "  name  "  | "name"
+        "informix keeps spaces"  | new InformixDatabase() | " name " | " name "
+        "postgres quoted"        | new PostgresDatabase() | '"name"' | "name"
+        "postgres escaped quote" | new PostgresDatabase() | '"a""b"' | 'a"b'
+        "postgres unquoted"      | new PostgresDatabase() | "name"   | "name"
+        "h2 plain"               | new H2Database()    | "name"      | "name"
+    }
+
+    // ---- merged from TableSnapshotReadCoverageTest.groovy ----
+
+
+    private CachedRow row(Map overrides = [:]) {
+        def values = [
+                TABLE_NAME: "t",
+                TABLE_CAT: "cat",
+                TABLE_SCHEM: "schema",
+                REMARKS: null,
+                TABLESPACE_NAME: null,
+                DEFAULT_TABLESPACE: null,
+                TEMPORARY: null,
+                DURATION: null,
+                PARTITION_BY: null
+        ]
+        values.putAll(overrides)
+        return new CachedRow(values)
+    }
+
+    def "remarks escapes are normalized"() {
+        when:
+        def table = new TableSnapshotGenerator().readTable(row(REMARKS: "it''s"), new H2Database())
+
+        then:
+        table.remarks == "it's"
+    }
+
+    def "default tablespace flag is parsed from metadata"() {
+        when:
+        def table = new TableSnapshotGenerator().readTable(row(DEFAULT_TABLESPACE: "true"), new H2Database())
+
+        then:
+        table.isDefaultTablespace()
+    }
+
+    @Unroll
+    def "temporary #temporary with #duration gets #attribute=#value"() {
+        given:
+        def table = new TableSnapshotGenerator().readTable(row(TEMPORARY: temporary, DURATION: duration), new H2Database())
+
+        expect:
+        table.getAttribute(attribute, String.class) == value
+
+        where:
+        temporary | duration          | attribute   | value
+        "Y"       | "SYS\$TRANSACTION" | "duration"  | "ON COMMIT DELETE ROWS"
+        "y"       | "sys\$transaction" | "duration"  | "ON COMMIT DELETE ROWS"
+        "Y"       | "SYS\$SESSION"     | "duration"  | "ON COMMIT PRESERVE ROWS"
+        "N"       | null               | "duration"  | null
+    }
+
+    def "postgres partition metadata is preserved"() {
+        when:
+        def table = new TableSnapshotGenerator().readTable(row(PARTITION_BY: "RANGE (created_at)"), new PostgresDatabase())
+
+        then:
+        table.partitionBy == "RANGE (created_at)"
+    }
+
+    // ---- merged from SnapshotJvmBusinessRequirementsTest.groovy ----
+
 
     private Database database
     private String url
