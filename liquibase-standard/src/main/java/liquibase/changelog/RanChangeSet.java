@@ -251,8 +251,19 @@ public class RanChangeSet {
     public boolean isSameAs(ChangeSet changeSet) {
         return this.getId().equalsIgnoreCase(changeSet.getId())
                 && this.getAuthor().equalsIgnoreCase(changeSet.getAuthor())
-                && isSamePath(changeSet.getFilePath());
+                && (isSamePath(changeSet.getFilePath()) || isEmptyStoredPathOf(changeSet));
 
+    }
+
+    /**
+     * A changelog with an empty logicalFilePath stored its changesets under an empty path. Now that an
+     * empty logical path falls back to the physical path, keep matching those history rows so the
+     * changesets are not treated as pending again.
+     */
+    private boolean isEmptyStoredPathOf(ChangeSet changeSet) {
+        return org.apache.commons.lang3.StringUtils.isEmpty(this.getStoredChangeLog())
+                && (changeSet.getChangeLog() != null)
+                && org.apache.commons.lang3.StringUtils.isEmpty(changeSet.getChangeLog().getRawLogicalFilePath());
     }
 
     /**
