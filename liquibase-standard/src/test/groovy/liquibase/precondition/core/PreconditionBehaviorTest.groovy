@@ -69,7 +69,7 @@ class PreconditionBehaviorTest extends Specification {
     def setup() {
         setup_s2()
         setup_s3()
-        def url = "jdbc:h2:mem:container-${UUID.randomUUID()};DB_CLOSE_DELAY=-1"
+        def url = "jdbc:h2:mem:container-${UUID.randomUUID()}
         database = DatabaseFactory.getInstance().openDatabase(url, "sa", "",
                 null, null, null, null, new ClassLoaderResourceAccessor())
         changeLog = new DatabaseChangeLog("precondition.xml")
@@ -145,7 +145,7 @@ class PreconditionBehaviorTest extends Specification {
     private String url_s2
 
     private void setup_s2() {
-        url_s2 = "jdbc:h2:mem:precondition-${UUID.randomUUID()};DB_CLOSE_DELAY=-1"
+        url_s2 = "jdbc:h2:mem:precondition-${UUID.randomUUID()}
         database_s2 = DatabaseFactory.getInstance().openDatabase(url_s2, "sa", "",
                 null, null, null, null, new ClassLoaderResourceAccessor())
         changeLog = new DatabaseChangeLog("precondition.xml")
@@ -282,7 +282,8 @@ class PreconditionBehaviorTest extends Specification {
     }
 
     private void cleanup_s3() {
-        connection_s3.close()
+        try { database_s3?.close() } catch (Exception ignored) {}
+        try { connection_s3?.close() } catch (Exception ignored) {}
     }
 
     def "column exists fast check accepts an existing column"() {
