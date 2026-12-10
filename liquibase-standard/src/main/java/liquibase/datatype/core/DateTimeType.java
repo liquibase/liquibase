@@ -132,7 +132,11 @@ public class DateTimeType extends LiquibaseDataType {
             }
 
             Object[] params = getParameters();
-            Integer precision = Integer.valueOf(params[0].toString());
+            String precisionValue = params[0].toString();
+            if (!precisionValue.matches("[+-]?\\d+")) {
+                return new DatabaseDataType(getName(), params);
+            }
+            Integer precision = Integer.valueOf(precisionValue);
             if (precision > 6) {
                 Scope.getCurrentScope().getLog(getClass()).warning(
                         "MySQL does not support a timestamp precision"

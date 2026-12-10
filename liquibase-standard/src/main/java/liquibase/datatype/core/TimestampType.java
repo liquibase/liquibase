@@ -10,7 +10,6 @@ import liquibase.database.core.*;
 import liquibase.datatype.DataTypeInfo;
 import liquibase.datatype.DatabaseDataType;
 import liquibase.datatype.LiquibaseDataType;
-import liquibase.exception.DatabaseIncapableOfOperation;
 import liquibase.util.StringUtil;
 import liquibase.util.grammar.ParseException;
 
@@ -30,42 +29,16 @@ public class TimestampType extends DateTimeType {
     @Override
     public DatabaseDataType toDatabaseDataType(Database database) {
         String originalDefinition = StringUtil.trimToEmpty(getRawDefinition());
-        // If a fractional precision is given, check is the DBMS supports the length
-        if (getParameters().length > 0) {
-            Integer desiredLength = null;
-            try {
-                desiredLength = Integer.parseInt(String.valueOf(getParameters()[0]));
-            } catch (NumberFormatException e) {
-                // That is ok, we won't touch the parameter in this case.
-            }
-
-            if (desiredLength != null) {
-                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
-                if (maxFractionalDigits < desiredLength) {
-                    throw new DatabaseIncapableOfOperation(
-                            String.format(
-                                    "Using a TIMESTAMP data type with a fractional precision of %d", desiredLength
-                            ),
-                            String.format(
-                                    "A timestamp datatype with %d fractional digits was requested, but %s " +
-                                            "only supports %d digits.",
-                                    desiredLength,
-                                    database.getDatabaseProductName(),
-                                    maxFractionalDigits
-                            ),
-                            database
-                    );
-                }
-            }
-        }
-
+        // Quoted identifiers (e.g. "timestamptz" from a snapshot) must not hide aliases.
+        String checkDefinition = originalDefinition.replaceFirst("^[\\[\"`']+", "").replaceFirst("[\\]\"`']+$", "");
         if (database instanceof MySQLDatabase) {
             // MySQL uses plain TIMESTAMP which automatically converts to/from UTC
             // All timestamp types (with or without timezone) map to TIMESTAMP
-            String lowerDef = originalDefinition.toLowerCase(Locale.US);
+            String lowerDef = checkDefinition.toLowerCase(Locale.US);
 
             if (isNativeMySqlTimestampDefinitionWithColumnAttributes(lowerDef)) {
-                return new DatabaseDataType(getRawDefinition());
+                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
+                return new DatabaseDataType(clampMySqlNativeTimestampDefinition(originalDefinition, maxFractionalDigits));
             }
 
             if (lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
@@ -75,8 +48,20 @@ public class TimestampType extends DateTimeType {
                     || lowerDef.startsWith("timestamp with time zone")
                     || lowerDef.startsWith("timestamp with timezone")
                     || lowerDef.startsWith("timestamp")) {
-                // Return TIMESTAMP with parameters if present
+                // Return TIMESTAMP with parameters if present, clamped to the MySQL maximum
                 Object[] parameters = getParameters();
+                if (parameters.length > 0 && parameters[0].toString().matches("[+-]?\\d+")) {
+                    int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
+                    int precision = Integer.parseInt(parameters[0].toString());
+                    if (maxFractionalDigits == 0) {
+                        parameters = new Object[0];
+                    } else if (precision > maxFractionalDigits) {
+                        Scope.getCurrentScope().getLog(getClass()).warning(
+                                "MySQL does not support a timestamp precision of '" + precision
+                                        + "' - resetting to the maximum of '" + maxFractionalDigits + "'");
+                        parameters = new Object[]{maxFractionalDigits};
+                    }
+                }
                 return new DatabaseDataType("timestamp", parameters);
             }
 
@@ -88,12 +73,12 @@ public class TimestampType extends DateTimeType {
             return super.toDatabaseDataType(database);
         }
         if (database instanceof MSSQLDatabase) {
-            if (Boolean.TRUE.equals(!GlobalConfiguration.CONVERT_DATA_TYPES.getCurrentValue())
-                    && originalDefinition.toLowerCase(Locale.US).startsWith("timestamp")) {
+            if (!Boolean.TRUE.equals(GlobalConfiguration.CONVERT_DATA_TYPES.getCurrentValue())
+                    && checkDefinition.toLowerCase(Locale.US).startsWith("timestamp")) {
                 return new DatabaseDataType(database.escapeDataTypeName("timestamp"));
             }
             Object[] parameters = getParameters();
-            if (parameters.length >= 1) {
+            if (parameters.length >= 1 && parameters[0].toString().matches("[+-]?\\d+")) {
                 final int paramValue = Integer.parseInt(parameters[0].toString());
                 // If the scale for datetime2 is the database default anyway, omit it.
                 // If the scale is 8, omit it since it's not a valid value for datetime2
@@ -113,6 +98,16 @@ public class TimestampType extends DateTimeType {
             if ((parameters != null) && (parameters.length > 1)) {
                 parameters = new Object[] {parameters[1]};
             }
+            if ((parameters != null) && (parameters.length > 0) && parameters[0].toString().matches("[+-]?\\d+")) {
+                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
+                int precision = Integer.parseInt(parameters[0].toString());
+                if (precision > maxFractionalDigits) {
+                    Scope.getCurrentScope().getLog(getClass()).warning(
+                            "DB2 does not support a timestamp precision of '" + precision
+                                    + "' - resetting to the maximum of '" + maxFractionalDigits + "'");
+                    parameters = new Object[]{maxFractionalDigits};
+                }
+            }
             return new DatabaseDataType(database.escapeDataTypeName("timestamp"), parameters);
         }
 
@@ -123,7 +118,7 @@ public class TimestampType extends DateTimeType {
          */
 
         // Check if this is a timezone-aware timestamp specification
-        String lowerDef = originalDefinition.toLowerCase(Locale.US);
+        String lowerDef = checkDefinition.toLowerCase(Locale.US);
         boolean isTimezoneAware = lowerDef.startsWith("java.sql.types.timestamp_with_timezone")
                 || lowerDef.startsWith("timestamptz")
                 || lowerDef.contains(" with time zone")
@@ -132,7 +127,11 @@ public class TimestampType extends DateTimeType {
         DatabaseDataType type;
         if (getParameters().length > 0 && !(database instanceof SybaseASADatabase)) {
             int fractionalDigits = 0;
-            String fractionalDigitsInput = getParameters()[0].toString();
+            Object[] parameters = getParameters();
+            // A two-parameter PostgreSQL definition carries the precision in the second parameter,
+            // mirroring DateTimeType
+            int precisionIndex = ((database instanceof AbstractPostgresDatabase) && (parameters.length == 2)) ? 1 : 0;
+            String fractionalDigitsInput = parameters[precisionIndex].toString();
             try {
                 fractionalDigits = Integer.parseInt(fractionalDigitsInput);
             } catch (NumberFormatException e) {
@@ -211,12 +210,72 @@ public class TimestampType extends DateTimeType {
         // Firebird doesn't support TIMESTAMP(precision) syntax, so let it fall through to super
         if (getParameters().length > 0
                 && !(database instanceof SybaseASADatabase)
-                && !(database instanceof AbstractPostgresDatabase)
                 && !(database instanceof FirebirdDatabase)) {
+            if (database instanceof AbstractPostgresDatabase) {
+                // PostgreSQL needs an explicit time zone clause; forward the clamped precision
+                // instead of letting DateTimeType re-read the original parameter.
+                type.addAdditionalInformation("WITHOUT TIME ZONE");
+            }
             return type;
         }
 
         return super.toDatabaseDataType(database);
+    }
+
+    private String clampMySqlNativeTimestampDefinition(String definition, int maxFractionalDigits) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("(?i)^(timestamp)\\s*\\(\\s*([+-]?\\d+)\\s*\\)(.*)$")
+                .matcher(definition);
+        if (!matcher.matches()) {
+            return definition;
+        }
+        int precision = Integer.parseInt(matcher.group(2));
+        if (precision <= maxFractionalDigits) {
+            return definition;
+        }
+        String attributes = matcher.group(3);
+
+        if (maxFractionalDigits == 0) {
+            return matcher.group(1) + clampCurrentTimestampPrecision(attributes, maxFractionalDigits);
+        }
+        return matcher.group(1) + "(" + maxFractionalDigits + ")" + clampCurrentTimestampPrecision(attributes, maxFractionalDigits);
+    }
+
+    /**
+     * Rewrites {@code CURRENT_TIMESTAMP(p)} in DEFAULT and ON UPDATE attributes to the given maximum
+     * precision, leaving quoted string literals (e.g. COMMENT text) untouched.
+     */
+    private String clampCurrentTimestampPrecision(String attributes, int maxFractionalDigits) {
+        String functionReplacement = maxFractionalDigits == 0
+                ? "CURRENT_TIMESTAMP"
+                : "CURRENT_TIMESTAMP(" + maxFractionalDigits + ")";
+        java.util.regex.Pattern functionPattern = java.util.regex.Pattern
+                .compile("(?i)(DEFAULT|ON\\s+UPDATE)(\\s+)CURRENT_TIMESTAMP\\s*\\(\\s*\\d+\\s*\\)");
+        // single-quoted strings (with '' escapes) and double-quoted strings must not be rewritten
+        java.util.regex.Matcher quoted = java.util.regex.Pattern
+                .compile("'([^']|'')*'|\"([^\"]|\"\")*\"")
+                .matcher(attributes);
+        StringBuilder result = new StringBuilder();
+        int position = 0;
+        while (quoted.find()) {
+            result.append(replaceTimestampFunctions(attributes.substring(position, quoted.start()),
+                    functionPattern, functionReplacement));
+            result.append(quoted.group());
+            position = quoted.end();
+        }
+        result.append(replaceTimestampFunctions(attributes.substring(position), functionPattern, functionReplacement));
+        return result.toString();
+    }
+
+    private String replaceTimestampFunctions(String text, java.util.regex.Pattern functionPattern, String functionReplacement) {
+        java.util.regex.Matcher timestampFunction = functionPattern.matcher(text);
+        StringBuffer normalized = new StringBuffer();
+        while (timestampFunction.find()) {
+            String replacement = timestampFunction.group(1) + timestampFunction.group(2) + functionReplacement;
+            timestampFunction.appendReplacement(normalized, java.util.regex.Matcher.quoteReplacement(replacement));
+        }
+        timestampFunction.appendTail(normalized);
+        return normalized.toString();
     }
 
     /**
