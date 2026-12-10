@@ -18,6 +18,7 @@ import liquibase.statement.DatabaseFunction;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.Column;
 import liquibase.structure.core.PrimaryKey;
+import liquibase.structure.core.Schema;
 import liquibase.structure.core.Table;
 import liquibase.util.StringUtil;
 import liquibase.structure.core.UniqueConstraint;
@@ -114,6 +115,7 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
     @Override
     public Change[] fixMissing(DatabaseObject missingObject, DiffOutputControl control, Database referenceDatabase, Database comparisonDatabase, ChangeGeneratorChain chain) {
         Table missingTable = (Table) missingObject;
+        Schema schema = missingTable.getSchema();
 
         PrimaryKey primaryKey = missingTable.getPrimaryKey();
         List<String> pkColumnList = ((primaryKey != null) ? primaryKey.getColumnNamesAsList() : null);
@@ -121,11 +123,11 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
 
         CreateTableChange change = createCreateTableChange();
         change.setTableName(missingTable.getName());
-        if (control.getIncludeCatalog()) {
-            change.setCatalogName(missingTable.getSchema().getCatalogName());
+        if (control.getIncludeCatalog() && (schema != null)) {
+            change.setCatalogName(schema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setSchemaName(missingTable.getSchema().getName());
+        if (control.getIncludeSchema() && (schema != null)) {
+            change.setSchemaName(schema.getName());
         }
         if (missingTable.getRemarks() != null) {
             change.setRemarks(missingTable.getRemarks());
@@ -235,10 +237,10 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
                 BigInteger incrementBy = autoIncrementInfo.getIncrementBy();
                 String generationType = autoIncrementInfo.getGenerationType();
                 Boolean defaultOnNull = autoIncrementInfo.getDefaultOnNull();
-                if (!startWith.equals(BigInteger.ONE)) {
+                if ((startWith != null) && !BigInteger.ONE.equals(startWith)) {
                     columnConfig.setStartWith(startWith);
                 }
-                if (!incrementBy.equals(BigInteger.ONE)) {
+                if ((incrementBy != null) && !BigInteger.ONE.equals(incrementBy)) {
                     columnConfig.setIncrementBy(incrementBy);
                 }
                 if (StringUtil.isNotEmpty(generationType)) {
