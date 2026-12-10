@@ -595,6 +595,16 @@ public class StringUtil {
                 out.append("&#");
                 out.append(Integer.toString(c, 10));
                 out.append(';');
+            } else if (c == '&') {
+                out.append("&amp;");
+            } else if (c == '<') {
+                out.append("&lt;");
+            } else if (c == '>') {
+                out.append("&gt;");
+            } else if (c == '"') {
+                out.append("&quot;");
+            } else if (c == '\'') {
+                out.append("&#39;");
             } else {
                 out.append(c);
             }
@@ -750,6 +760,9 @@ public class StringUtil {
         if (string == null) {
             return null;
         }
+        if (maxLength < 3) {
+            throw new IllegalArgumentException("maxLength must be at least 3: " + maxLength);
+        }
         if (string.length() > maxLength) {
             return string.substring(0, maxLength - 3) + "...";
         }
@@ -792,10 +805,6 @@ public class StringUtil {
         }
 
         int length = string.length();
-        if (length == 1) {
-            return string;
-        }
-
         StringBuilder outString = new StringBuilder(length);
         char[] charString = string.toCharArray();
         for (int i = 0; i < charString.length; i++) {
@@ -1167,6 +1176,9 @@ public class StringUtil {
      * chunkSize, the resultant list will contain only a single entry.
      */
     public static List<String> splitToChunks(String input, int chunkSize) {
+        if (chunkSize <= 0) {
+            throw new IllegalArgumentException("chunkSize must be greater than zero: " + chunkSize);
+        }
         int length = input.length();
         if (length < chunkSize) {
             return Collections.singletonList(input);
