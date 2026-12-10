@@ -69,7 +69,7 @@ class PreconditionBehaviorTest extends Specification {
     def setup() {
         setup_s2()
         setup_s3()
-        def url = "jdbc:h2:mem:container-${UUID.randomUUID()}
+        def url = "jdbc:h2:mem:container-${UUID.randomUUID()}"
         database = DatabaseFactory.getInstance().openDatabase(url, "sa", "",
                 null, null, null, null, new ClassLoaderResourceAccessor())
         changeLog = new DatabaseChangeLog("precondition.xml")
@@ -145,7 +145,7 @@ class PreconditionBehaviorTest extends Specification {
     private String url_s2
 
     private void setup_s2() {
-        url_s2 = "jdbc:h2:mem:precondition-${UUID.randomUUID()}
+        url_s2 = "jdbc:h2:mem:precondition-${UUID.randomUUID()}"
         database_s2 = DatabaseFactory.getInstance().openDatabase(url_s2, "sa", "",
                 null, null, null, null, new ClassLoaderResourceAccessor())
         changeLog = new DatabaseChangeLog("precondition.xml")
