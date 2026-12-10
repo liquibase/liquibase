@@ -1,0 +1,104 @@
+{
+  "SchemaVersion": 2,
+  "CreatedAt": "2026-12-10T10:08:45Z",
+  "ArtifactName": "liquibase/liquibase:5.0.5",
+  "ArtifactType": "container_image",
+  "Scanner": {
+    "Name": "Liquibase Runtime Check",
+    "Version": "1.0.0",
+    "List": {
+      "Path": "scripts/vulnerability-scanning/distrusted-certs.txt",
+      "Sha256": "caebf18e3e139f1047fdfe2ea3b48b6f341a6d690fce90af8950ba342e02f464",
+      "Entries": 20
+    }
+  },
+  "Runtimes": [
+    {
+      "Path": "/opt/java/openjdk",
+      "Vendor": "Eclipse Adoptium",
+      "Version": "21.0.13.1",
+      "RuntimeVersion": "21.0.13.1+2-LTS",
+      "ImplementorVersion": "Temurin-21.0.13.1+2",
+      "VersionDate": "2026-11-17",
+      "ImageType": "JRE",
+      "FeatureVersion": 21,
+      "TrustStore": {
+        "Path": "/opt/java/openjdk/lib/security/cacerts",
+        "Source": "bundled"
+      },
+      "BlockedCerts": {
+        "Path": "/opt/java/openjdk/lib/security/blocked.certs",
+        "Count": 86
+      }
+    }
+  ],
+  "TrustStores": [
+    {
+      "Path": "/etc/ssl/certs/ca-certificates.crt",
+      "Kind": "ca-bundle",
+      "Format": "PEM",
+      "Certificates": 112,
+      "Distrusted": [],
+      "UsedBy": []
+    },
+    {
+      "Path": "/opt/java/openjdk/lib/security/cacerts",
+      "Kind": "java-cacerts",
+      "Format": "PKCS12",
+      "Certificates": 117,
+      "Distrusted": [
+        {
+          "Sha256": "40:F6:AF:03:46:A9:9A:A1:CD:1D:55:5A:4E:9C:CE:62:C7:F9:63:46:03:EE:40:66:15:83:3D:C8:C8:D0:03:67",
+          "Name": "emSign Root CA - G1",
+          "Cve": "CVE-2026-114820"
+        }
+      ],
+      "UsedBy": [
+        "/opt/java/openjdk"
+      ]
+    }
+  ],
+  "Results": [
+    {
+      "Target": "/etc/ssl/certs/ca-certificates.crt",
+      "Class": "custom",
+      "Type": "ca-bundle",
+      "Vulnerabilities": []
+    },
+    {
+      "Target": "/opt/java/openjdk/lib/security/cacerts",
+      "Class": "custom",
+      "Type": "java-cacerts",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-114820",
+          "PkgName": "java-cacerts",
+          "PkgIdentifier": {
+            "PURL": "pkg:generic/java-cacerts"
+          },
+          "InstalledVersion": "21.0.13.1+2-LTS",
+          "Severity": "CRITICAL",
+          "Title": "Distrusted root CA in /opt/java/openjdk/lib/security/cacerts: emSign Root CA - G1",
+          "Description": "/opt/java/openjdk/lib/security/cacerts, the trust store of Eclipse Adoptium 21.0.13.1 at /opt/java/openjdk, trusts 1 root certificate(s) distrusted for CVE-2026-114820: emSign Root CA - G1 (SHA-256 40:F6:AF:03:46:A9:9A:A1:CD:1D:55:5A:4E:9C:CE:62:C7:F9:63:46:03:EE:40:66:15:83:3D:C8:C8:D0:03:67). Remove them from the trust store, or move to a runtime or ca-certificates release that no longer ships them.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-114820",
+          "DataSource": {
+            "ID": "liquibase-distrusted-certs",
+            "Name": "build-logic distrusted-certs.txt",
+            "URL": "https://github.com/liquibase/build-logic/blob/main/scripts/vulnerability-scanning/distrusted-certs.txt"
+          },
+          "CVSS": {
+            "distrusted-certs": {
+              "V3Score": 9.1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Target": "/opt/java/openjdk/lib/security/blocked.certs",
+      "Class": "custom",
+      "Type": "java-blocked-certs",
+      "Vulnerabilities": []
+    }
+  ]
+}
