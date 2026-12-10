@@ -107,8 +107,23 @@ public class SQLFileChange extends AbstractSQLChange {
         return getResource().openInputStream();
     }
 
+    private boolean hasChangelogAnchor() {
+        return (getChangeSet() != null) && (getChangeSet().getChangeLog() != null);
+    }
+
+    private String externalPathErrorMessage(String externalForm) {
+        return "<sqlFile path='" + path + "'> uses " + externalForm +
+                ", but liquibase.allowExternalChangelogPaths=false. The path was NOT " +
+                "resolved. Either restructure the changelog to use a relative path under " +
+                "the configured ResourceAccessor search path, set " +
+                "relativeToChangelogFile=true on the sqlFile to anchor the path to the " +
+                "parent changelog file, or set liquibase.allowExternalChangelogPaths=true " +
+                "to allow this path form again.";
+    }
+
     private Resource getResource() throws IOException {
         boolean relative = Boolean.TRUE.equals(isRelativeToChangelogFile());
+        boolean anchored = relative && hasChangelogAnchor();
         // CWE-22 defence-in-depth: even if validate() did not run (or its error was somehow
         // bypassed), reject classpath: / absolute paths here at the actual load site when
         // the embedder has opted out via liquibase.allowExternalChangelogPaths=false.
@@ -118,11 +133,19 @@ public class SQLFileChange extends AbstractSQLChange {
             throw new IOException(e.getMessage(), e);
         }
         ResourceAccessor resourceAccessor = Scope.getCurrentScope().getResourceAccessor();
-        if (relative) {
+        if (anchored) {
             return resourceAccessor.get(getChangeSet().getChangeLog().getPhysicalFilePath()).resolveSibling(path);
-        } else {
-            return resourceAccessor.getExisting(path);
         }
+        if (relative) {
+            // A detached relative SQLFile has no changelog anchor; the search-root fallback must
+            // not bypass the external-path gate.
+            String externalForm = DatabaseChangeLog.detectExternalChangelogPathForm(path);
+            if ((externalForm != null)
+                    && !Boolean.TRUE.equals(GlobalConfiguration.ALLOW_EXTERNAL_CHANGELOG_PATHS.getCurrentValue())) {
+                throw new IOException(externalPathErrorMessage(externalForm));
+            }
+        }
+        return resourceAccessor.getExisting(path);
     }
 
     @Override
@@ -140,16 +163,11 @@ public class SQLFileChange extends AbstractSQLChange {
             // "sqlFile not found" warning produced by the IOException catch below. Runtime
             // defence-in-depth lives in getResource() itself.
             boolean relative = Boolean.TRUE.equals(isRelativeToChangelogFile());
+            boolean anchored = relative && hasChangelogAnchor();
             String externalForm = DatabaseChangeLog.detectExternalChangelogPathForm(path);
-            if (externalForm != null && !relative
+            if (externalForm != null && (!relative || !anchored)
                     && !Boolean.TRUE.equals(GlobalConfiguration.ALLOW_EXTERNAL_CHANGELOG_PATHS.getCurrentValue())) {
-                validationErrors.addError("<sqlFile path='" + path + "'> uses " + externalForm +
-                        ", but liquibase.allowExternalChangelogPaths=false. The path was NOT " +
-                        "resolved. Either restructure the changelog to use a relative path under " +
-                        "the configured ResourceAccessor search path, set " +
-                        "relativeToChangelogFile=true on the sqlFile to anchor the path to the " +
-                        "parent changelog file, or set liquibase.allowExternalChangelogPaths=true " +
-                        "to allow this path form again.");
+                validationErrors.addError(externalPathErrorMessage(externalForm));
                 return validationErrors;
             }
             try {

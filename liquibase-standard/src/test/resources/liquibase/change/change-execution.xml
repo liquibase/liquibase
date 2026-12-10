@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="create" author="change">
+        <createTable tableName="CHANGE_ACCOUNT"><column name="id" type="int"/><column name="name" type="varchar(20)"/></createTable>
+    </changeSet>
+    <changeSet id="default" author="change">
+        <addDefaultValue tableName="CHANGE_ACCOUNT" columnName="name" defaultValue="unknown"/>
+    </changeSet>
+    <changeSet id="type" author="change">
+        <modifyDataType tableName="CHANGE_ACCOUNT" columnName="name" newDataType="varchar(100)"/>
+    </changeSet>
+    <changeSet id="view" author="change">
+        <createView viewName="ACTIVE_CHANGE">SELECT id FROM CHANGE_ACCOUNT</createView>
+    </changeSet>
+    <changeSet id="sequence" author="change">
+        <createSequence sequenceName="CHANGE_SEQ" startValue="1"/>
+    </changeSet>
+    <changeSet id="rename" author="change">
+        <renameTable oldTableName="CHANGE_ACCOUNT" newTableName="CHANGE_ACCOUNT_RENAMED"/>
+    </changeSet>
+</databaseChangeLog>
