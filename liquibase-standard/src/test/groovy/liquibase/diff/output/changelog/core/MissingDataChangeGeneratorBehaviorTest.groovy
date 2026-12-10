@@ -1,5 +1,12 @@
 package liquibase.diff.output.changelog.core
 
+import java.sql.Connection
+import java.sql.ResultSet
+import java.sql.ResultSetMetaData
+import java.sql.Statement
+import liquibase.change.core.InsertDataChange
+import liquibase.database.core.H2Database
+import liquibase.database.core.InformixDatabase
 import liquibase.database.core.MockDatabase
 import liquibase.database.jvm.JdbcConnection
 import liquibase.diff.output.DiffOutputControl
@@ -10,12 +17,195 @@ import liquibase.structure.core.Data
 import liquibase.structure.core.Table
 import spock.lang.Specification
 
-import java.sql.Connection
-import java.sql.ResultSet
-import java.sql.ResultSetMetaData
-import java.sql.Statement
+class MissingDataChangeGeneratorBehaviorTest extends Specification {
 
-class MissingDataChangeGeneratorTest extends Specification {
+    // ---- merged from MissingDataChangeGeneratorBugFixRegressionTest.groovy ----
+
+
+    def "column filtering rejects both include and exclude filters"() {
+        given:
+        def metadata = Mock(ResultSetMetaData) {
+            getColumnCount() >> 2
+            getColumnName(1) >> "id"
+            getColumnName(2) >> "name"
+        }
+        def resultSet = Mock(ResultSet) { getMetaData() >> metadata }
+        def method = MissingDataChangeGenerator.getDeclaredMethod("identifyColumnNames",
+                ResultSet, String, String, boolean)
+        method.setAccessible(true)
+
+        when:
+        try {
+            method.invoke(new MissingDataChangeGenerator(), resultSet, "column:id", "column:id", true)
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw e.cause
+        }
+
+        then:
+        def error = thrown(IllegalArgumentException)
+        error.message.contains("excludeObjects")
+    }
+
+    // ---- merged from MissingDataInformixBinaryBugFixRegressionTest.groovy ----
+
+
+    def "informix binary values stay as values, not computed placeholders"() {
+        given:
+        def table = new Table("cat", "schema", "t")
+        def data = new Data().setTable(table)
+        def metadata = Mock(ResultSetMetaData) {
+            getColumnCount() >> 1
+            getColumnName(1) >> "payload"
+        }
+        def resultSet = Mock(ResultSet) {
+            getMetaData() >> metadata
+            next() >>> [true, false]
+            getObject(1) >> "A".bytes
+        }
+        def statement = Mock(Statement) { executeQuery(_) >> resultSet }
+        def connection = Mock(JdbcConnection) { createStatement(_, _) >> statement }
+        def database = Mock(InformixDatabase) {
+            getConnection() >> connection
+            isLiquibaseObject(_) >> false
+            escapeTableName(_, _, "t") >> "t"
+            isCaseSensitive() >> true
+        }
+
+        when:
+        def changes = new MissingDataChangeGenerator().fixMissing(data, new DiffOutputControl(),
+                database, database, null)
+
+        then:
+        changes.length == 1
+        def column = ((InsertDataChange) changes[0]).columns[0]
+        column.value == "A"
+        column.valueComputed == null
+    }
+
+    def "informix binary containing NUL uses the unsupported marker"() {
+        given:
+        def table = new Table("cat", "schema", "t")
+        def data = new Data().setTable(table)
+        def metadata = Mock(ResultSetMetaData) {
+            getColumnCount() >> 1
+            getColumnName(1) >> "payload"
+        }
+        def resultSet = Mock(ResultSet) {
+            getMetaData() >> metadata
+            next() >>> [true, false]
+            getObject(1) >> ([0x00] as byte[])
+        }
+        def statement = Mock(Statement) { executeQuery(_) >> resultSet }
+        def connection = Mock(JdbcConnection) { createStatement(_, _) >> statement }
+        def database = Mock(InformixDatabase) {
+            getConnection() >> connection
+            isLiquibaseObject(_) >> false
+            escapeTableName(_, _, "t") >> "t"
+            isCaseSensitive() >> true
+        }
+
+        when:
+        def changes = new MissingDataChangeGenerator().fixMissing(data, new DiffOutputControl(),
+                database, database, null)
+        def column = ((InsertDataChange) changes[0]).columns[0]
+
+        then:
+        column.valueComputed != null
+    }
+
+    def "informix non-utf8 binary uses the unsupported marker"() {
+        given:
+        def table = new Table("cat", "schema", "t")
+        def data = new Data().setTable(table)
+        def metadata = Mock(ResultSetMetaData) {
+            getColumnCount() >> 1
+            getColumnName(1) >> "payload"
+        }
+        def resultSet = Mock(ResultSet) {
+            getMetaData() >> metadata
+            next() >>> [true, false]
+            getObject(1) >> ([0xFF] as byte[])
+        }
+        def statement = Mock(Statement) { executeQuery(_) >> resultSet }
+        def connection = Mock(JdbcConnection) { createStatement(_, _) >> statement }
+        def database = Mock(InformixDatabase) {
+            getConnection() >> connection
+            isLiquibaseObject(_) >> false
+            escapeTableName(_, _, "t") >> "t"
+            isCaseSensitive() >> true
+        }
+
+        when:
+        def changes = new MissingDataChangeGenerator().fixMissing(data, new DiffOutputControl(),
+                database, database, null)
+        def column = ((InsertDataChange) changes[0]).columns[0]
+
+        then:
+        column.valueComputed != null
+    }
+
+    // ---- merged from MissingDataBinaryCoverageTest.groovy ----
+
+
+    private InsertDataChange generate(Object cellValue, def database) {
+        def table = new Table("cat", "schema", "t")
+        def metadata = Mock(ResultSetMetaData) {
+            getColumnCount() >> 1
+            getColumnName(1) >> "payload"
+        }
+        def resultSet = Mock(ResultSet) {
+            getMetaData() >> metadata
+            next() >>> [true, false]
+            getObject(1) >> cellValue
+        }
+        def statement = Mock(Statement) { executeQuery(_) >> resultSet }
+        def connection = Mock(JdbcConnection) { createStatement(_, _) >> statement }
+        database.getConnection() >> connection
+        database.isLiquibaseObject(_) >> false
+        database.escapeTableName(_, _, "t") >> "t"
+        database.isCaseSensitive() >> true
+
+        def changes = new MissingDataChangeGenerator().fixMissing(new Data().setTable(table),
+                new DiffOutputControl(), database, database, null)
+        return (InsertDataChange) changes[0]
+    }
+
+    def "non-informix binary values use the unsupported placeholder"() {
+        given:
+        def database = Mock(H2Database)
+
+        when:
+        def column = generate("A".bytes, database).columns[0]
+
+        then:
+        column.valueComputed != null
+    }
+
+    def "null cells become null values"() {
+        given:
+        def database = Mock(H2Database)
+
+        when:
+        def column = generate(null, database).columns[0]
+
+        then:
+        column.value == null
+    }
+
+    def "informix binary remains a literal"() {
+        given:
+        def database = Mock(InformixDatabase)
+
+        when:
+        def column = generate("A".bytes, database).columns[0]
+
+        then:
+        column.value == "A"
+        column.valueComputed == null
+    }
+
+    // ---- merged from MissingDataChangeGeneratorTest.groovy ----
+
 
     def "fixMissing escapes column names containing double quotes to prevent SQL injection"() {
         given:
@@ -215,5 +405,4 @@ class MissingDataChangeGeneratorTest extends Specification {
         def exception = thrown(liquibase.exception.UnexpectedLiquibaseException)
         exception.cause instanceof liquibase.exception.CommandExecutionException
     }
-
 }
