@@ -64,7 +64,7 @@ public class FormattedSqlChangeLogParser extends AbstractFormattedChangeLogParse
 
     @Override
     protected boolean supportsExtension(String changelogFile) {
-        return changelogFile != null && changelogFile.toLowerCase().endsWith(".sql");
+        return changelogFile != null && changelogFile.toLowerCase(java.util.Locale.ROOT).endsWith(".sql");
     }
 
     @Override
