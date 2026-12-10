@@ -353,31 +353,6 @@ class MissingObjectChangeGeneratorBehaviorTest extends Specification {
 
     // ---- merged from DiffMissingBusinessRequirementsTest.groovy ----
 
-
-    private Database source
-    private Database target
-    private ClassLoaderResourceAccessor accessor
-
-    def setup() {
-        accessor = new ClassLoaderResourceAccessor()
-        source = open("source")
-        target = open("target")
-        ddl(source, "CREATE TABLE SHARED (id INT)")
-        ddl(source, "CREATE TABLE SOURCE_ONLY (id INT, name VARCHAR(50))")
-        ddl(target, "CREATE TABLE SHARED (id INT, name VARCHAR(50))")
-        ddl(target, "CREATE TABLE TARGET_ONLY (id INT)")
-    }
-
-    def cleanup() {
-        try { source?.close() } catch (Exception ignored) {}
-        try { target?.close() } catch (Exception ignored) {}
-    }
-
-    private Database open(String name) {
-        def url = "jdbc:h2:mem:diff-${name}-${UUID.randomUUID()};DB_CLOSE_DELAY=-1"
-        return DatabaseFactory.getInstance().openDatabase(url, "sa", "", null, null, null, null, accessor)
-    }
-
     private void ddl(Database database, String sql) {
         def url = database.connection.URL
         try (Connection connection = DriverManager.getConnection(url, "sa", "");
@@ -387,6 +362,19 @@ class MissingObjectChangeGeneratorBehaviorTest extends Specification {
     }
 
     def "diff generates missing table, missing column and drop table changes"() {
+        given: "the only feature that needs live h2 databases wires them locally"
+        def accessor = new ClassLoaderResourceAccessor()
+        def source = DatabaseFactory.getInstance().openDatabase(
+                "jdbc:h2:mem:diff-source-${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", "",
+                null, null, null, null, accessor)
+        def target = DatabaseFactory.getInstance().openDatabase(
+                "jdbc:h2:mem:diff-target-${UUID.randomUUID()};DB_CLOSE_DELAY=-1", "sa", "",
+                null, null, null, null, accessor)
+        ddl(source, "CREATE TABLE SHARED (id INT)")
+        ddl(source, "CREATE TABLE SOURCE_ONLY (id INT, name VARCHAR(50))")
+        ddl(target, "CREATE TABLE SHARED (id INT, name VARCHAR(50))")
+        ddl(target, "CREATE TABLE TARGET_ONLY (id INT)")
+
         when:
         DiffResult diff = DiffGeneratorFactory.getInstance().compare(source, target, CompareControl.STANDARD)
         DiffToChangeLog generator = new DiffToChangeLog(diff, new DiffOutputControl())
@@ -396,6 +384,10 @@ class MissingObjectChangeGeneratorBehaviorTest extends Specification {
         changes.any { it instanceof CreateTableChange && it.tableName.equalsIgnoreCase("SOURCE_ONLY") }
         changes.any { it instanceof DropColumnChange && it.tableName.equalsIgnoreCase("SHARED") }
         changes.any { it instanceof DropTableChange && it.tableName.equalsIgnoreCase("TARGET_ONLY") }
+
+        cleanup:
+        try { source?.close() } catch (Exception ignored) {}
+        try { target?.close() } catch (Exception ignored) {}
     }
 
     // ---- merged from MissingPrimaryKeyCoverageTest.groovy ----

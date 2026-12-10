@@ -135,9 +135,12 @@ class MissingDataChangeGeneratorBehaviorTest extends Specification {
             isCaseSensitive() >> true
         }
 
-        when:
-        def changes = new MissingDataChangeGenerator().fixMissing(data, new DiffOutputControl(),
-                database, database, null)
+        when: "the generator decodes with the configured output encoding (pinned to UTF-8 here)"
+        def changes = liquibase.Scope.child(
+                [(liquibase.GlobalConfiguration.OUTPUT_FILE_ENCODING.key): "UTF-8"], {
+            return new MissingDataChangeGenerator().fixMissing(data, new DiffOutputControl(),
+                    database, database, null)
+        } as liquibase.Scope.ScopedRunnerWithReturn<Object[]>)
         def column = ((InsertDataChange) changes[0]).columns[0]
 
         then:
