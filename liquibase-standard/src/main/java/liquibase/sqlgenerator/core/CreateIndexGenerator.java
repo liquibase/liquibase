@@ -123,7 +123,12 @@ public class CreateIndexGenerator extends AbstractSqlGenerator<CreateIndexStatem
             buffer.append("CLUSTER ");
         }
 	    buffer.append(database.escapeTableName(statement.getTableCatalogName(), statement.getTableSchemaName(), statement.getTableName())).append("(");
-	    Iterator<AddColumnConfig> iterator = Arrays.asList(statement.getColumns()).iterator();
+	    AddColumnConfig[] statementColumns = statement.getColumns();
+	    if (statementColumns == null) {
+	        throw new liquibase.exception.UnexpectedLiquibaseException(
+	                "Create index " + statement.getIndexName() + " does not specify any columns");
+	    }
+	    Iterator<AddColumnConfig> iterator = Arrays.asList(statementColumns).iterator();
         List <AddColumnConfig> includedColumns = new LinkedList<>();
 	    if(database instanceof MSSQLDatabase) {
 	        List <AddColumnConfig> normalColumns = new LinkedList<>();
