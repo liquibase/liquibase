@@ -53,4 +53,12 @@ class PreconditionValidationTest extends Specification {
                 new ViewExistsPrecondition(viewName: "person_view"),
         ]
     }
+
+    def "SqlPrecondition validate allows empty expectedResult but not missing"() {
+        expect:
+        !new SqlPrecondition(sql: "select '' from dual", expectedResult: "").validate(null)
+                .getErrorMessages().any { it.contains("expectedResult") }
+        new SqlPrecondition(sql: "SELECT 1").validate(null)
+                .getErrorMessages().any { it.contains("expectedResult") }
+    }
 }
