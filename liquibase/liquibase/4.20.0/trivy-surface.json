@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a25f6b-bb35-7beb-983d-27cf0a016a94",
-  "CreatedAt": "2026-12-10T10:07:05.525783744Z",
+  "ReportID": "01a26492-03a0-7691-9eec-0efa77bdef78",
+  "CreatedAt": "2026-12-11T10:07:00.512432179Z",
   "ArtifactID": "sha256:b9b09af6091894a719e9ec59cef84fdc5aa14ba368f325159757368379871cd3",
   "ArtifactName": "liquibase/liquibase:4.20.0",
   "ArtifactType": "container_image",
@@ -13720,7 +13720,7 @@
             "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
           },
           "Fingerprint": "sha256:600835da945800cfa212edc57a40b1a79d23e494c320bac82a7e2110aff7cecc",
-          "Title": "The OUTPUT_CHARSET environment variable is not sanitized and is passed ...",
+          "Title": "glibc: Privilege escalation in AT_SECURE programs using OUTPUT_CHARSET environment variable",
           "Description": "The OUTPUT_CHARSET environment variable is not sanitized and is passed to AT_SECURE programs in the GNU C Library versions from 2.2 to 2.44, which may allow an attacker to pass a crafted value for the environment variable, resulting in a privilege escalation.\n\nThe attacker must have access to influence the environment on the target system to exploit this, and must also have access to execute standard setuid programs on that system.",
           "Severity": "HIGH",
           "CweIDs": [
@@ -13728,10 +13728,28 @@
             "CWE-270"
           ],
           "VendorSeverity": {
+            "amazon": 3,
+            "redhat": 3,
+            "rocky": 3,
             "ubuntu": 3
           },
+          "CVSS": {
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+              "V3Score": 7.8
+            }
+          },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2026:110819",
+            "https://access.redhat.com/security/cve/CVE-2026-136270",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2564231",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2584374",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-136270",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-84243",
+            "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
             "https://ubuntu.com/security/notices/USN-9730-1",
@@ -13877,7 +13895,7 @@
             "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
           },
           "Fingerprint": "sha256:fd4115cce9e222ce41d836a4b4cdef747b99949c03184b199379467afa7ca25c",
-          "Title": "The OUTPUT_CHARSET environment variable is not sanitized and is passed ...",
+          "Title": "glibc: Privilege escalation in AT_SECURE programs using OUTPUT_CHARSET environment variable",
           "Description": "The OUTPUT_CHARSET environment variable is not sanitized and is passed to AT_SECURE programs in the GNU C Library versions from 2.2 to 2.44, which may allow an attacker to pass a crafted value for the environment variable, resulting in a privilege escalation.\n\nThe attacker must have access to influence the environment on the target system to exploit this, and must also have access to execute standard setuid programs on that system.",
           "Severity": "HIGH",
           "CweIDs": [
@@ -13885,10 +13903,28 @@
             "CWE-270"
           ],
           "VendorSeverity": {
+            "amazon": 3,
+            "redhat": 3,
+            "rocky": 3,
             "ubuntu": 3
           },
+          "CVSS": {
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+              "V3Score": 7.8
+            }
+          },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2026:110819",
+            "https://access.redhat.com/security/cve/CVE-2026-136270",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2564231",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2584374",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-136270",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-84243",
+            "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
             "https://ubuntu.com/security/notices/USN-9730-1",
@@ -14660,7 +14696,7 @@
             "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
           },
           "Fingerprint": "sha256:475009dbdaf854d7c3bf0dcdd0fba90ae9cd9ecf5ef42438d67ac3aaf9be7568",
-          "Title": "The OUTPUT_CHARSET environment variable is not sanitized and is passed ...",
+          "Title": "glibc: Privilege escalation in AT_SECURE programs using OUTPUT_CHARSET environment variable",
           "Description": "The OUTPUT_CHARSET environment variable is not sanitized and is passed to AT_SECURE programs in the GNU C Library versions from 2.2 to 2.44, which may allow an attacker to pass a crafted value for the environment variable, resulting in a privilege escalation.\n\nThe attacker must have access to influence the environment on the target system to exploit this, and must also have access to execute standard setuid programs on that system.",
           "Severity": "HIGH",
           "CweIDs": [
@@ -14668,10 +14704,28 @@
             "CWE-270"
           ],
           "VendorSeverity": {
+            "amazon": 3,
+            "redhat": 3,
+            "rocky": 3,
             "ubuntu": 3
           },
+          "CVSS": {
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+              "V3Score": 7.8
+            }
+          },
           "References": [
+            "https://access.redhat.com/errata/RHSA-2026:110819",
+            "https://access.redhat.com/security/cve/CVE-2026-136270",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2564231",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2584374",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-136270",
+            "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-84243",
+            "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
             "https://ubuntu.com/security/notices/USN-9730-1",
@@ -16215,7 +16269,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 2,
             "bitnami": 4,
             "cbl-mariner": 2,
@@ -18591,7 +18645,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "bitnami": 3,
             "oracle-oval": 3,
@@ -18917,7 +18971,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 2,
             "bitnami": 3,
             "oracle-oval": 3,
@@ -20616,7 +20670,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "bitnami": 3,
             "oracle-oval": 3,
@@ -20969,7 +21023,7 @@
           ],
           "VendorSeverity": {
             "alma": 3,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "bitnami": 3,
             "oracle-oval": 3,

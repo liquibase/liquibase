@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a25f6b-498d-70eb-a01f-47392a32f967",
-  "CreatedAt": "2026-12-10T10:06:36.429061596Z",
+  "ReportID": "01a26491-8944-787f-883d-47eedadf377b",
+  "CreatedAt": "2026-12-11T10:06:29.188558934Z",
   "ArtifactID": "sha256:db111831c7a511840dbe0f87157db2b7ea37a3fd4bb9381a968a5f2c8eb06e8a",
   "ArtifactName": "liquibase/liquibase:4.3.4",
   "ArtifactType": "container_image",
@@ -24902,7 +24902,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "cbl-mariner": 3,
             "julia": 3,
@@ -28750,7 +28750,7 @@
           ],
           "VendorSeverity": {
             "alma": 2,
-            "amazon": 2,
+            "amazon": 3,
             "azure": 3,
             "cbl-mariner": 3,
             "julia": 3,
@@ -29762,6 +29762,7 @@
           "VendorSeverity": {
             "ghsa": 4,
             "nvd": 4,
+            "oracle-oval": 3,
             "redhat": 2,
             "ubuntu": 3
           },
@@ -29788,6 +29789,8 @@
             "https://github.com/h2database/h2database/security/advisories/GHSA-h376-j262-vhq6",
             "https://jfrog.com/blog/the-jndi-strikes-back-unauthenticated-rce-in-h2-database-console",
             "https://jfrog.com/blog/the-jndi-strikes-back-unauthenticated-rce-in-h2-database-console/",
+            "https://linux.oracle.com/cve/CVE-2021-42392.html",
+            "https://linux.oracle.com/errata/ELSA-2026-500722.html",
             "https://lists.debian.org/debian-lts-announce/2022/02/msg00017.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2021-42392",
             "https://security.netapp.com/advisory/ntap-20220119-0001",
@@ -29838,6 +29841,7 @@
           "VendorSeverity": {
             "ghsa": 4,
             "nvd": 4,
+            "oracle-oval": 3,
             "redhat": 2,
             "ubuntu": 3
           },
@@ -29864,6 +29868,8 @@
             "https://github.com/h2database/h2database/security/advisories/GHSA-h376-j262-vhq6",
             "https://jfrog.com/blog/the-jndi-strikes-back-unauthenticated-rce-in-h2-database-console",
             "https://jfrog.com/blog/the-jndi-strikes-back-unauthenticated-rce-in-h2-database-console/",
+            "https://linux.oracle.com/cve/CVE-2021-42392.html",
+            "https://linux.oracle.com/errata/ELSA-2026-500722.html",
             "https://lists.debian.org/debian-lts-announce/2022/02/msg00017.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2021-42392",
             "https://security.netapp.com/advisory/ntap-20220119-0001",
@@ -29914,6 +29920,7 @@
           "VendorSeverity": {
             "ghsa": 4,
             "nvd": 4,
+            "oracle-oval": 3,
             "redhat": 3,
             "ubuntu": 2
           },
@@ -29941,6 +29948,8 @@
             "https://github.com/h2database/h2database",
             "https://github.com/h2database/h2database/releases/tag/version-2.1.210",
             "https://github.com/h2database/h2database/security/advisories",
+            "https://linux.oracle.com/cve/CVE-2022-23221.html",
+            "https://linux.oracle.com/errata/ELSA-2026-500722.html",
             "https://lists.debian.org/debian-lts-announce/2022/02/msg00017.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2022-23221",
             "https://security.netapp.com/advisory/ntap-20230818-0011",
@@ -29991,6 +30000,7 @@
           "VendorSeverity": {
             "ghsa": 4,
             "nvd": 4,
+            "oracle-oval": 3,
             "redhat": 3,
             "ubuntu": 2
           },
@@ -30018,6 +30028,8 @@
             "https://github.com/h2database/h2database",
             "https://github.com/h2database/h2database/releases/tag/version-2.1.210",
             "https://github.com/h2database/h2database/security/advisories",
+            "https://linux.oracle.com/cve/CVE-2022-23221.html",
+            "https://linux.oracle.com/errata/ELSA-2026-500722.html",
             "https://lists.debian.org/debian-lts-announce/2022/02/msg00017.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2022-23221",
             "https://security.netapp.com/advisory/ntap-20230818-0011",
