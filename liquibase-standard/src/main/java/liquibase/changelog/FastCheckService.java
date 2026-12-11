@@ -69,7 +69,8 @@ public class FastCheckService implements SingletonObject {
      */
     private List<ChangeSet> listUnrunChangeSets(List<ChangeSetFilter> changesetFilters, Database database, DatabaseChangeLog databaseChangeLog, Contexts contexts, LabelExpression labels) throws LiquibaseException {
         ListVisitor visitor = new ListVisitor();
-        databaseChangeLog.validate(database, contexts, labels);
+        // Command validation has already reported change warnings. Keep validating here without logging them twice.
+        databaseChangeLog.validate(database, contexts, labels, false);
         if (changesetFilters == null) {
             changesetFilters = getStandardChangelogIteratorFilters(database, contexts, labels);
         }

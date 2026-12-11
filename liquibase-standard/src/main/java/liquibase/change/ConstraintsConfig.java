@@ -174,7 +174,13 @@ public class ConstraintsConfig extends AbstractLiquibaseSerializable implements 
     }
 
     /**
-     * Returns the check constraint to use on this column. Returns null if not specified
+     * Returns the configured check constraint, or null if not specified.
+     * The standard addColumn and createTable change types do not support this attribute and warn when it is specified.
+     * When liquibase.strict is true, specifying it causes a validation error instead.
+     * Warnings use the configured logger: the CLI suppresses them at its default log level; use
+     * --log-level=warning (or a more verbose level) to see them on stderr. Maven displays them as [WARNING] by default.
+     * Use the sql change type with database-specific CHECK constraint SQL, or the addCheckConstraint change type
+     * in Liquibase Secure on supported databases.
      */
     public String getCheckConstraint() {
         return checkConstraint;
