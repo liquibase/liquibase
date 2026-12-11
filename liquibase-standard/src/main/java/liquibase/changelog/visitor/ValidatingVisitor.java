@@ -154,7 +154,12 @@ public class ValidatingVisitor implements ChangeSetVisitor {
 
 
         if (shouldValidate) {
-            warnings.addAll(change.warn(database));
+            Warnings changeWarnings = change.warn(database);
+            if (changeWarnings != null) {
+                for (String message : changeWarnings.getMessages()) {
+                    warnings.addWarning("Changeset " + changeSet + ": " + message);
+                }
+            }
 
             try {
                 ValidationErrors foundErrors = change.validate(database);

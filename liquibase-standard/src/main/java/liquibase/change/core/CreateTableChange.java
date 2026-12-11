@@ -108,7 +108,8 @@ public class CreateTableChange extends AbstractChange implements ChangeWithColum
                 ConstraintsConfig constraints = column.getConstraints();
                 if (constraints != null && constraints.getCheckConstraint() != null) {
                     warnings.addWarning("constraints.checkConstraint is not supported for column '" + column.getName()
-                            + "' in createTable. Use the sql change type with database-specific CHECK constraint SQL, "
+                            + "' of table '" + getTableName() + "' in createTable. "
+                            + "Use the sql change type with database-specific CHECK constraint SQL, "
                             + "or the addCheckConstraint change type in Liquibase Secure on supported databases.");
                 }
             }

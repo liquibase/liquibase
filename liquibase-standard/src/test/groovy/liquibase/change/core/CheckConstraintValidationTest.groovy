@@ -11,16 +11,23 @@ import liquibase.change.ConstraintsConfig
 import liquibase.changelog.ChangeLogParameters
 import liquibase.changelog.ChangeSet
 import liquibase.changelog.DatabaseChangeLog
+import liquibase.changelog.visitor.ValidatingVisitor
+import liquibase.command.CommandScope
+import liquibase.command.core.helpers.DatabaseChangelogCommandStep
+import liquibase.command.core.helpers.DbUrlConnectionArgumentsCommandStep
 import liquibase.database.core.H2Database
 import liquibase.database.core.MySQLDatabase
 import liquibase.database.core.PostgresDatabase
 import liquibase.database.jvm.JdbcConnection
+import liquibase.exception.ValidationFailedException
+import liquibase.logging.core.BufferedLogService
 import liquibase.parser.core.xml.XMLChangeLogSAXParser
 import liquibase.test.JUnitResourceAccessor
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.sql.DriverManager
+import java.util.logging.Level
 
 class CheckConstraintValidationTest extends Specification {
 
@@ -40,7 +47,7 @@ class CheckConstraintValidationTest extends Specification {
         } as Scope.ScopedRunner)
 
         then:
-        warnings == ["constraints.checkConstraint is not supported for column 'test_col' in ${changeName}. " +
+        warnings == ["constraints.checkConstraint is not supported for column 'test_col' of table 'test_table' in ${changeName}. " +
                 "Use the sql change type with database-specific CHECK constraint SQL, or the addCheckConstraint " +
                 "change type in Liquibase Secure on supported databases."]
         errors == (strict ? warnings : [])
@@ -207,6 +214,128 @@ class CheckConstraintValidationTest extends Specification {
         cleanup:
         database?.close()
         resourceAccessor?.close()
+    }
+
+    @Unroll
+    def "#command reports each check constraint warning once with table and changeset context"() {
+        given:
+        def database = new H2Database()
+        database.connection = new JdbcConnection(DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", ""))
+        def changeLog = new DatabaseChangeLog("warning-context.xml")
+        def create = new CreateTableChange()
+        create.tableName = "test_table"
+        create.addColumn(column(create, "id", null))
+        def createSet = new ChangeSet("create", "test", false, false, changeLog.filePath, null, null, changeLog)
+        createSet.addChange(create)
+        changeLog.addChangeSet(createSet)
+        // Identical warnings on the same table must not collapse across changesets.
+        (1..2).each { index ->
+            def change = new AddColumnChange()
+            change.tableName = "test_table"
+            change.addColumn(column(change, "x", new ConstraintsConfig().setCheckConstraint("x > 0")))
+            def changeSet = new ChangeSet("add-${index}", "test", false, false, changeLog.filePath, null, null, changeLog)
+            changeSet.addChange(change)
+            // Use separate tables for execution; validation and SQL generation also cover identical messages.
+            if (command == "update" && index == 2) {
+                change.tableName = "other_table"
+            }
+            changeLog.addChangeSet(changeSet)
+        }
+        if (command == "update") {
+            def other = new CreateTableChange()
+            other.tableName = "other_table"
+            other.addColumn(column(other, "id", null))
+            createSet.addChange(other)
+        }
+        def bufferLog = new BufferedLogService()
+        def resourceAccessor = new JUnitResourceAccessor()
+
+        when:
+        Scope.child([(GlobalConfiguration.STRICT.key): false, (Scope.Attr.logService.name()): bufferLog], {
+            def liquibase = new Liquibase(changeLog, resourceAccessor, database)
+            switch (command) {
+                case "validate":
+                    new CommandScope("validate")
+                            .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, database)
+                            .addArgumentValue(DatabaseChangelogCommandStep.CHANGELOG_ARG, changeLog)
+                            .execute()
+                    break
+                case "update":
+                    liquibase.update(new Contexts(), new LabelExpression())
+                    break
+                case "update-sql":
+                    liquibase.updateSql(new Contexts(), new LabelExpression(), new StringWriter())
+                    break
+            }
+        } as Scope.ScopedRunner)
+
+        then:
+        def warnings = bufferLog.log.findAll { it.level == Level.WARNING && it.message.contains("constraints.checkConstraint") }
+        warnings.size() == 2
+        (1..2).every { index ->
+            warnings.count { it.message.contains("Changeset warning-context.xml::add-${index}::test:") &&
+                    it.message.contains("column 'x' of table '") } == 1
+        }
+
+        cleanup:
+        database?.close()
+        resourceAccessor?.close()
+
+        where:
+        command << ["validate", "update", "update-sql"]
+    }
+
+    def "identical column warnings remain distinct across 200 changesets"() {
+        given:
+        def changeLog = new DatabaseChangeLog("many-warnings.xml")
+        def visitor = new ValidatingVisitor([])
+        def database = new H2Database()
+
+        when:
+        Scope.child([(GlobalConfiguration.STRICT.key): false], {
+            (1..200).each { index ->
+                def change = new AddColumnChange()
+                change.tableName = "test_table"
+                change.addColumn(column(change, "x", new ConstraintsConfig().setCheckConstraint("x > 0")))
+                def changeSet = new ChangeSet("add-${index}", "test", false, false, changeLog.filePath, null, null, changeLog)
+                changeSet.addChange(change)
+                visitor.visit(changeSet, changeLog, database, [] as Set)
+            }
+        } as Scope.ScopedRunner)
+
+        then:
+        visitor.validationPassed()
+        visitor.warnings.messages.size() == 200
+        (1..200).every { index ->
+            visitor.warnings.messages.count { it.startsWith("Changeset many-warnings.xml::add-${index}::test:") } == 1
+        }
+    }
+
+    def "silent repeated validation still rejects unsupported constraints in strict mode"() {
+        given:
+        def database = new H2Database()
+        database.connection = new JdbcConnection(DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", ""))
+        def changeLog = new DatabaseChangeLog("strict-check.xml")
+        def change = new CreateTableChange()
+        change.tableName = "test_table"
+        change.addColumn(column(change, "x", new ConstraintsConfig().setCheckConstraint("x > 0")))
+        def changeSet = new ChangeSet("create", "test", false, false, changeLog.filePath, null, null, changeLog)
+        changeSet.addChange(change)
+        changeLog.addChangeSet(changeSet)
+        def bufferLog = new BufferedLogService()
+
+        when:
+        Scope.child([(GlobalConfiguration.STRICT.key): true, (Scope.Attr.logService.name()): bufferLog], {
+            changeLog.validate(database, new Contexts(), new LabelExpression(), false)
+        } as Scope.ScopedRunner)
+
+        then:
+        def exception = thrown(ValidationFailedException)
+        exception.message.contains("constraints.checkConstraint")
+        !bufferLog.getLogAsString(Level.WARNING).contains("constraints.checkConstraint")
+
+        cleanup:
+        database?.close()
     }
 
     private static ColumnConfig column(def change, String name, ConstraintsConfig constraints) {
