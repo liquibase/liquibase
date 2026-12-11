@@ -62,7 +62,10 @@ public class ValidatingVisitor implements ChangeSetVisitor {
             }
             final ValidationErrors foundErrors = preconditions.validate(database);
             if (foundErrors.hasErrors()) {
-                this.validationErrors.addAll(foundErrors);
+                String changeLogPath = changeLog.getFilePath();
+                for (String message : foundErrors.getErrorMessages()) {
+                    this.validationErrors.addError(changeLogPath == null ? message : message + ", " + changeLogPath);
+                }
             } else {
                 preconditions.check(database, changeLog, null, null);
             }
@@ -115,6 +118,20 @@ public class ValidatingVisitor implements ChangeSetVisitor {
         if (shouldValidate && !areChangeSetAttributesValid(changeSet)) {
             changeSet.setValidationFailed(true);
             shouldValidate = false;
+        }
+
+        if (shouldValidate && changeSet.getPreconditions() != null) {
+            ValidationErrors foundErrors = changeSet.getPreconditions().validate(database);
+            if (foundErrors.hasErrors()) {
+                if (changeSet.getOnValidationFail().equals(ChangeSet.ValidationFailOption.MARK_RAN)) {
+                    Scope.getCurrentScope().getLog(getClass()).info(
+                            "Skipping changeset " + changeSet + " due to precondition validation error(s): " +
+                                    StringUtil.join(foundErrors.getErrorMessages(), ", "));
+                    changeSet.setValidationFailed(true);
+                } else {
+                    validationErrors.addAll(foundErrors, changeSet);
+                }
+            }
         }
 
         for (Change change : changeSet.getChanges()) {
