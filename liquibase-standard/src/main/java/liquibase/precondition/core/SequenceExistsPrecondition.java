@@ -54,7 +54,9 @@ public class SequenceExistsPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        return new ValidationErrors();
+        ValidationErrors validationErrors = new ValidationErrors(this);
+        validationErrors.checkRequiredField("sequenceName", getSequenceName());
+        return validationErrors;
     }
 
     @Override

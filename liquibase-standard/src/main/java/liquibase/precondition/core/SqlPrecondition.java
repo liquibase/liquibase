@@ -40,7 +40,9 @@ public class SqlPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        ValidationErrors errors = new ValidationErrors();
+        ValidationErrors errors = new ValidationErrors(this);
+        errors.checkRequiredField("sql", getSql());
+        errors.checkRequiredField("expectedResult", getExpectedResult());
         if (!Boolean.TRUE.equals(GlobalConfiguration.ALLOW_SQL_PRECONDITION.getCurrentValue())) {
             errors.addError("sqlCheck preconditions are disabled because " +
                     "liquibase.allowSqlPrecondition=false. Either remove the sqlCheck " +
