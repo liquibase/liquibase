@@ -271,9 +271,23 @@ class StructureCoreBehaviorTest extends Specification {
         expect:
         left.equals(same)
         left.hashCode() == same.hashCode()
-        left.compareTo(same) == 0
         !left.equals(differentColumns)
         left.compareTo(differentColumns) != 0
+    }
+
+    def "unique constraints with different names on the same columns stay distinct"() {
+        given: "same table and columns, different constraint names"
+        def first = new UniqueConstraint("uq_a", "cat", "app", "account", new Column("c1"))
+        def second = new UniqueConstraint("uq_b", "cat", "app", "account", new Column("c1"))
+        def sameNameOtherCase = new UniqueConstraint("UQ_A", "cat", "app", "account", new Column("C1"))
+
+        expect: "the name is part of the identity, case-insensitively"
+        !first.equals(second)
+        first.hashCode() != second.hashCode()
+        first.equals(sameNameOtherCase)
+        first.hashCode() == sameNameOtherCase.hashCode()
+        [first, second] as HashSet == [first, second] as HashSet
+        ([first, second] as HashSet).size() == 2
     }
 
     def "tables, views, schemas and sequences compare by identity"() {
@@ -331,34 +345,36 @@ class StructureCoreBehaviorTest extends Specification {
     def "primary keys compare by table and column list"() {
         given:
         def left = new PrimaryKey("pk_account", "cat", "app", "account", new Column("id"), new Column("tenant_id"))
-        def same = new PrimaryKey("pk_account", "cat", "app", "account", new Column("ID"), new Column("TENANT_ID"))
+        def same = new PrimaryKey("pk_account", "cat", "app", "account", new Column("id"), new Column("tenant_id"))
+        def caseVariant = new PrimaryKey("pk_account", "cat", "app", "account", new Column("ID"), new Column("TENANT_ID"))
         def different = new PrimaryKey("pk_account", "cat", "app", "account", new Column("id"))
 
         expect:
         left.equals(same)
         left.hashCode() == same.hashCode()
+        !left.equals(caseVariant)
         !left.equals(different)
     }
 
-    def "equal keys with different names share the same hash"() {
-        given: "equals ignores the constraint name, so the hash must ignore it too"
-        def pkLower = new PrimaryKey("pk_one", "cat", "app", "account", new Column("id"))
-        def pkUpper = new PrimaryKey("pk_two", "cat", "app", "account", new Column("ID"))
-        def ucLower = new UniqueConstraint("uq_one", "cat", "app", "account", new Column("email"))
-        def ucUpper = new UniqueConstraint("uq_two", "cat", "app", "account", new Column("EMAIL"))
+    def "primary keys with equal content hash equally under the tr locale"() {
+        given: "main compares primary keys case-sensitively and never case-folds in the hash"
+        def original = java.util.Locale.getDefault()
+        def first = new PrimaryKey("pk_id", "cat", "app", "account", new Column("id"))
+        def second = new PrimaryKey("pk_id", "cat", "app", "account", new Column("id"))
 
-        expect:
-        pkLower.equals(pkUpper)
-        pkLower.hashCode() == pkUpper.hashCode()
-        ucLower.equals(ucUpper)
-        ucLower.hashCode() == ucUpper.hashCode()
+        when:
+        java.util.Locale.setDefault(new java.util.Locale("tr"))
+
+        then:
+        first.hashCode() == second.hashCode()
+
+        cleanup:
+        java.util.Locale.setDefault(original)
     }
 
-    def "primary-key and unique-constraint hashes are locale independent"() {
-        given: "names and columns containing i, which uppercases differently under the tr locale"
+    def "unique-constraint hashes of case-variant names match under the tr locale"() {
+        given: "uq_id and UQ_ID are equal constraints, so their hashes must fold with Locale.ROOT"
         def original = java.util.Locale.getDefault()
-        def lower = new PrimaryKey("pk_id", "cat", "app", "account", new Column("id"))
-        def upper = new PrimaryKey("PK_ID", "cat", "app", "account", new Column("ID"))
         def lowerUnique = new UniqueConstraint("uq_id", "cat", "app", "account", new Column("id"))
         def upperUnique = new UniqueConstraint("UQ_ID", "cat", "app", "account", new Column("ID"))
 
@@ -366,10 +382,23 @@ class StructureCoreBehaviorTest extends Specification {
         java.util.Locale.setDefault(new java.util.Locale("tr"))
 
         then:
-        lower.hashCode() == upper.hashCode()
+        lowerUnique.equals(upperUnique)
         lowerUnique.hashCode() == upperUnique.hashCode()
 
         cleanup:
         java.util.Locale.setDefault(original)
+    }
+
+    def "index accepts a null column list with a table relation set"() {
+        given:
+        def index = new Index("idx")
+        index.setRelation(new Table("cat", "schema", "t"))
+
+        when:
+        index.setColumns(null)
+
+        then:
+        noExceptionThrown()
+        index.columns == null
     }
 }

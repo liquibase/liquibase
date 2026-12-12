@@ -2,7 +2,9 @@ package liquibase.structure
 
 import liquibase.database.core.H2Database
 import liquibase.diff.compare.CompareControl
+import liquibase.structure.core.Column
 import liquibase.structure.core.Table
+import liquibase.structure.core.UniqueConstraint
 import spock.lang.Specification
 
 class StructureBaseBusinessRequirementsTest extends Specification {
@@ -56,5 +58,19 @@ class StructureBaseBusinessRequirementsTest extends Specification {
         expect:
         collection.getSerializableFields().contains(Table.class.name)
         collection.getSerializableFieldValue(Table.class.name) != null
+    }
+
+    def "collection keeps unique constraints that share table and columns but have different names"() {
+        given: "the snapshot shape that lost constraints when the hash ignored the name"
+        def collection = new DatabaseObjectCollection(new H2Database())
+        def first = new UniqueConstraint("uq_a", "cat", "app", "t1", new Column("c1"))
+        def second = new UniqueConstraint("uq_b", "cat", "app", "t1", new Column("c1"))
+
+        when:
+        collection.add(first)
+        collection.add(second)
+
+        then:
+        collection.get(UniqueConstraint.class).size() == 2
     }
 }

@@ -111,7 +111,7 @@ public class PrimaryKey extends AbstractDatabaseObject {
         PrimaryKey o = (PrimaryKey) other;
         int returnValue = this.getTable().compareTo(o.getTable());
         if (returnValue == 0) {
-            returnValue = Objects.toString(this.getColumnNames(), "").compareToIgnoreCase(Objects.toString(o.getColumnNames(), ""));
+            returnValue = Objects.toString(this.getColumnNames(), "").compareTo(Objects.toString(o.getColumnNames(), ""));
         }
 
         return returnValue;
@@ -125,18 +125,14 @@ public class PrimaryKey extends AbstractDatabaseObject {
 
         PrimaryKey that = (PrimaryKey) o;
 
-        return !((getColumnNames() != null) ? !getColumnNames().equalsIgnoreCase(that.getColumnNames()) : (that.getColumnNames
+        return !((getColumnNames() != null) ? !getColumnNames().equals(that.getColumnNames()) : (that.getColumnNames
             () != null)) && !((getTable() != null) ? !getTable().equals(that.getTable()) : (that.getTable() != null));
 
     }
 
     @Override
     public int hashCode() {
-        //equals compares the table and the column names (ignoring case) and ignores the key name,
-        //so the hash is built from the same fields
-        int result = (getTable() != null) ? getTable().hashCode() : 0;
-        result = (31 * result) + ((getColumnNames() != null) ? getColumnNames().toUpperCase(java.util.Locale.ROOT).hashCode() : 0);
-        return result;
+        return toString().hashCode();
     }
 
     @Override
