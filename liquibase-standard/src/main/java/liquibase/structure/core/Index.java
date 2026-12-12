@@ -130,13 +130,16 @@ public class Index extends AbstractDatabaseObject {
 
     public Index addColumn(Column column) {
     	column.setRelation(getRelation());
+        if (getColumns() == null) {
+            setAttribute("columns", new ArrayList<Column>());
+        }
         getColumns().add(column);
         
         return this;
     }
 
     public Index setColumns(List<Column> columns) {
-        if (getAttribute("table", Object.class) instanceof Table) {
+        if (columns != null && getAttribute("table", Object.class) instanceof Table) {
             for (Column column :columns) {
                 column.setRelation(getRelation());
             }
