@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="ctx-test" author="changelog" context="test" labels="v1">
+        <createTable tableName="TEST_TABLE"><column name="id" type="int"/></createTable>
+    </changeSet>
+    <changeSet id="ctx-prod" author="changelog" context="prod" labels="v2">
+        <createTable tableName="PROD_TABLE"><column name="id" type="int"/></createTable>
+    </changeSet>
+    <changeSet id="always" author="changelog">
+        <createTable tableName="ALWAYS_TABLE"><column name="id" type="int"/></createTable>
+    </changeSet>
+</databaseChangeLog>

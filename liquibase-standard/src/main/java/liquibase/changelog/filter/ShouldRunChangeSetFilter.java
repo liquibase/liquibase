@@ -5,6 +5,7 @@ import liquibase.changelog.ChangeSet;
 import liquibase.changelog.RanChangeSet;
 import liquibase.database.Database;
 import liquibase.exception.DatabaseException;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -59,6 +60,19 @@ public class ShouldRunChangeSetFilter implements ChangeSetFilter {
     public ChangeSetFilterResult accepts(ChangeSet changeSet) {
         String key = changeSet.toNormalizedString();
         RanChangeSet ranChangeSet = this.ranChangeSets.get(key);
+        if ((ranChangeSet == null)
+                && (changeSet.getChangeLog() != null)
+                && "".equals(changeSet.getChangeLog().getRawLogicalFilePath())
+                && (changeSet.getLogicalFilePath() == null)) {
+            // history rows written with an empty FILENAME by older versions (this changelog had an
+            // explicitly empty logicalFilePath, which now falls back to the physical path) never key
+            // the map above; they can only match changesets that inherited that empty path, not an
+            // absent attribute and not a changeset-level logicalFilePath override
+            ranChangeSet = this.ranChangeSets.values().stream()
+                    .filter(rc -> StringUtils.isEmpty(rc.getStoredChangeLog()) && rc.isSameAs(changeSet))
+                    .findFirst()
+                    .orElse(null);
+        }
         if (ranChangeSet != null && ranChangeSet.isSameAs(changeSet)) {
             if (changeSet.shouldAlwaysRun()) {
                 return new ChangeSetFilterResult(true, "Changeset always runs", this.getClass(), getMdcName(), getDisplayName());

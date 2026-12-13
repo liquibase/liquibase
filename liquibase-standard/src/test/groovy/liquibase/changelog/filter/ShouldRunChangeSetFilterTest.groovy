@@ -11,6 +11,8 @@ import liquibase.executor.Executor
 import liquibase.executor.ExecutorService
 import spock.lang.Specification
 
+import java.util.Date
+
 import static org.junit.Assert.assertFalse
 import static org.junit.Assert.assertTrue
 
@@ -30,6 +32,70 @@ class ShouldRunChangeSetFilterTest extends Specification {
 
         then:
         assertTrue(filter.accepts(new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, null)).isAccepted());
+    }
+
+    void does_NOT_accept_empty_path_history_row_for_empty_logical_path_changelog() throws DatabaseException {
+        given: "a changelog with an empty logicalFilePath and a history row stored with an empty FILENAME"
+        def changeLog = new liquibase.changelog.DatabaseChangeLog()
+        changeLog.setPhysicalFilePath("path/changelog")
+        changeLog.setLogicalFilePath("")
+        def changeSet = new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, changeLog)
+        def ranChangeSet = new RanChangeSet("", "1", "testAuthor", null, new Date(), null, ChangeSet.ExecType.EXECUTED, null, null, null, null, null, null)
+        database.getRanChangeSetList() >> [ranChangeSet]
+
+        when:
+        ShouldRunChangeSetFilter filter = new ShouldRunChangeSetFilter(database)
+
+        then:
+        assertFalse("empty-path history row must match the changeset", filter.accepts(changeSet).isAccepted())
+    }
+
+    void accepts_empty_path_history_row_only_for_empty_logical_path_changelog() throws DatabaseException {
+        given: "a changelog with a real logical path must not match empty-path rows"
+        def changeLog = new liquibase.changelog.DatabaseChangeLog()
+        changeLog.setPhysicalFilePath("path/changelog")
+        changeLog.setLogicalFilePath("logical.xml")
+        def changeSet = new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, changeLog)
+        def ranChangeSet = new RanChangeSet("", "1", "testAuthor", null, new Date(), null, ChangeSet.ExecType.EXECUTED, null, null, null, null, null, null)
+        database.getRanChangeSetList() >> [ranChangeSet]
+
+        when:
+        ShouldRunChangeSetFilter filter = new ShouldRunChangeSetFilter(database)
+
+        then:
+        assertTrue(filter.accepts(changeSet).isAccepted())
+    }
+
+    void accepts_empty_path_row_when_logical_path_attribute_is_absent() throws DatabaseException {
+        given: "no logicalFilePath attribute at all; an empty history row must not match"
+        def changeLog = new liquibase.changelog.DatabaseChangeLog()
+        changeLog.setPhysicalFilePath("path/changelog")
+        def changeSet = new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, changeLog)
+        def ranChangeSet = new RanChangeSet("", "1", "testAuthor", null, new Date(), null, ChangeSet.ExecType.EXECUTED, null, null, null, null, null, null)
+        database.getRanChangeSetList() >> [ranChangeSet]
+
+        when:
+        ShouldRunChangeSetFilter filter = new ShouldRunChangeSetFilter(database)
+
+        then:
+        assertTrue(filter.accepts(changeSet).isAccepted())
+    }
+
+    void accepts_changeset_with_own_logical_path_despite_empty_root() throws DatabaseException {
+        given: "root has explicitly empty logicalFilePath, the changeset overrides it"
+        def changeLog = new liquibase.changelog.DatabaseChangeLog()
+        changeLog.setPhysicalFilePath("path/changelog")
+        changeLog.setLogicalFilePath("")
+        def changeSet = new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, changeLog)
+        changeSet.setLogicalFilePath("separate.xml")
+        def ranChangeSet = new RanChangeSet("", "1", "testAuthor", null, new Date(), null, ChangeSet.ExecType.EXECUTED, null, null, null, null, null, null)
+        database.getRanChangeSetList() >> [ranChangeSet]
+
+        when:
+        ShouldRunChangeSetFilter filter = new ShouldRunChangeSetFilter(database)
+
+        then:
+        assertTrue(filter.accepts(changeSet).isAccepted())
     }
 
     void accepts() throws DatabaseException {

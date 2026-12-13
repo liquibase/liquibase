@@ -32,6 +32,10 @@ public class AfterTagChangeSetFilter implements ChangeSetFilter {
 
     public AfterTagChangeSetFilter(String tag, List<RanChangeSet> ranChangeSets, TagVersionEnum tagVersion, DatabaseChangeLog databaseChangeLog)
             throws RollbackFailedException {
+        if (tag == null) {
+            Scope.getCurrentScope().addMdcValue(MdcKey.DEPLOYMENT_OUTCOME, MdcValue.COMMAND_FAILED);
+            throw new RollbackFailedException("Could not find tag 'null' in the database");
+        }
         this.tag = tag;
         this.databaseChangeLog = databaseChangeLog;
         if (tagVersion == TagVersionEnum.OLDEST) {

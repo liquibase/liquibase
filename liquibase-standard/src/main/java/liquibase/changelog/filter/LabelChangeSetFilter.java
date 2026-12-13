@@ -22,6 +22,9 @@ public class LabelChangeSetFilter implements ChangeSetFilter {
 
     @Override
     public ChangeSetFilterResult accepts(ChangeSet changeSet) {
+        if (labelExpression == null) {
+            labelExpression = new LabelExpression();
+        }
         List<SqlVisitor> visitorsToRemove = new ArrayList<>();
         for (SqlVisitor visitor : changeSet.getSqlVisitors()) {
             if ((visitor.getLabels() != null) && !labelExpression.matches(visitor.getLabels())) {
@@ -29,10 +32,6 @@ public class LabelChangeSetFilter implements ChangeSetFilter {
             }
         }
         changeSet.getSqlVisitors().removeAll(visitorsToRemove);
-
-        if (labelExpression == null) {
-            labelExpression = new LabelExpression();
-        }
 
         String allLabels = changeSet.buildFullLabels();
         if (labelExpression.matches(new Labels(allLabels))) {
