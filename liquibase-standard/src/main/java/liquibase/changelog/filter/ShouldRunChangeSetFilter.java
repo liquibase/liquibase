@@ -62,10 +62,12 @@ public class ShouldRunChangeSetFilter implements ChangeSetFilter {
         RanChangeSet ranChangeSet = this.ranChangeSets.get(key);
         if ((ranChangeSet == null)
                 && (changeSet.getChangeLog() != null)
-                && StringUtils.isEmpty(changeSet.getChangeLog().getRawLogicalFilePath())) {
+                && "".equals(changeSet.getChangeLog().getRawLogicalFilePath())
+                && (changeSet.getLogicalFilePath() == null)) {
             // history rows written with an empty FILENAME by older versions (this changelog had an
-            // empty logicalFilePath, which now falls back to the physical path) never key the map
-            // above; they can only match this changelog's changesets
+            // explicitly empty logicalFilePath, which now falls back to the physical path) never key
+            // the map above; they can only match changesets that inherited that empty path, not an
+            // absent attribute and not a changeset-level logicalFilePath override
             ranChangeSet = this.ranChangeSets.values().stream()
                     .filter(rc -> StringUtils.isEmpty(rc.getStoredChangeLog()) && rc.isSameAs(changeSet))
                     .findFirst()

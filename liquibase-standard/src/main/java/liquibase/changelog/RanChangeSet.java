@@ -263,7 +263,8 @@ public class RanChangeSet {
     private boolean isEmptyStoredPathOf(ChangeSet changeSet) {
         return org.apache.commons.lang3.StringUtils.isEmpty(this.getStoredChangeLog())
                 && (changeSet.getChangeLog() != null)
-                && org.apache.commons.lang3.StringUtils.isEmpty(changeSet.getChangeLog().getRawLogicalFilePath());
+                && "".equals(changeSet.getChangeLog().getRawLogicalFilePath())
+                && (changeSet.getLogicalFilePath() == null);
     }
 
     /**

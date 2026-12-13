@@ -1326,7 +1326,8 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     private boolean isEmptyStoredPathMatch(String storedPath, ChangeSet changeSet) {
         return StringUtils.isEmpty(storedPath)
                 && (changeSet.getChangeLog() != null)
-                && StringUtils.isEmpty(changeSet.getChangeLog().getRawLogicalFilePath());
+                && "".equals(changeSet.getChangeLog().getRawLogicalFilePath())
+                && (changeSet.getLogicalFilePath() == null);
     }
 
     private void modifyChangeSets(ModifyChangeSets modifyChangeSets, ChangeSet changeSet) {

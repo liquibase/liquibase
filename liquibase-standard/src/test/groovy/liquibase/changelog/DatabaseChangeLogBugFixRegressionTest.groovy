@@ -42,4 +42,31 @@ class DatabaseChangeLogBugFixRegressionTest extends Specification {
         changeLog.getChangeSet("", "author", "1") == null
         !ranChangeSet.isSameAs(changeSet)
     }
+    def "an empty history path does not match when the logical path attribute is absent"() {
+        given:
+        def changeLog = new DatabaseChangeLog()
+        changeLog.setPhysicalFilePath("path/to/changelog.xml")
+        def changeSet = new ChangeSet("1", "author", false, false, "path/to/changelog.xml", null, null, changeLog)
+        changeLog.addChangeSet(changeSet)
+        def ranChangeSet = new RanChangeSet("", "1", "author", null, null, null, null, null, null, null, null, null, null)
+
+        expect:
+        changeLog.getChangeSet("", "author", "1") == null
+        !ranChangeSet.isSameAs(changeSet)
+    }
+
+    def "an empty history path does not match a changeset with its own logical path override"() {
+        given:
+        def changeLog = new DatabaseChangeLog()
+        changeLog.setPhysicalFilePath("path/to/changelog.xml")
+        changeLog.setLogicalFilePath("")
+        def changeSet = new ChangeSet("1", "author", false, false, "path/to/changelog.xml", null, null, changeLog)
+        changeSet.setLogicalFilePath("separate.xml")
+        changeLog.addChangeSet(changeSet)
+        def ranChangeSet = new RanChangeSet("", "1", "author", null, null, null, null, null, null, null, null, null, null)
+
+        expect:
+        changeLog.getChangeSet("", "author", "1") == null
+        !ranChangeSet.isSameAs(changeSet)
+    }
 }
