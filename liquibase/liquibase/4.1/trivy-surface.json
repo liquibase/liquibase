@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a26491-5621-7eca-9443-728eb8e5dd2b",
-  "CreatedAt": "2026-12-11T10:06:16.097970755Z",
+  "ReportID": "01a27404-5f5a-7360-8375-277da5b733f1",
+  "CreatedAt": "2026-12-14T10:06:13.338222475Z",
   "ArtifactID": "sha256:6bf8ced85545f8130d2d7dde00ccbcf73b320cddb178b496f7d5a05fb85480ad",
   "ArtifactName": "liquibase/liquibase:4.1",
   "ArtifactType": "container_image",
@@ -25118,6 +25118,7 @@
           "References": [
             "https://access.redhat.com/errata/RHSA-2020:4807",
             "https://access.redhat.com/security/cve/CVE-2017-18640",
+            "https://advisory.echohq.com/cve/CVE-2017-18640",
             "https://bitbucket.org/asomov/snakeyaml",
             "https://bitbucket.org/asomov/snakeyaml/commits/da11ddbd91c1f8392ea932b37fa48110fa54ed8c",
             "https://bitbucket.org/asomov/snakeyaml/issues/377/allow-configuration-for-preventing-billion",
@@ -25129,6 +25130,7 @@
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2017-18640",
             "https://errata.rockylinux.org/RLSA-2020:4807",
+            "https://github.com/advisories/GHSA-rvwf-54qp-4r6v",
             "https://linux.oracle.com/cve/CVE-2017-18640.html",
             "https://linux.oracle.com/errata/ELSA-2020-4807.html",
             "https://lists.apache.org/thread.html/r1058e7646988394de6a3fd0857ea9b1ee0de14d7bb28fee5ff782457@%3Ccommits.atlas.apache.org%3E",
@@ -25345,6 +25347,7 @@
           "References": [
             "https://access.redhat.com/errata/RHSA-2022:6820",
             "https://access.redhat.com/security/cve/CVE-2022-25857",
+            "https://advisory.echohq.com/cve/CVE-2022-25857",
             "https://bitbucket.org/snakeyaml/snakeyaml/commits/fc300780da21f4bb92c148bc90257201220cf174",
             "https://bitbucket.org/snakeyaml/snakeyaml/issues/525",
             "https://bugzilla.redhat.com/2126789",
@@ -25352,6 +25355,7 @@
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2022-25857",
             "https://errata.almalinux.org/8/ALSA-2022-6820.html",
             "https://errata.rockylinux.org/RLSA-2022:6820",
+            "https://github.com/advisories/GHSA-3mc7-4q67-w48m",
             "https://github.com/snakeyaml/snakeyaml",
             "https://github.com/snakeyaml/snakeyaml/commit/fc300780da21f4bb92c148bc90257201220cf174",
             "https://linux.oracle.com/cve/CVE-2022-25857.html",
