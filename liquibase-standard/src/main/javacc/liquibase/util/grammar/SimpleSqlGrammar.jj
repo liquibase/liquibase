@@ -52,7 +52,7 @@ TOKEN_MGR_DECLS:
     }
 }
 
-TOKEN :
+<DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN :
 {
   < WHITESPACE: (" " | "\t" | "\n" | "\r"
         | "\u0085"
@@ -83,13 +83,13 @@ TOKEN :
   )+ >
 }
 
-TOKEN:
+<DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN:
 {
    < LINE_COMMENT: "--"(~["\r","\n"])*>
 |  < MULTI_LINE_COMMENT: "/*" (~["*"])* "*" ("*" | (~["*","/"] (~["*"])* "*"))* "/">
 }
 
-TOKEN : /* Numeric Constants */
+<DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN : /* Numeric Constants */
 {
    < S_DOUBLE: ((<S_LONG>)? "." <S_LONG> ( ["e","E"] (["+", "-"])? <S_LONG>)?
       |
@@ -101,7 +101,7 @@ TOKEN : /* Numeric Constants */
   |   < #DIGIT: ["0" - "9"] >
 }
 
-TOKEN:
+<DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN:
 {
     < S_ORACLE_Q_QUOTED_STRING: ("N")? "Q" "'" ~[" ","\t","\n","\r"] >
     {
@@ -126,10 +126,31 @@ TOKEN:
 |   < #S_QUOTED_STRING_HYBRID: ( "'" ( <ESC_S_QUOTE> | <ESC_ANY_CHAR> | ~["\\","'"] )* ("'" | "\\'")) >
     /* ... but many DBs tolerate double-quotes around string literals, including MySQL (unless you enable ANSI SQL mode), and MSSQL (if you disable SET QUOTED_IDENTIFIER) */
 |   < #D_QUOTED_STRING_HYBRID: ( "\"" ( <ESC_D_QUOTE> | <ESC_ANY_CHAR> | ~["\\","\""] )* ("\"" | "\\\"")) >
-    /* Finally... */
-|   < S_CHAR_LITERAL: (["U","E","N","R","B"]|"RB"|"_utf8")? (<S_QUOTED_STRING_HYBRID> | <D_QUOTED_STRING_HYBRID>) >
+    /*
+        Standard quoted strings, for databases where a backslash is an ordinary character and does
+        not escape the closing quote (Oracle, MSSQL, PostgreSQL with standard_conforming_strings on).
+        Only a doubled quote escapes a quote inside these literals.
+    */
+|   < #S_QUOTED_STRING_STANDARD: ( "'" ( <ESC_S_QUOTE> | ~["'"] )* "'" ) >
+|   < #D_QUOTED_STRING_STANDARD: ( "\"" ( <ESC_D_QUOTE> | ~["\""] )* "\"" ) >
+}
 
-|   < S_QUOTED_IDENTIFIER: "\"" (~["\n","\r","\""])+ "\"" | ("`" (~["\n","\r","`"])+ "`") | ( "[" ~["0"-"9","]"] (~["\n","\r","]"])* "]" ) >
+TOKEN:
+{
+    /* Finally... (DEFAULT state: backslash escapes the next character, as in MySQL) */
+    < S_CHAR_LITERAL: (["U","E","N","R","B"]|"RB"|"_utf8")? (<S_QUOTED_STRING_HYBRID> | <D_QUOTED_STRING_HYBRID>) >
+}
+
+<NO_BACKSLASH_ESCAPES> TOKEN:
+{
+    /* PostgreSQL E'...' escape strings keep backslash escaping even in this state */
+    < S_ESCAPE_CHAR_LITERAL: ["E","e"] <S_QUOTED_STRING_HYBRID> >
+|   < S_CHAR_LITERAL_NO_BACKSLASH: (["U","E","N","R","B"]|"RB"|"_utf8")? (<S_QUOTED_STRING_STANDARD> | <D_QUOTED_STRING_STANDARD>) >
+}
+
+<DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN:
+{
+    < S_QUOTED_IDENTIFIER: "\"" (~["\n","\r","\""])+ "\"" | ("`" (~["\n","\r","`"])+ "`") | ( "[" ~["0"-"9","]"] (~["\n","\r","]"])* "]" ) >
 |   < EMPTY_QUOTE: "\"" "\"">
 
 /*
@@ -549,7 +570,7 @@ Built list from http://stackoverflow.com/a/37668315/45756
     ]>
 }
 
-TOKEN: /* symbols */
+<DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN: /* symbols */
 {
   < SYMBOL: [
     "!"-"/",

@@ -67,7 +67,7 @@ public class ExecuteSqlCommandStep extends AbstractCommandStep {
         final String sqlText = getSqlScript(sql, sqlFile);
         final StringBuilder out = new StringBuilder();
         final boolean stripComments = Scope.getCurrentScope().get(STRIP_COMMENTS_KEY, true);
-        final String[] sqlStrings = StringUtil.processMultiLineSQL(sqlText, stripComments, true, determineEndDelimiter(commandScope), null);
+        final String[] sqlStrings = StringUtil.processMultiLineSQL(sqlText, stripComments, true, determineEndDelimiter(commandScope), null, database);
 
         ChangeLogParameters changeLogParameters = new ChangeLogParameters(database);
         for (String sqlString : sqlStrings) {
