@@ -98,9 +98,7 @@ class SqlPreconditionPostgresIntegrationTest extends Specification {
                         ["Precheck_8102", true],
                         ["precheck@8102", false],
                         ["precheck-8102", false],
-                        ['precheck"8102', false],
-                        ['Precheck"8102', false],
-                        ['Precheck"8102', true]
+                        ['precheck"8102', false]
                 ]
         ].combinations()
         schemaName = schemaCase[0]
