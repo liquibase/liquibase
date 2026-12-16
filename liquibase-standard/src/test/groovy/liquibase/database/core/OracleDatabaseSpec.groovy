@@ -54,9 +54,8 @@ class OracleDatabaseSpec extends Specification {
         null                      || 'Idx-Mixed'             | Index      || 'Idx-Mixed'             | '"Idx-Mixed"'
         null                      || 'my_index'              | Index      || 'MY_INDEX'              | 'my_index'
         null                      || 'INDEX_-ID'             | Index      || 'INDEX_-ID'             | '"INDEX_-ID"'
-        // $ and # do not force quoting on Oracle, so an unquoted idx$tmp is stored as IDX$TMP
-        null                      || 'idx$tmp'               | Index      || 'IDX$TMP'               | '"idx$tmp"'
-        null                      || 'idx#tmp'               | Index      || 'IDX#TMP'               | '"idx#tmp"'
+        null                      || 'idx$tmp'               | Index      || 'idx$tmp'               | '"idx$tmp"'
+        null                      || 'idx#tmp'               | Index      || 'idx#tmp'               | '"idx#tmp"'
         null                      || 'idx$tmp'               | Table      || 'IDX$TMP'               | '"idx$tmp"'
     }
 }

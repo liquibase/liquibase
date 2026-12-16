@@ -2,6 +2,7 @@ package liquibase.database.core
 
 import liquibase.database.Database
 import liquibase.structure.core.Column
+import liquibase.structure.core.Index
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -29,6 +30,7 @@ public class HsqlDatabaseTest extends Specification {
         where:
         quotingStrategy           || objectName       | objectType || expectedCorrect  | expectedEscape
         null                      || 'col1'           | Column     || 'COL1'           | 'col1'
+        null                      || 'user'           | Index      || 'USER'           | '"USER"'
         null                      || 'COL1'           | Column     || 'COL1'           | 'COL1'
         null                      || 'Col1'           | Column     || 'COL1'           | 'Col1'
         null                      || 'col with space' | Column     || 'COL WITH SPACE' | 'col with space'
