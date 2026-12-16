@@ -143,9 +143,12 @@ TOKEN:
 
 <NO_BACKSLASH_ESCAPES> TOKEN:
 {
-    /* PostgreSQL E'...' escape strings keep backslash escaping even in this state */
+    /* PostgreSQL E'...' escape strings keep backslash escaping even in this state.
+       The standard rule below must not also accept the E prefix: JavaCC takes the
+       longest match, so an E string could otherwise be matched by the standard
+       rule past its closing quote and swallow following statements. */
     < S_ESCAPE_CHAR_LITERAL: ["E","e"] <S_QUOTED_STRING_HYBRID> >
-|   < S_CHAR_LITERAL_NO_BACKSLASH: (["U","E","N","R","B"]|"RB"|"_utf8")? (<S_QUOTED_STRING_STANDARD> | <D_QUOTED_STRING_STANDARD>) >
+|   < S_CHAR_LITERAL_NO_BACKSLASH: (["U","N","R","B"]|"RB"|"_utf8")? (<S_QUOTED_STRING_STANDARD> | <D_QUOTED_STRING_STANDARD>) >
 }
 
 <DEFAULT, NO_BACKSLASH_ESCAPES> TOKEN:

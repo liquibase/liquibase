@@ -141,6 +141,20 @@ class StringUtilTest extends Specification {
         statements == ["SELECT E'a\\'b;\\nc'", "SELECT 2"]
     }
 
+    def "processMultiLineSQL does not let a Postgres E string swallow the following statement"() {
+        given: "an E string whose escaped quote is followed by a closing quote, then a statement containing a semicolon in a literal"
+        String sql = "SELECT E'a\\''; SELECT 'b;c';"
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, new PostgresDatabase(), {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then: "the E string ends at its closing quote, so both statements stay intact"
+        statements == ["SELECT E'a\\''", "SELECT 'b;c'"]
+    }
+
     @Unroll
     def "stripComments examples"() {
         expect:
