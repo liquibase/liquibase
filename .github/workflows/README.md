@@ -218,7 +218,7 @@ Two guards need a person; the third human moment above, starting `create-release
 
 The table above says what each workflow does. This one says what stands in front of it. Read it before changing any job that reads a vault secret.
 
-Each job assumes a role scoped to the one credential it needs and reads only that credential's keys.
+Each job assumes one role for each credential group it needs, and reads only those groups' keys.
 The "Groups" column names them.
 The same holds for build-logic's `package.yml`.
 
