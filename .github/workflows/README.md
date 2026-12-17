@@ -218,7 +218,9 @@ Two guards need a person; the third human moment above, starting `create-release
 
 The table above says what each workflow does. This one says what stands in front of it. Read it before changing any job that reads a vault secret.
 
-Since TECHOPS-1295 no job in this repository reads the legacy `/vault/liquibase` or `/vault/devops` blobs, and neither does build-logic's `package.yml`. Each job assumes the role of the grouped secret it needs, `vault-grouped-<group>`, and reads `/vault/grouped/<group>`, which holds only the keys of that one credential. The "Groups" column names them. The groups are copies: the legacy blobs are still synced, still hold every key and stay readable until TECHOPS-1301.
+Each job assumes a role scoped to the one credential it needs and reads only that credential's keys.
+The "Groups" column names them.
+The same holds for build-logic's `package.yml`.
 
 | Job | Workflow | Gate | Groups | Reads |
 |---|---|---|---|---|
@@ -235,7 +237,8 @@ Since TECHOPS-1295 no job in this repository reads the legacy `/vault/liquibase`
 | `reversion`, `build-installers` | `create-release.yml` | `release`, or `release-publish` only for a dry run of `main` [TECHOPS-1223] | `gpg-signing`; `build-installers` also `install4j` and, on a real release only, `code-signing-digicert` | the GPG key; the installer job adds the install4j licence and the DigiCert KeyLocker credentials |
 | `tag-release` | `create-release.yml` | `release-publish`, after `reversion` cleared `release` | `github-app-liquibase` | the App id and key only, as step outputs; mints a `contents: write` token scoped to this repo |
 
-No job here assumes `liquibase-vault-oidc-role`, the broad role on the legacy `/vault/liquibase` blob, but it stays until TECHOPS-1301. Its GitHub OIDC trust matches any repo in the `liquibase`, `Datical` and `datical` orgs, in both the classic and the immutable `owner@ownerId/repo@repoId` subject formats: six globs, not one. It carries a second statement besides, unrelated to GitHub: any principal inside the AWS org whose ARN matches the Spacelift role shapes can `sts:AssumeRole` into it. `liquibase-release-vault-oidc-role` (TECHOPS-1110) is no longer read by any job here; its environment pin lives on in the pinned groups above.
+The older shared secrets are retired, and so are the broad roles that could read them.
+The old release role's environment pin lives on in the pinned groups above.
 
 No job chains a second role out of a secret any more: the javadocs and XSD jobs dropped their build-logic prod-role reads in TECHOPS-921 and TECHOPS-1320.
 
@@ -289,7 +292,7 @@ This is the pattern TECHOPS-1295 established here and the later steps of TECHOPS
 4. **A job that needs fewer keys than the group holds is a grouping bug.** Split the group in `grouped-secrets.json` rather than filtering in the workflow: that is how `docs-agent-jira` came out of `jira-automation`. `keys: A B` exports only those keys, but it is a filter, not a boundary. The `jq` loop from TECHOPS-1107 survives only where the values must go to step outputs instead of the job env (`tag-release`, the one `contents: write` job).
 5. **Several groups, several steps.** Repeat the step per group; each assumes its own role and drops it again.
 6. **Pinned groups need an environment.** `gpg-signing`, `sonatype`, `wpengine-sftp`, `code-signing-digicert` and `cloudflare-r2` trust only `environment:release` and `environment:release-publish` from this repository, and `repo-liquibase-net` only `environment:release-publish`. A job without an `environment:` gets `AccessDenied` from STS, which is how `deploy-maven-dryrun` came to declare `release-publish`.
-7. **Pull requests never qualify.** Every grouped role denies the `:pull_request` subject, same as the legacy roles.
+7. **Pull requests never qualify.** Every grouped role denies the `:pull_request` subject.
 
 build-logic's reusable workflows read their groups the same way, with `aws-account-id` and the role name in place of `role-arn`, because they run with the caller's secrets (TECHOPS-1296).
 
