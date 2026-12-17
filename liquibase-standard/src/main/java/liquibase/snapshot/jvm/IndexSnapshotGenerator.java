@@ -110,7 +110,7 @@ public class IndexSnapshotGenerator extends JdbcSnapshotGenerator {
                 for (Index exampleIndex : stillToAdd) {
                     boolean alreadyAddedSimilar = false;
                     for (Index index : relation.getIndexes()) {
-                        if (DatabaseObjectComparatorFactory.getInstance().isSameObject(index, exampleIndex, null, database)) {
+                        if (isSameIndex(database, index, exampleIndex)) {
                             alreadyAddedSimilar = true;
                         }
                     }
@@ -363,5 +363,22 @@ public class IndexSnapshotGenerator extends JdbcSnapshotGenerator {
 
     protected boolean addToViews(Database database) {
         return database instanceof MSSQLDatabase;
+    }
+
+    /**
+     * Whether {@code existing} and {@code candidate} describe the same index. Indexes are only
+     * interchangeable when they have the same name: the comparator ignores names and two
+     * differently named indexes may cover the same columns (e.g. MySQL allows
+     * {@code CREATE INDEX a ON t(c); CREATE INDEX b ON t(c);}), and dropping one of them must
+     * still be visible to snapshot and diff. The same index read as clustered and non-clustered
+     * keeps one name, so the clustered preference above is unaffected.
+     */
+    static boolean isSameIndex(Database database, Index existing, Index candidate) {
+        String existingName = existing.getName() == null ? null : existing.getName().toLowerCase(Locale.ROOT);
+        String candidateName = candidate.getName() == null ? null : candidate.getName().toLowerCase(Locale.ROOT);
+        if (!Objects.equals(existingName, candidateName)) {
+            return false;
+        }
+        return DatabaseObjectComparatorFactory.getInstance().isSameObject(existing, candidate, null, database);
     }
 }
