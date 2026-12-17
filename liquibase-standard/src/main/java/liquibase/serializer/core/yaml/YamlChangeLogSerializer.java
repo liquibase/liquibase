@@ -190,7 +190,8 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
     protected Map<String, Object> readChangeLogRoot(File changeLogFile) throws IOException {
         Map<String, Object> root;
         if (changeLogFile.exists() && changeLogFile.length() > 0) {
-            try (Reader reader = new InputStreamReader(new FileInputStream(changeLogFile),
+            try (InputStream in = new FileInputStream(changeLogFile);
+                 Reader reader = new InputStreamReader(in,
                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue())) {
                 Object loaded = yaml.load(reader);
                 if (loaded != null && !(loaded instanceof Map)) {
@@ -224,7 +225,8 @@ public class YamlChangeLogSerializer extends YamlSerializer implements ChangeLog
                     // Non-POSIX filesystem: keep the platform default permissions.
                 }
             }
-            try (Writer writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tempFile),
+            try (OutputStream out = new FileOutputStream(tempFile);
+                 Writer writer = new BufferedWriter(new OutputStreamWriter(out,
                     GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue()))) {
                 writer.write(content);
             }
