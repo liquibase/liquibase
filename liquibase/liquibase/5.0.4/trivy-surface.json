@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a27e51-08f8-7def-ab44-e91873dfc302",
-  "CreatedAt": "2026-12-16T10:06:09.656914252Z",
+  "ReportID": "01a28376-bdb8-71aa-850d-0ee8d207be3e",
+  "CreatedAt": "2026-12-17T10:05:26.840110464Z",
   "ArtifactID": "sha256:6cfbd418093a91cac909e24718bc023de5e6825f4ae22c048f814666c2c3fdbe",
   "ArtifactName": "liquibase/liquibase:5.0.4",
   "ArtifactType": "container_image",
@@ -11132,6 +11132,57 @@
           "LastModifiedDate": "2026-12-11T18:23:09.797Z"
         },
         {
+          "VulnerabilityID": "CVE-2026-150246",
+          "PkgID": "login@1:4.13+dfsg1-4ubuntu3.2",
+          "PkgName": "login",
+          "PkgIdentifier": {
+            "PURL": "pkg:deb/ubuntu/login@4.13%2Bdfsg1-4ubuntu3.2?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
+            "UID": "866c51b94ba36ab8"
+          },
+          "InstalledVersion": "1:4.13+dfsg1-4ubuntu3.2",
+          "Status": "affected",
+          "Layer": {
+            "Digest": "sha256:0926a8eb0e608a5c6888d1cd5594184bdf3ed3aa311dba5b42a547caefdc6f2e",
+            "DiffID": "sha256:b9a65b3c65ab22d490085bd0bf5490e2409da8748b406870f2463bdc41cd6795"
+          },
+          "SeveritySource": "ubuntu",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-150246",
+          "DataSource": {
+            "ID": "ubuntu",
+            "Name": "Ubuntu CVE Tracker",
+            "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+          },
+          "Fingerprint": "sha256:4b5b0195f402cf172e0a3e7447f6851a95b752f6fae6ccce4c3ce380d24155d8",
+          "Title": "shadow-utils: shadow-utils: LPE via AccountsService and shadow-utils - Prefix symlink race to root",
+          "Description": "A flaw was found in shadow-utils. The prefix option processing in the account\nmanagement utilities scans the full command line for the \"--prefix\" option before\nparsing their normal options, and confuses an attacker-controlled argument that\nbegins with \"--prefix=\" as the filesystem prefix for account databases. A local\nattacker able to control a string that a privileged process passes as an argument\nto usermod, such as a user's real name stored by AccountsService, could use this\nflaw, along with a symbolic link race, to overwrite the system password file and\ngain root privileges.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-88"
+          ],
+          "VendorSeverity": {
+            "redhat": 3,
+            "ubuntu": 3
+          },
+          "CVSS": {
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+              "V3Score": 8.8
+            }
+          },
+          "References": [
+            "http://www.openwall.com/lists/oss-security/2026/12/15/1",
+            "https://access.redhat.com/security/cve/CVE-2026-150246",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2596984",
+            "https://github.com/Hexxit6/lpe-prefix-symlink",
+            "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
+            "https://lists.debian.org/debian-lts-announce/2026/12/msg00033.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-150246",
+            "https://www.cve.org/CVERecord?id=CVE-2026-150246"
+          ],
+          "PublishedDate": "2026-12-15T18:17:58.823Z",
+          "LastModifiedDate": "2026-12-16T17:17:56.037Z"
+        },
+        {
           "VulnerabilityID": "CVE-2026-84782",
           "PkgID": "openssl@3.0.13-0ubuntu3.12",
           "PkgName": "openssl",
@@ -11208,6 +11259,57 @@
           ],
           "PublishedDate": "2026-09-29T16:17:12.5Z",
           "LastModifiedDate": "2026-11-10T13:19:41.003Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-150246",
+          "PkgID": "passwd@1:4.13+dfsg1-4ubuntu3.2",
+          "PkgName": "passwd",
+          "PkgIdentifier": {
+            "PURL": "pkg:deb/ubuntu/passwd@4.13%2Bdfsg1-4ubuntu3.2?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
+            "UID": "c9473b0e951b36bf"
+          },
+          "InstalledVersion": "1:4.13+dfsg1-4ubuntu3.2",
+          "Status": "affected",
+          "Layer": {
+            "Digest": "sha256:0926a8eb0e608a5c6888d1cd5594184bdf3ed3aa311dba5b42a547caefdc6f2e",
+            "DiffID": "sha256:b9a65b3c65ab22d490085bd0bf5490e2409da8748b406870f2463bdc41cd6795"
+          },
+          "SeveritySource": "ubuntu",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-150246",
+          "DataSource": {
+            "ID": "ubuntu",
+            "Name": "Ubuntu CVE Tracker",
+            "URL": "https://git.launchpad.net/ubuntu-cve-tracker"
+          },
+          "Fingerprint": "sha256:f0fc0ff3b6f3d420384833d3965642530c0e4c08b0869ff71d92f7d0bbea2b88",
+          "Title": "shadow-utils: shadow-utils: LPE via AccountsService and shadow-utils - Prefix symlink race to root",
+          "Description": "A flaw was found in shadow-utils. The prefix option processing in the account\nmanagement utilities scans the full command line for the \"--prefix\" option before\nparsing their normal options, and confuses an attacker-controlled argument that\nbegins with \"--prefix=\" as the filesystem prefix for account databases. A local\nattacker able to control a string that a privileged process passes as an argument\nto usermod, such as a user's real name stored by AccountsService, could use this\nflaw, along with a symbolic link race, to overwrite the system password file and\ngain root privileges.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-88"
+          ],
+          "VendorSeverity": {
+            "redhat": 3,
+            "ubuntu": 3
+          },
+          "CVSS": {
+            "redhat": {
+              "V3Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+              "V3Score": 8.8
+            }
+          },
+          "References": [
+            "http://www.openwall.com/lists/oss-security/2026/12/15/1",
+            "https://access.redhat.com/security/cve/CVE-2026-150246",
+            "https://bugzilla.redhat.com/show_bug.cgi?id=2596984",
+            "https://github.com/Hexxit6/lpe-prefix-symlink",
+            "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
+            "https://lists.debian.org/debian-lts-announce/2026/12/msg00033.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-150246",
+            "https://www.cve.org/CVERecord?id=CVE-2026-150246"
+          ],
+          "PublishedDate": "2026-12-15T18:17:58.823Z",
+          "LastModifiedDate": "2026-12-16T17:17:56.037Z"
         }
       ]
     },
@@ -12595,6 +12697,246 @@
           ],
           "PublishedDate": "2026-10-08T23:17:06.037Z",
           "LastModifiedDate": "2026-10-09T16:35:35.9Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97044",
+          "VendorIDs": [
+            "GO-2026-7051"
+          ],
+          "PkgID": "stdlib@v1.26.5",
+          "PkgName": "stdlib",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/stdlib@v1.26.5",
+            "UID": "a9fe3127b7afcdce"
+          },
+          "InstalledVersion": "v1.26.5",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:81ff5d32de8052f695d7a49e112b0d2399c2a0a3a1695c3b16bd408afbc61fdb",
+            "DiffID": "sha256:c540a343e5f7ca81a9abe7ebc0cac96661703f321a2010047a274a477b21d5b6"
+          },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97044",
+          "DataSource": {
+            "ID": "govulndb",
+            "Name": "The Go Vulnerability Database",
+            "URL": "https://pkg.go.dev/vuln/"
+          },
+          "Fingerprint": "sha256:231089d62ae131cb2c3ab214de8977b0d75cfd67efc0fc7408d1716a9e3c5500",
+          "Title": "Conversion of Unicode hostnames to ASCII did not limit the maximum siz ...",
+          "Description": "Conversion of Unicode hostnames to ASCII did not limit the maximum size of DNS labels, resulting in potential excessive CPU consumption while processing a long, invalid hostname. IDNA processing now checks the length of labels for validity before conversion.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-770"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "oracle-oval": 3
+          },
+          "References": [
+            "https://advisory.echohq.com/cve/CVE-2026-97044",
+            "https://go.dev/cl/851666",
+            "https://go.dev/cl/851765",
+            "https://go.dev/cl/868821",
+            "https://go.dev/cl/868822",
+            "https://go.dev/issue/82374",
+            "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
+            "https://linux.oracle.com/cve/CVE-2026-97044.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://pkg.go.dev/vuln/GO-2026-7051"
+          ],
+          "PublishedDate": "2026-12-10T22:21:08.41Z",
+          "LastModifiedDate": "2026-12-15T19:19:46.767Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97047",
+          "VendorIDs": [
+            "GO-2026-7052"
+          ],
+          "PkgID": "stdlib@v1.26.5",
+          "PkgName": "stdlib",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/stdlib@v1.26.5",
+            "UID": "a9fe3127b7afcdce"
+          },
+          "InstalledVersion": "v1.26.5",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:81ff5d32de8052f695d7a49e112b0d2399c2a0a3a1695c3b16bd408afbc61fdb",
+            "DiffID": "sha256:c540a343e5f7ca81a9abe7ebc0cac96661703f321a2010047a274a477b21d5b6"
+          },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97047",
+          "DataSource": {
+            "ID": "govulndb",
+            "Name": "The Go Vulnerability Database",
+            "URL": "https://pkg.go.dev/vuln/"
+          },
+          "Fingerprint": "sha256:c6d2a6783a88c62ec98892d3f95fb36325bcc7f0d4f8cb8bbd01e59a4401bce6",
+          "Title": "A malicious backend returning a very large number of trailers could ca ...",
+          "Description": "A malicious backend returning a very large number of trailers could cause excessive consumption in ReverseProxy, due to inefficient trailer deduplication in the net/http server. The server now handles deduplication of large numbers of trailers more efficiently.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-407"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "oracle-oval": 3
+          },
+          "References": [
+            "https://advisory.echohq.com/cve/CVE-2026-97047",
+            "https://go.dev/cl/862201",
+            "https://go.dev/cl/868107",
+            "https://go.dev/cl/868481",
+            "https://go.dev/cl/868821",
+            "https://go.dev/issue/82948",
+            "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
+            "https://linux.oracle.com/cve/CVE-2026-97047.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://pkg.go.dev/vuln/GO-2026-7052"
+          ],
+          "PublishedDate": "2026-12-10T22:21:08.54Z",
+          "LastModifiedDate": "2026-12-15T19:19:47.487Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97048",
+          "VendorIDs": [
+            "GO-2026-7037"
+          ],
+          "PkgID": "stdlib@v1.26.5",
+          "PkgName": "stdlib",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/stdlib@v1.26.5",
+            "UID": "a9fe3127b7afcdce"
+          },
+          "InstalledVersion": "v1.26.5",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:81ff5d32de8052f695d7a49e112b0d2399c2a0a3a1695c3b16bd408afbc61fdb",
+            "DiffID": "sha256:c540a343e5f7ca81a9abe7ebc0cac96661703f321a2010047a274a477b21d5b6"
+          },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97048",
+          "DataSource": {
+            "ID": "govulndb",
+            "Name": "The Go Vulnerability Database",
+            "URL": "https://pkg.go.dev/vuln/"
+          },
+          "Fingerprint": "sha256:ffeef8b76b4d31e05dc8bc2ab1d63ce513b770c3b8b555dfd07c6a07217ae07f",
+          "Title": "A maliciously-crafted Content-Type or Content-Disposition header could ...",
+          "Description": "A maliciously-crafted Content-Type or Content-Disposition header could cause excessive allocations in parsing, by including large numbers of unused RFC 2231 continuation parameters. This affects net/http.Request form parsing, net/http/httputil.ReverseProxy, and mime/multipart.Reader.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-1325"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "oracle-oval": 3
+          },
+          "References": [
+            "https://go.dev/cl/870223",
+            "https://go.dev/issue/83243",
+            "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
+            "https://linux.oracle.com/cve/CVE-2026-97048.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://pkg.go.dev/vuln/GO-2026-7037"
+          ],
+          "PublishedDate": "2026-12-10T22:21:08.653Z",
+          "LastModifiedDate": "2026-12-15T19:19:48.137Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97049",
+          "VendorIDs": [
+            "GO-2026-7039"
+          ],
+          "PkgID": "stdlib@v1.26.5",
+          "PkgName": "stdlib",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/stdlib@v1.26.5",
+            "UID": "a9fe3127b7afcdce"
+          },
+          "InstalledVersion": "v1.26.5",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:81ff5d32de8052f695d7a49e112b0d2399c2a0a3a1695c3b16bd408afbc61fdb",
+            "DiffID": "sha256:c540a343e5f7ca81a9abe7ebc0cac96661703f321a2010047a274a477b21d5b6"
+          },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97049",
+          "DataSource": {
+            "ID": "govulndb",
+            "Name": "The Go Vulnerability Database",
+            "URL": "https://pkg.go.dev/vuln/"
+          },
+          "Fingerprint": "sha256:9ce23565a14e3653f0f896a83b6515bebd0a6b66eb8f7d9267a42c4ff80266ab",
+          "Title": "A Content-Disposition header containing a small field and/or file name ...",
+          "Description": "A Content-Disposition header containing a small field and/or file name in a long header value (filled with spaces or other parameters) pinned the entire header in memory while only counting the field and file name against parsing limits.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-401"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "oracle-oval": 3
+          },
+          "References": [
+            "https://go.dev/cl/870224",
+            "https://go.dev/issue/83244",
+            "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
+            "https://linux.oracle.com/cve/CVE-2026-97049.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://pkg.go.dev/vuln/GO-2026-7039"
+          ],
+          "PublishedDate": "2026-12-10T22:21:08.75Z",
+          "LastModifiedDate": "2026-12-16T16:20:00.517Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97053",
+          "VendorIDs": [
+            "GO-2026-7049"
+          ],
+          "PkgID": "stdlib@v1.26.5",
+          "PkgName": "stdlib",
+          "PkgIdentifier": {
+            "PURL": "pkg:golang/stdlib@v1.26.5",
+            "UID": "a9fe3127b7afcdce"
+          },
+          "InstalledVersion": "v1.26.5",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:81ff5d32de8052f695d7a49e112b0d2399c2a0a3a1695c3b16bd408afbc61fdb",
+            "DiffID": "sha256:c540a343e5f7ca81a9abe7ebc0cac96661703f321a2010047a274a477b21d5b6"
+          },
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97053",
+          "DataSource": {
+            "ID": "govulndb",
+            "Name": "The Go Vulnerability Database",
+            "URL": "https://pkg.go.dev/vuln/"
+          },
+          "Fingerprint": "sha256:694c0e8bb6e4469aface7f5c217d0b569c82cc9467ab4956d24e7c0491598000",
+          "Title": "Under certain circumstances, an HTTPS proxy could observe the content  ...",
+          "Description": "Under certain circumstances, an HTTPS proxy could observe the content of HTTPS requests sent by a net/http client. If the client is configured to use an https:// proxy, and the client sends an unencrypted HTTP request to some target host via the proxy, the encrypted connection to the proxy was improperly placed in the client connection pool under the address of the target host. A subsequent encrypted HTTPS request to that target would then be sent directly to the proxy.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-923"
+          ],
+          "VendorSeverity": {
+            "amazon": 3,
+            "oracle-oval": 3
+          },
+          "References": [
+            "https://go.dev/cl/865664",
+            "https://go.dev/cl/865947",
+            "https://go.dev/cl/867325",
+            "https://go.dev/issue/83349",
+            "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
+            "https://linux.oracle.com/cve/CVE-2026-97053.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://pkg.go.dev/vuln/GO-2026-7049"
+          ],
+          "PublishedDate": "2026-12-10T22:21:08.98Z",
+          "LastModifiedDate": "2026-12-15T19:19:49.403Z"
         }
       ]
     }

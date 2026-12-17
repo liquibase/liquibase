@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a27e52-5749-7c6d-b6dd-f81e6465325f",
-  "CreatedAt": "2026-12-16T10:07:35.241815586Z",
+  "ReportID": "01a28378-9eee-7cce-9cfe-5251c0e3d395",
+  "CreatedAt": "2026-12-17T10:07:30.030840662Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -4472,6 +4472,7 @@
             "https://ubuntu.com/security/notices/USN-8379-1",
             "https://ubuntu.com/security/notices/USN-8811-1",
             "https://ubuntu.com/security/notices/USN-9294-1",
+            "https://ubuntu.com/security/notices/USN-9852-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-44431"
           ],
           "PublishedDate": "2026-05-13T16:16:57.15Z",
@@ -4554,6 +4555,7 @@
             "https://ubuntu.com/security/notices/USN-8379-1",
             "https://ubuntu.com/security/notices/USN-8811-1",
             "https://ubuntu.com/security/notices/USN-9294-1",
+            "https://ubuntu.com/security/notices/USN-9852-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-44431"
           ],
           "PublishedDate": "2026-05-13T16:16:57.15Z",
@@ -4636,6 +4638,7 @@
             "https://ubuntu.com/security/notices/USN-8379-1",
             "https://ubuntu.com/security/notices/USN-8811-1",
             "https://ubuntu.com/security/notices/USN-9294-1",
+            "https://ubuntu.com/security/notices/USN-9852-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-44431"
           ],
           "PublishedDate": "2026-05-13T16:16:57.15Z",
@@ -4962,6 +4965,7 @@
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97689",
             "https://ubuntu.com/security/notices/USN-8926-1",
             "https://ubuntu.com/security/notices/USN-9294-1",
+            "https://ubuntu.com/security/notices/USN-9852-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-97689"
           ],
           "PublishedDate": "2026-09-29T16:17:18.837Z",
@@ -5042,6 +5046,7 @@
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97689",
             "https://ubuntu.com/security/notices/USN-8926-1",
             "https://ubuntu.com/security/notices/USN-9294-1",
+            "https://ubuntu.com/security/notices/USN-9852-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-97689"
           ],
           "PublishedDate": "2026-09-29T16:17:18.837Z",
@@ -5122,6 +5127,7 @@
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97689",
             "https://ubuntu.com/security/notices/USN-8926-1",
             "https://ubuntu.com/security/notices/USN-9294-1",
+            "https://ubuntu.com/security/notices/USN-9852-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-97689"
           ],
           "PublishedDate": "2026-09-29T16:17:18.837Z",

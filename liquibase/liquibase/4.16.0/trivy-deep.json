@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a27e51-7c22-7cdf-8fa9-1b410b811549",
-  "CreatedAt": "2026-12-16T10:06:39.138844983Z",
+  "ReportID": "01a28377-67a7-7df2-87cc-55410755a7dd",
+  "CreatedAt": "2026-12-17T10:06:10.343915426Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -803,6 +803,7 @@
             "https://security.netapp.com/advisory/ntap-20221020-0004",
             "https://security.netapp.com/advisory/ntap-20221020-0004/",
             "https://securitylab.github.com/advisories/GHSL-2022-018_Apache_Commons_Text",
+            "https://ubuntu.com/security/notices/USN-9818-1",
             "https://www.cve.org/CVERecord?id=CVE-2022-42889"
           ],
           "PublishedDate": "2022-10-13T13:15:10.113Z",
