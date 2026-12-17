@@ -356,6 +356,24 @@ class StructureCoreBehaviorTest extends Specification {
         !left.equals(different)
     }
 
+    def "primary key hash is name-free, case-sensitive on columns and null-safe"() {
+        given:
+        def first = new PrimaryKey("pk_one", "cat", "app", "account", new Column("id"))
+        def second = new PrimaryKey("pk_two", "cat", "app", "account", new Column("id"))
+        def otherCase = new PrimaryKey("pk_one", "cat", "app", "account", new Column("ID"))
+        def tableless = new PrimaryKey()
+
+        expect: "different names on equal content share the hash (equals ignores the name)"
+        first.equals(second)
+        first.hashCode() == second.hashCode()
+
+        and: "column case stays significant"
+        !first.equals(otherCase)
+
+        and: "no NPE without a table"
+        tableless.hashCode() == tableless.hashCode()
+    }
+
     def "primary keys with equal content hash equally under the tr locale"() {
         given: "main compares primary keys case-sensitively and never case-folds in the hash"
         def original = java.util.Locale.getDefault()
