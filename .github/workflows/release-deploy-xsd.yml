@@ -84,7 +84,9 @@ jobs:
           SFTP_HOST: ${{ env.WPENGINE_SFTP_HOST }}
           SFTP_PORT: ${{ env.WPENGINE_SFTP_PORT }}
         run: |
-          sshpass -e sftp -P "$SFTP_PORT" -oCompression=yes -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
+          # -b - makes a failed `put` exit non-zero (piped sftp exits 0 regardless). -b also
+          # forces BatchMode yes, which blocks sshpass, so -oBatchMode=no must come first. [TECHOPS-1914]
+          sshpass -e sftp -oBatchMode=no -b - -P "$SFTP_PORT" -oCompression=yes -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
           put -r liquibase-core-repo/liquibase-standard/src/main/resources/www.liquibase.org/xml/ns/dbchangelog/* /xml/ns/dbchangelog/
           bye
           SFTP_EOF
@@ -141,7 +143,9 @@ jobs:
           SFTP_HOST: ${{ env.WPENGINE_SFTP_HOST }}
           SFTP_PORT: ${{ env.WPENGINE_SFTP_PORT }}
         run: |
-          sshpass -e sftp -P "$SFTP_PORT" -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
+          # -b - makes a failed `put` exit non-zero (piped sftp exits 0 regardless). -b also
+          # forces BatchMode yes, which blocks sshpass, so -oBatchMode=no must come first. [TECHOPS-1914]
+          sshpass -e sftp -oBatchMode=no -b - -P "$SFTP_PORT" -oStrictHostKeyChecking=yes "$SFTP_USER@$SFTP_HOST" <<'SFTP_EOF'
           put index-file/index.htm /xml/ns/dbchangelog/index.htm
           bye
           SFTP_EOF
