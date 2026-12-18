@@ -91,7 +91,8 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
 
         // Use the comparison object for the drop statement to get the correct index name from the target database
         Index comparisonIndex = (Index) differences.getComparisonObject();
-        if (comparisonIndex == null) {
+        boolean hasComparisonIndex = comparisonIndex != null;
+        if (!hasComparisonIndex) {
             comparisonIndex = index; // Fallback to reference object if comparison not available
         }
 
@@ -113,11 +114,17 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         Schema comparisonSchema = comparisonIndex.getSchema();
         Schema indexSchema = index.getSchema();
         if (control.getIncludeCatalog() && comparisonSchema != null && indexSchema != null) {
-            dropIndexChange.setCatalogName(comparisonSchema.getCatalogName());
+            dropIndexChange.setCatalogName(hasComparisonIndex
+                    ? comparisonSchema.getCatalogName()
+                    : CompareControl.SchemaComparison.convertSchema(
+                            comparisonSchema.getCatalogName(), control.getSchemaComparisons()));
             addIndexChange.setCatalogName(indexSchema.getCatalogName());
         }
         if (control.getIncludeSchema() && comparisonSchema != null && indexSchema != null) {
-            dropIndexChange.setSchemaName(comparisonSchema.getName());
+            dropIndexChange.setSchemaName(hasComparisonIndex
+                    ? comparisonSchema.getName()
+                    : CompareControl.SchemaComparison.convertSchema(
+                            comparisonSchema.getName(), control.getSchemaComparisons()));
             addIndexChange.setSchemaName(indexSchema.getName());
         }
 

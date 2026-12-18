@@ -1,5 +1,6 @@
 package liquibase.diff.output.changelog.core
 
+import liquibase.CatalogAndSchema
 import liquibase.change.core.AddPrimaryKeyChange
 import liquibase.change.core.AddUniqueConstraintChange
 import liquibase.change.core.CreateIndexChange
@@ -111,6 +112,41 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         changes[1] instanceof CreateIndexChange
         def createChange = (CreateIndexChange) changes[1]
         createChange.getIndexName() == indexName
+    }
+
+    def "fixChanged maps the fallback drop schema when the comparison object is absent"() {
+        given: "Index with only a reference object in a non-default schema"
+        def referenceIndex = new Index("IDX_REF")
+        referenceIndex.setRelation(new Table("ref_catalog", "ref_schema", "test_table"))
+        referenceIndex.addColumn(new Column("column1"))
+        referenceIndex.setUnique(false)
+
+        and: "Legacy differences without a comparison object"
+        def differences = new ObjectDifferences(new CompareControl())
+        differences.addDifference("someField", "oldValue", "newValue")
+
+        and: "Generator with a non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedIndexChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then: "Both drop and create target the mapped comparison schema and catalog"
+        mappedChanges[0] instanceof DropIndexChange
+        ((DropIndexChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropIndexChange) mappedChanges[0]).schemaName == "comp_schema"
+        mappedChanges[1] instanceof CreateIndexChange
+        ((CreateIndexChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((CreateIndexChange) mappedChanges[1]).schemaName == "comp_schema"
     }
 
     def "fixChanged respects catalog and schema settings from comparison object"() {
