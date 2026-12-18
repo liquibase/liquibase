@@ -132,7 +132,11 @@ public class PrimaryKey extends AbstractDatabaseObject {
 
     @Override
     public int hashCode() {
-        return toString().hashCode();
+        // equals compares the table and the column names (case-sensitively) and ignores the key
+        // name, so the hash is built from the same fields; also null-safe for a table-less key
+        int result = (getTable() != null) ? getTable().hashCode() : 0;
+        result = (31 * result) + ((getColumnNames() != null) ? getColumnNames().hashCode() : 0);
+        return result;
     }
 
     @Override
