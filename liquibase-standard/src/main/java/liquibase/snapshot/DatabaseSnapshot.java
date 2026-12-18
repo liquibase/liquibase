@@ -674,22 +674,41 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         }
 
         // An index may have been renamed after it was added, leaving its original bucket key stale.
-        // Recovery is restricted to indexes of the same class on the same relation instead of
-        // scanning every stored index for each new index.
+        // Recovery is restricted to indexes of the same class, and to the example's relation when it
+        // has one, instead of scanning every stored index for each new index.
         Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(example.getClass());
         if (indexesByRelation != null) {
-            Set<Index> relationCandidates = indexesByRelation.get(indexRelationKey(example));
-            if (relationCandidates != null) {
-                Index match = findNamedIndex(relationCandidates, example);
-                if (match != null) {
-                    if (key != null) {
-                        namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(match);
-                    }
-                    return match;
+            Index match;
+            if (example.getRelation() == null) {
+                match = findNamedIndexAcrossRelations(indexesByRelation, example);
+            } else {
+                Set<Index> relationCandidates = indexesByRelation.get(indexRelationKey(example));
+                match = (relationCandidates != null) ? findNamedIndex(relationCandidates, example) : null;
+            }
+            if (match != null) {
+                if (key != null) {
+                    namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(match);
                 }
+                return match;
             }
         }
         return null;
+    }
+
+    private Index findNamedIndexAcrossRelations(Map<String, Set<Index>> indexesByRelation, Index example) {
+        Index match = null;
+        String matchKey = null;
+        for (Set<Index> candidates : indexesByRelation.values()) {
+            Index candidate = findNamedIndex(candidates, example);
+            if (candidate != null) {
+                String candidateKey = candidate.toString();
+                if ((match == null) || (candidateKey.compareTo(matchKey) < 0)) {
+                    match = candidate;
+                    matchKey = candidateKey;
+                }
+            }
+        }
+        return match;
     }
 
     private Index findNamedIndex(Set<Index> candidates, Index example) {

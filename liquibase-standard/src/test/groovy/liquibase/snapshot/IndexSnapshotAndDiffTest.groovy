@@ -1045,6 +1045,21 @@ class IndexSnapshotAndDiffTest extends Specification {
         snapshot.get(index("idxBeforeRename", table, "firstname")) == null
     }
 
+    def "snapshot lookup finds a renamed index from a relation-less example"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def existing = index("idxBeforeRename", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        when:
+        existing.setName("idxAfterRename")
+
+        then:
+        snapshot.get(new Index("idxAfterRename")).is(existing)
+        snapshot.get(new Index("idxBeforeRename")) == null
+    }
+
     def "snapshot lookup restricts named index candidates to the example class"() {
         given:
         def database = new MySQLDatabase()
