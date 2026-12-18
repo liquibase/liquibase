@@ -689,6 +689,11 @@ public class OracleDatabase extends AbstractJdbcDatabase {
                 && ("int".equalsIgnoreCase(objectName) || "integer".equalsIgnoreCase(objectName))) {
             return "NUMBER(*, 0)";
         }
+        // Match the case used by createIndex, including names with '$' or '#' that
+        // Liquibase quotes even though Oracle permits these characters unquoted.
+        if (objectType == Index.class && objectName != null && mustQuoteObjectName(objectName, objectType)) {
+            return objectName;
+        }
         return super.correctObjectName(objectName, objectType);
     }
 }
