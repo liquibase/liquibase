@@ -3,8 +3,10 @@ package liquibase.diff.output.changelog.core;
 import liquibase.change.AddColumnConfig;
 import liquibase.change.Change;
 import liquibase.change.core.CreateIndexChange;
+import liquibase.database.AbstractJdbcDatabase;
 import liquibase.database.Database;
 import liquibase.database.core.MSSQLDatabase;
+import liquibase.diff.DiffResult;
 import liquibase.diff.IndexTarget;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.diff.output.DiffOutputControl;
@@ -52,12 +54,20 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         if (control.getIncludeTablespace()) {
             change.setTablespace(index.getTablespace());
         }
+        // A missing index may belong to a table that is also missing. MissingTableChangeGenerator
+        // qualifies that table only from the explicit include flags, so do not add the non-default
+        // target qualification here: the index must land wherever its table is created.
+        boolean tableMissing = isTableMissing(index, control, comparisonDatabase);
         Schema schema = getCreateSchema(index.getSchema(), IndexTarget.getSchema(index), control,
                 referenceDatabase, comparisonDatabase);
-        if (schema != null && control.includeIndexCatalog(schema, comparisonDatabase)) {
+        boolean includeCatalog = tableMissing ? control.getIncludeCatalog()
+                : control.includeIndexCatalog(schema, comparisonDatabase);
+        boolean includeSchema = tableMissing ? control.getIncludeSchema()
+                : control.includeIndexSchema(schema, comparisonDatabase);
+        if (includeCatalog && schema != null) {
             change.setCatalogName(schema.getCatalogName());
         }
-        if (schema != null && control.includeIndexSchema(schema, comparisonDatabase)) {
+        if (includeSchema && schema != null) {
             change.setSchemaName(schema.getName());
         }
         change.setIndexName(index.getName());
@@ -81,6 +91,19 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         }
 
         return new Change[] { change };
+    }
+
+    // DiffToChangeLog exposes the result on the comparison database for generators that need it,
+    // as MissingUniqueConstraintChangeGenerator already does. Direct generator callers fall back
+    // to the mapped destination.
+    private static boolean isTableMissing(Index index, DiffOutputControl control, Database comparisonDatabase) {
+        if (!(comparisonDatabase instanceof AbstractJdbcDatabase) || index.getRelation() == null) {
+            return false;
+        }
+        Object diffResult = ((AbstractJdbcDatabase) comparisonDatabase).get("diffResult");
+        return (diffResult instanceof DiffResult)
+                && (((DiffResult) diffResult).getMissingObject(index.getRelation(),
+                        control.getSchemaComparisons()) != null);
     }
 
     protected CreateIndexChange createCreateIndexChange() {

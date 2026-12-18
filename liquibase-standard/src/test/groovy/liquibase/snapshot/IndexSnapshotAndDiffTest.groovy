@@ -4,6 +4,7 @@ import liquibase.CatalogAndSchema
 import liquibase.change.Change
 import liquibase.change.core.AddUniqueConstraintChange
 import liquibase.change.core.CreateIndexChange
+import liquibase.change.core.CreateTableChange
 import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropUniqueConstraintChange
 import liquibase.changelog.ChangeLogParameters
@@ -1301,6 +1302,49 @@ class IndexSnapshotAndDiffTest extends Specification {
                 [IDX: ["ID"], EDITED: ["B"], MISSING: ["C"]]
         remaining.find { it.schema.name == "PUBLIC" && it.name == "EXTRA" }?.isUnique()
         remaining.find { it.schema.name == "PUBLIC" && it.name == "EDITED" }?.isUnique()
+
+        where:
+        includeSchema << [null, false, true]
+    }
+
+    def "a missing index follows its missing table's destination (includeSchema: #includeSchema)"(@TempDir File dir, Boolean includeSchema) {
+        given:
+        def reference = h2("CREATE TABLE person (id INT)", "CREATE INDEX idx ON person(id)")
+        def comparison = h2("CREATE SCHEMA B")
+        def file = new File(dir, "missing-table.xml")
+
+        when:
+        def command = new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "PUBLIC")
+                .addArgumentValue("schemas", "B")
+                .addArgumentValue("changelogFile", file.absolutePath)
+        if (includeSchema != null) {
+            command.addArgumentValue("includeSchema", includeSchema)
+        }
+        command.execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        def table = changes.find { it instanceof CreateTableChange }
+        def index = changes.find { it instanceof CreateIndexChange }
+
+        then: "the table and its index share one destination"
+        table != null
+        index != null
+        table.schemaName == index.schemaName
+        table.schemaName == (includeSchema == true ? "B" : null)
+
+        when: "apply on the comparison connection, whose default schema is PUBLIC"
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+        def appliedSchema = includeSchema == true ? "B" : "PUBLIC"
+
+        then: "the index can be created on the table just created"
+        snapshotSchemas(comparison, appliedSchema).get(Index)*.name == ["IDX"]
 
         where:
         includeSchema << [null, false, true]
