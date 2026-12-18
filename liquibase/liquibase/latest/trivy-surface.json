@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a282d2-6c07-76d7-888c-9a85ee4477a4",
-  "CreatedAt": "2026-12-17T07:05:58.023449819Z",
+  "ReportID": "01a287f8-e76d-721e-a68d-b6539cafb8d2",
+  "CreatedAt": "2026-12-18T07:06:06.061139984Z",
   "ArtifactID": "sha256:b685836ed5e9a4de6094630f455ef4ee0dde07f9263323258d610c2d093bd367",
   "ArtifactName": "ghcr.io/liquibase/liquibase/liquibase-liquibase:f68474a5b14766a45e9e1ee3c662aecc095ca7f7",
   "ArtifactType": "container_image",
@@ -32,7 +32,7 @@
       "ghcr.io/liquibase/liquibase/liquibase-liquibase:f68474a5b14766a45e9e1ee3c662aecc095ca7f7"
     ],
     "RepoDigests": [
-      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:59b739949a14fc69f0a38edf2cde7b20ee45f3eb5008e12f16abff1f862548eb"
+      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:eb77a29069c0126ba28ae57935a5d82c88bc7ff7397405f57135e98ac875e5fc"
     ],
     "Reference": "ghcr.io/liquibase/liquibase/liquibase-liquibase:f68474a5b14766a45e9e1ee3c662aecc095ca7f7",
     "ImageConfig": {
@@ -10948,7 +10948,7 @@
             "https://go.dev/issue/82374",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97044.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115887.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
             "https://pkg.go.dev/vuln/GO-2026-7051"
           ],
           "PublishedDate": "2026-12-10T22:21:08.41Z",
@@ -10998,7 +10998,7 @@
             "https://go.dev/issue/82948",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97047.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115887.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
             "https://pkg.go.dev/vuln/GO-2026-7052"
           ],
           "PublishedDate": "2026-12-10T22:21:08.54Z",
@@ -11044,7 +11044,7 @@
             "https://go.dev/issue/83243",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97048.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115887.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
             "https://pkg.go.dev/vuln/GO-2026-7037"
           ],
           "PublishedDate": "2026-12-10T22:21:08.653Z",
@@ -11090,7 +11090,7 @@
             "https://go.dev/issue/83244",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97049.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115887.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
             "https://pkg.go.dev/vuln/GO-2026-7039"
           ],
           "PublishedDate": "2026-12-10T22:21:08.75Z",
@@ -11138,7 +11138,7 @@
             "https://go.dev/issue/83349",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97053.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115887.html",
+            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
             "https://pkg.go.dev/vuln/GO-2026-7049"
           ],
           "PublishedDate": "2026-12-10T22:21:08.98Z",
