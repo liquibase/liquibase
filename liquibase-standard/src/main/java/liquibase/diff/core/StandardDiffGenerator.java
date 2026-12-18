@@ -90,7 +90,7 @@ public class StandardDiffGenerator implements DiffGenerator {
         Set<Index> comparisonIndexesWithCounterpart =
                 Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
 
-        boolean useTargetKeys = hasMultipleTargets(schemaComparisons, referenceDatabase, comparisonDatabase);
+        boolean useTargetKeys = IndexTarget.usesTargetKeys(schemaComparisons, referenceDatabase, comparisonDatabase);
         for (CompareControl.SchemaComparison mapping : schemaComparisons) {
             // A physical index outside this mapping's target cannot satisfy a missing index or
             // authorize a drop, even if its schema happens to match the reference schema.
@@ -219,19 +219,6 @@ public class StandardDiffGenerator implements DiffGenerator {
         // An index matched by any mapping into its schema must not be dropped.
         comparisonIndexesInScope.removeAll(comparisonIndexesWithCounterpart);
         comparisonIndexesInScope.forEach(diffResult::addUnexpectedObject);
-    }
-
-    private static boolean hasMultipleTargets(CompareControl.SchemaComparison[] mappings,
-                                              Database referenceDatabase, Database comparisonDatabase) {
-        for (int i = 0; i < mappings.length; i++) {
-            for (int j = 0; j < i; j++) {
-                if (mappings[i].getReferenceSchema().equals(mappings[j].getReferenceSchema(), referenceDatabase)
-                        && !mappings[i].getComparisonSchema().equals(mappings[j].getComparisonSchema(), comparisonDatabase)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private static void collectOtherCounterparts(List<Index> referenceIndexes, List<Index> comparisonIndexes,

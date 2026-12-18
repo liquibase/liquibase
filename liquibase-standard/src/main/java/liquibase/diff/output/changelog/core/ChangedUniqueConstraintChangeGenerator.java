@@ -65,39 +65,36 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeG
         Schema createSchema = getCreateSchema(uniqueConstraint.getSchema(), comparisonSchema, control,
                 referenceDatabase, comparisonDatabase);
         Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
-        if (control.getIncludeCatalog() && dropSchema != null && createSchema != null) {
+        if (dropSchema != null && createSchema != null && control.includeIndexCatalog(dropSchema, comparisonDatabase)) {
             dropUniqueConstraintChange.setCatalogName(dropSchema.getCatalogName());
             addUniqueConstraintChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (control.getIncludeSchema() && dropSchema != null && createSchema != null) {
+        if (dropSchema != null && createSchema != null && control.includeIndexSchema(dropSchema, comparisonDatabase)) {
             dropUniqueConstraintChange.setSchemaName(dropSchema.getName());
             addUniqueConstraintChange.setSchemaName(createSchema.getName());
         }
 
-        Index backingIndex = uniqueConstraint.getBackingIndex();
+        Index backingIndex = handleBackingIndex(uniqueConstraint.getBackingIndex(), uniqueConstraint.getSchema(), createSchema,
+                control, referenceDatabase, comparisonDatabase);
         if (comparisonDatabase instanceof OracleDatabase) {
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
-                Index targetIndex = backingIndexForTarget(backingIndex, uniqueConstraint.getSchema(), createSchema,
-                        control, referenceDatabase, comparisonDatabase);
-                Change[] missingIndexChanges = ChangeGeneratorFactory.getInstance().fixMissing(targetIndex, control, referenceDatabase, comparisonDatabase);
+                Change[] missingIndexChanges = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
                 if (missingIndexChanges != null) {
                     returnList.addAll(Arrays.asList(missingIndexChanges));
                 }
 
                 addUniqueConstraintChange.setForIndexName(backingIndex.getName());
-                Schema schema = targetIndex.getSchema();
+                Schema schema = backingIndex.getSchema();
                 if (schema != null) {
-                    if (control.getIncludeCatalog()) {
+                    if (control.includeIndexCatalog(schema, comparisonDatabase)) {
                         addUniqueConstraintChange.setForIndexCatalogName(schema.getCatalogName());
                     }
-                    if (control.getIncludeSchema()) {
+                    if (control.includeIndexSchema(schema, comparisonDatabase)) {
                         addUniqueConstraintChange.setForIndexSchemaName(schema.getName());
                     }
                 }
             }
         }
-
-        control.setAlreadyHandledChangedBackingIndex(backingIndex);
 
         returnList.add(addUniqueConstraintChange);
 

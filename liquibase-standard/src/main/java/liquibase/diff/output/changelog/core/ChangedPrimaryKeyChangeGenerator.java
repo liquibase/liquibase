@@ -73,23 +73,22 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractIndexChangeGenerat
         addPkChange.setConstraintName(pk.getName());
 
         Schema createSchema = getCreateSchema(pk.getSchema(), comparisonSchema, control, referenceDatabase, comparisonDatabase);
-        Index backingIndex = pk.getBackingIndex();
+        Index backingIndex = handleBackingIndex(pk.getBackingIndex(), pk.getSchema(), createSchema,
+                control, referenceDatabase, comparisonDatabase);
         if (comparisonDatabase instanceof OracleDatabase) {
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
-                Index targetIndex = backingIndexForTarget(backingIndex, pk.getSchema(), createSchema,
-                        control, referenceDatabase, comparisonDatabase);
-                Change[] indexChanges = ChangeGeneratorFactory.getInstance().fixMissing(targetIndex, control, referenceDatabase, comparisonDatabase);
+                Change[] indexChanges = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
                 if (indexChanges != null) {
                     returnList.addAll(Arrays.asList(indexChanges));
                 }
 
                 addPkChange.setForIndexName(backingIndex.getName());
-                Schema schema = targetIndex.getSchema();
+                Schema schema = backingIndex.getSchema();
                 if (schema != null) {
-                    if (control.getIncludeCatalog()) {
+                    if (control.includeIndexCatalog(schema, comparisonDatabase)) {
                         addPkChange.setForIndexCatalogName(schema.getCatalogName());
                     }
-                    if (control.getIncludeSchema()) {
+                    if (control.includeIndexSchema(schema, comparisonDatabase)) {
                         addPkChange.setForIndexSchemaName(schema.getName());
                     }
                 }
@@ -98,11 +97,11 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractIndexChangeGenerat
         returnList.add(addPkChange);
 
         Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
-        if (control.getIncludeCatalog() && dropSchema != null && createSchema != null) {
+        if (dropSchema != null && createSchema != null && control.includeIndexCatalog(dropSchema, comparisonDatabase)) {
             dropPkChange.setCatalogName(dropSchema.getCatalogName());
             addPkChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (control.getIncludeSchema() && dropSchema != null && createSchema != null) {
+        if (dropSchema != null && createSchema != null && control.includeIndexSchema(dropSchema, comparisonDatabase)) {
             dropPkChange.setSchemaName(dropSchema.getName());
             addPkChange.setSchemaName(createSchema.getName());
         }
@@ -119,8 +118,6 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractIndexChangeGenerat
         }
 
         StringUtil.ToStringFormatter formatter = new StringUtil.ToStringFormatter();
-
-        control.setAlreadyHandledChangedBackingIndex(backingIndex);
 
         control.setAlreadyHandledChanged(new UniqueConstraint().setRelation(pk.getTable()).setColumns(referenceColumns));
         if (!StringUtil.join(referenceColumns, ",", formatter).equalsIgnoreCase(StringUtil.join(comparedColumns, "," , formatter))) {

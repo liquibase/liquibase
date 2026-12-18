@@ -12,8 +12,12 @@ import liquibase.database.core.OracleDatabase
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.compare.DatabaseObjectComparatorFactory
+import liquibase.diff.core.StandardDiffGenerator
 import liquibase.diff.output.DiffOutputControl
 import liquibase.diff.output.changelog.ChangeGeneratorFactory
+import liquibase.diff.output.changelog.DiffToChangeLog
+import liquibase.snapshot.DatabaseSnapshot
+import liquibase.snapshot.SnapshotControl
 import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
@@ -415,6 +419,59 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         "UC" | new H2Database()     | DropUniqueConstraintChange | AddUniqueConstraintChange
         "PK" | new OracleDatabase() | DropPrimaryKeyChange       | AddPrimaryKeyChange
         "UC" | new OracleDatabase() | DropUniqueConstraintChange | AddUniqueConstraintChange
+    }
+
+    def "a changed #kind and its index generate one Oracle replacement per target (#sources to #targets)"() {
+        given:
+        def database = new OracleDatabase()
+        def constraintType = kind == "PK" ? PrimaryKey : UniqueConstraint
+        def constraint = { idx -> kind == "PK" ? idx.relation.primaryKey : idx.relation.uniqueConstraints.first() }
+        def desired = backingIndex(kind, new CatalogAndSchema("R", "R"), "REF", "first", "last")
+        def actual = destinations.collect { backingIndex(kind, new CatalogAndSchema(it, it), "TARGET", "last", "first") }
+        def mappings = [sources.tokenize(","), targets.tokenize(",")].transpose().collect { source, target ->
+            new CompareControl.SchemaComparison(new CatalogAndSchema(source, null), new CatalogAndSchema(target, null))
+        } as CompareControl.SchemaComparison[]
+        def control = new CompareControl(mappings, [Index, constraintType] as Set)
+        def types = new SnapshotControl(database, false, Index, constraintType)
+        def reference = Stub(DatabaseSnapshot) {
+            getDatabase() >> database
+            getSnapshotControl() >> types
+            get(Index) >> ([desired] as Set)
+            get(constraintType) >> ([constraint(desired)] as Set)
+            get(_ as PrimaryKey) >> constraint(desired)
+            get(_ as UniqueConstraint) >> constraint(desired)
+        }
+        def comparison = Stub(DatabaseSnapshot) {
+            getDatabase() >> database
+            getSnapshotControl() >> types
+            get(Index) >> (actual as Set)
+            get(constraintType) >> (actual.collect(constraint) as Set)
+            get(constraint(desired)) >> constraint(actual.first())
+        }
+
+        when:
+        def result = new StandardDiffGenerator().compare(reference, comparison, control)
+        def output = new DiffOutputControl(false, false, false, control.schemaComparisons)
+        output.setQualifyNonDefaultIndexes(true, true)
+        def changes = new DiffToChangeLog(result, output).generateChangeSets().collectMany { it.changes }
+
+        then:
+        result.getChangedObjects(constraintType).size() == 1
+        result.getChangedObjects(Index).size() == destinations.size()
+        changes*.catalogName.toSet() == destinations.toSet()
+        destinations.every { target ->
+            changes.findAll { it.catalogName == target }*.class == (kind == "PK" ?
+                    [DropPrimaryKeyChange, CreateIndexChange, AddPrimaryKeyChange] :
+                    [DropUniqueConstraintChange, CreateIndexChange, AddUniqueConstraintChange])
+        }
+
+        where:
+        kind | sources | targets | destinations
+        "PK" | "R"     | "B"     | ["B"]
+        "PK" | "R,R"   | "B,A"   | ["B", "A"]
+        "PK" | "R,R"   | "B,R"   | ["B", "R"]
+        "PK" | "R,S,S" | "B,X,Y" | ["B"]
+        "UC" | "R,R"   | "B,A"   | ["B", "A"]
     }
 
     private static Index backingIndex(String kind, CatalogAndSchema schema, String name, String first, String second) {

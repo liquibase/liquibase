@@ -54,10 +54,10 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         }
         Schema schema = getCreateSchema(index.getSchema(), IndexTarget.getSchema(index), control,
                 referenceDatabase, comparisonDatabase);
-        if (control.getIncludeCatalog() && schema != null) {
+        if (schema != null && control.includeIndexCatalog(schema, comparisonDatabase)) {
             change.setCatalogName(schema.getCatalogName());
         }
-        if (control.getIncludeSchema() && schema != null) {
+        if (schema != null && control.includeIndexSchema(schema, comparisonDatabase)) {
             change.setSchemaName(schema.getName());
         }
         change.setIndexName(index.getName());

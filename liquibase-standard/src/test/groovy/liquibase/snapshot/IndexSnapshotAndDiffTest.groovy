@@ -6,6 +6,8 @@ import liquibase.change.core.AddUniqueConstraintChange
 import liquibase.change.core.CreateIndexChange
 import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropUniqueConstraintChange
+import liquibase.changelog.ChangeLogParameters
+import liquibase.command.CommandScope
 import liquibase.database.Database
 import liquibase.database.DatabaseFactory
 import liquibase.database.core.H2Database
@@ -22,12 +24,15 @@ import liquibase.diff.output.DiffOutputControl
 import liquibase.diff.output.changelog.DiffToChangeLog
 import liquibase.diff.output.changelog.core.MissingUniqueConstraintChangeGenerator
 import liquibase.exception.DatabaseException
+import liquibase.parser.ChangeLogParserFactory
+import liquibase.resource.DirectoryResourceAccessor
 import liquibase.structure.DatabaseObject
 import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.Table
 import liquibase.structure.core.UniqueConstraint
 import spock.lang.Specification
+import spock.lang.TempDir
 
 import java.sql.Connection
 import java.sql.DriverManager
@@ -1246,6 +1251,50 @@ class IndexSnapshotAndDiffTest extends Specification {
         result.unexpectedObjects*.schema*.name == ["a"]
         changes*.class == [DropIndexChange]
         changes[0].schemaName == "a"
+    }
+
+    def "diffChangelog scopes surplus index drops to the mapped schema (includeSchema: #includeSchema)"(@TempDir File dir, Boolean includeSchema) {
+        given:
+        def reference = h2("CREATE TABLE person (id INT)", "CREATE INDEX idx ON person(id)")
+        def comparison = h2("CREATE SCHEMA B", "CREATE TABLE B.person (id INT)",
+                "CREATE INDEX B.idx ON B.person(id)", "CREATE INDEX B.extra ON B.person(id)",
+                "CREATE TABLE person (id INT)", "CREATE UNIQUE INDEX extra ON person(id)")
+        def file = new File(dir, "indexes.xml")
+
+        when:
+        def command = new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "PUBLIC")
+                .addArgumentValue("schemas", "B")
+                .addArgumentValue("diffTypes", "indexes")
+                .addArgumentValue("changelogFile", file.absolutePath)
+        if (includeSchema != null) {
+            command.addArgumentValue("includeSchema", includeSchema)
+        }
+        command.execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        if (includeSchema == false) {
+            // An explicitly portable changelog is applied with B as the deployment default.
+            comparison.database.defaultSchemaName = "B"
+            comparison.connection.schema = "B"
+        }
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+        def remaining = snapshotSchemas(comparison, "PUBLIC", "B").get(Index)
+
+        then:
+        changes*.class == [DropIndexChange]
+        changes.first().schemaName == (includeSchema == false ? null : "B")
+        remaining.findAll { it.schema.name == "B" }*.name == ["IDX"]
+        remaining.find { it.schema.name == "PUBLIC" && it.name == "EXTRA" }?.isUnique()
+
+        where:
+        includeSchema << [null, false, true]
     }
 
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {

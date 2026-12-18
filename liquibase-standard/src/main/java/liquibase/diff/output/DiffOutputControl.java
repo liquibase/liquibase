@@ -33,6 +33,8 @@ public class DiffOutputControl {
     private boolean includeSchema;
     private boolean includeCatalog;
     private boolean includeTablespace;
+    private boolean qualifyNonDefaultIndexCatalogs;
+    private boolean qualifyNonDefaultIndexSchemas;
 
     @Getter
     @Setter
@@ -93,6 +95,22 @@ public class DiffOutputControl {
     public DiffOutputControl setIncludeCatalog(boolean includeCatalog) {
         this.includeCatalog = includeCatalog;
         return this;
+    }
+
+    /** Preserve a non-default destination for index changes when the command omitted the corresponding option. */
+    public void setQualifyNonDefaultIndexes(boolean catalogs, boolean schemas) {
+        qualifyNonDefaultIndexCatalogs = catalogs;
+        qualifyNonDefaultIndexSchemas = schemas;
+    }
+
+    public boolean includeIndexCatalog(Schema target, Database database) {
+        return getIncludeCatalog() || (qualifyNonDefaultIndexCatalogs && target.getCatalogName() != null
+                && !target.getCatalogName().equals(database.getDefaultCatalogName()));
+    }
+
+    public boolean includeIndexSchema(Schema target, Database database) {
+        return getIncludeSchema() || (qualifyNonDefaultIndexSchemas && database.supports(Schema.class)
+                && target.getName() != null && !target.getName().equals(database.getDefaultSchemaName()));
     }
 
     public boolean getIncludeTablespace() {

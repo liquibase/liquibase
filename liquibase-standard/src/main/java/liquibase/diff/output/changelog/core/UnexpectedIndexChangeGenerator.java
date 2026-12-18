@@ -10,6 +10,7 @@ import liquibase.diff.output.changelog.UnexpectedObjectChangeGenerator;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.ForeignKey;
 import liquibase.structure.core.Index;
+import liquibase.structure.core.Schema;
 
 public class UnexpectedIndexChangeGenerator extends AbstractChangeGenerator implements UnexpectedObjectChangeGenerator {
     @Override
@@ -38,11 +39,12 @@ public class UnexpectedIndexChangeGenerator extends AbstractChangeGenerator impl
 
         DropIndexChange change = new DropIndexChange();
         change.setTableName(index.getRelation().getName());
-        if (control.getIncludeCatalog()) {
-            change.setCatalogName(index.getRelation().getSchema().getCatalogName());
+        Schema schema = index.getSchema();
+        if (schema != null && control.includeIndexCatalog(schema, comparisonDatabase)) {
+            change.setCatalogName(schema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setSchemaName(index.getRelation().getSchema().getName());
+        if (schema != null && control.includeIndexSchema(schema, comparisonDatabase)) {
+            change.setSchemaName(schema.getName());
         }
         change.setIndexName(index.getName());
         change.setAssociatedWith(index.getAssociatedWithAsString());

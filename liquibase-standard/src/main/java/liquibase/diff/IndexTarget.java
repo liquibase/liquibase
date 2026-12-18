@@ -2,6 +2,7 @@ package liquibase.diff;
 
 import liquibase.CatalogAndSchema;
 import liquibase.database.Database;
+import liquibase.diff.compare.CompareControl;
 import liquibase.structure.core.Index;
 import liquibase.structure.core.Relation;
 import liquibase.structure.core.Schema;
@@ -17,6 +18,23 @@ public final class IndexTarget {
 
     public static Schema getSchema(Index index) {
         return index.getAttribute(TARGET_SCHEMA, Schema.class);
+    }
+
+    /** The diff result and constraint generators must use the same keys for backing indexes. */
+    public static boolean usesTargetKeys(CompareControl.SchemaComparison[] mappings,
+                                         Database referenceDatabase, Database comparisonDatabase) {
+        if (mappings == null) {
+            return false;
+        }
+        for (int i = 0; i < mappings.length; i++) {
+            for (int j = 0; j < i; j++) {
+                if (mappings[i].getReferenceSchema().equals(mappings[j].getReferenceSchema(), referenceDatabase)
+                        && !mappings[i].getComparisonSchema().equals(mappings[j].getComparisonSchema(), comparisonDatabase)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static Schema resolve(CatalogAndSchema target, Database database) {
