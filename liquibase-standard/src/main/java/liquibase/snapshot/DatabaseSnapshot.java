@@ -45,6 +45,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
     private final DatabaseObjectCollection allFound;
     private final DatabaseObjectCollection referencedObjects;
     private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
+    private final Map<Class<?>, Set<Index>> foundIndexesByClass = new ConcurrentHashMap<>();
     private final Map<Class<? extends DatabaseObject>, Set<DatabaseObject>> knownNull = new ConcurrentHashMap<>();
 
     private final Map<String, Object> snapshotScratchPad = new ConcurrentHashMap<>();
@@ -581,14 +582,28 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
 
     private void addFound(DatabaseObject object) {
         allFound.add(object);
-        if ((object instanceof Index) && (object.getName() != null)) {
+        if (object instanceof Index) {
             Index index = (Index) object;
-            namedIndexes.computeIfAbsent(indexNameKey(index), k -> ConcurrentHashMap.newKeySet()).add(index);
+            foundIndexesByClass.computeIfAbsent(index.getClass(), k -> ConcurrentHashMap.newKeySet()).add(index);
+            if (index.getName() != null) {
+                String key = indexNameKey(index);
+                if (key != null) {
+                    namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(index);
+                }
+            }
         }
     }
 
-    private static String indexNameKey(Index index) {
-        return index.getName().toLowerCase(Locale.US);
+    private String indexNameKey(Index index) {
+        String name = index.getName();
+        if (name == null) {
+            return null;
+        }
+        String correctedName = database.correctObjectName(name, index.getClass());
+        if (correctedName == null) {
+            return null;
+        }
+        return database.isCaseSensitive() ? correctedName : correctedName.toUpperCase(Locale.ROOT);
     }
 
     /**
@@ -629,17 +644,39 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
     /**
      * Returns the already included index with the same name as the example. Two separately named
      * indexes may cover the same columns, so the generic comparator-based lookup must not merge them.
-     * Candidates are indexed by name to avoid scanning every index in the snapshot.
+     * Candidates are indexed by name to avoid scanning every index in the snapshot; lookups also
+     * check the current name of the stored index in case it was renamed after being added.
      */
     private Index getNamedIndex(Index example) {
-        Set<Index> candidates = namedIndexes.get(indexNameKey(example));
-        if (candidates == null) {
-            return null;
+        String key = indexNameKey(example);
+        Set<Index> candidates = (key != null) ? namedIndexes.get(key) : null;
+        if (candidates != null) {
+            Index match = findNamedIndex(candidates, example);
+            if (match != null) {
+                return match;
+            }
         }
+
+        // An index may have been renamed after it was added, leaving its original bucket key stale.
+        Set<Index> indexesOfType = foundIndexesByClass.get(example.getClass());
+        if (indexesOfType != null) {
+            Index match = findNamedIndex(indexesOfType, example);
+            if (match != null) {
+                if (key != null) {
+                    namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(match);
+                }
+                return match;
+            }
+        }
+        return null;
+    }
+
+    private Index findNamedIndex(Set<Index> candidates, Index example) {
         Index match = null;
         String matchKey = null;
         for (Index existing : candidates) {
-            if (!DefaultDatabaseObjectComparator.nameMatches(existing, example, database)
+            if ((existing.getClass() != example.getClass())
+                    || !DefaultDatabaseObjectComparator.nameMatches(existing, example, database)
                     || !DatabaseObjectComparatorFactory.getInstance().isSameObject(existing, example, schemaComparisons, database)) {
                 continue;
             }

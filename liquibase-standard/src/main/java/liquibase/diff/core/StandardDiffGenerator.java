@@ -82,7 +82,63 @@ public class StandardDiffGenerator implements DiffGenerator {
 
         Set<Index> referenceSnapshotIndexes = referenceSnapshot.get(Index.class);
         Set<Index> comparisonSnapshotIndexes = comparisonSnapshot.get(Index.class);
-        for (CompareControl.SchemaComparison schemaComparison : schemaComparisons) {
+
+        String[] comparisonSchemaNames = new String[schemaComparisons.length];
+        String[] referenceSchemaNames = new String[schemaComparisons.length];
+        for (int i = 0; i < schemaComparisons.length; i++) {
+            CompareControl.SchemaComparison schemaComparison = schemaComparisons[i];
+            comparisonSchemaNames[i] = StringUtils.trimToEmpty(
+                    schemaComparison.getComparisonSchema().standardize(comparisonDatabase).getSchemaName());
+            referenceSchemaNames[i] = StringUtils.trimToEmpty(
+                    schemaComparison.getReferenceSchema().standardize(comparisonDatabase).getSchemaName());
+        }
+
+        // Each comparison index participates in every mapping whose comparison or reference schema
+        // matches it. Keep per-mapping pairing independent, but track matches across all mappings
+        // so a comparison index matched under one mapping is not reported as unexpected under another.
+        List<List<Index>> comparisonIndexesByMapping = new ArrayList<>(schemaComparisons.length);
+        for (int i = 0; i < schemaComparisons.length; i++) {
+            comparisonIndexesByMapping.add(new ArrayList<>());
+        }
+        Set<Index> comparisonIndexesInScope =
+                Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
+        for (Index comparisonObject : comparisonSnapshotIndexes) {
+            Schema comparisonObjectSchema = comparisonObject.getSchema();
+            if (comparisonObjectSchema == null) {
+                comparisonIndexesInScope.add(comparisonObject);
+                for (List<Index> comparisonIndexes : comparisonIndexesByMapping) {
+                    comparisonIndexes.add(comparisonObject);
+                }
+                continue;
+            }
+
+            String comparisonObjectSchemaName = StringUtils.trimToEmpty(
+                    comparisonObjectSchema.toCatalogAndSchema().standardize(comparisonDatabase).getSchemaName());
+            boolean inScope = false;
+            for (int i = 0; i < schemaComparisons.length; i++) {
+                String schemaComparisonName1 = comparisonSchemaNames[i];
+                String schemaComparisonName2 = referenceSchemaNames[i];
+                String objectSchemaName = comparisonObjectSchemaName;
+                if (objectSchemaName.isEmpty() && !schemaComparisonName1.isEmpty()
+                        && !schemaComparisonName2.isEmpty()) {
+                    objectSchemaName = StringUtils.trimToEmpty(comparisonObjectSchema.getName());
+                }
+                if (objectSchemaName.equalsIgnoreCase(schemaComparisonName1)
+                        || objectSchemaName.equalsIgnoreCase(schemaComparisonName2)) {
+                    comparisonIndexesByMapping.get(i).add(comparisonObject);
+                    inScope = true;
+                }
+            }
+            if (inScope) {
+                comparisonIndexesInScope.add(comparisonObject);
+            }
+        }
+
+        Set<Index> matchedComparisonIndexesAcrossMappings =
+                Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
+
+        for (int schemaComparisonIndex = 0; schemaComparisonIndex < schemaComparisons.length; schemaComparisonIndex++) {
+            CompareControl.SchemaComparison schemaComparison = schemaComparisons[schemaComparisonIndex];
             List<Index> referenceIndexes = new ArrayList<>();
             for (Index referenceObject : referenceSnapshotIndexes) {
                 Schema referenceObjectSchema = referenceObject.getSchema();
@@ -98,27 +154,7 @@ public class StandardDiffGenerator implements DiffGenerator {
                 referenceIndexes.add(referenceObject);
             }
 
-            List<Index> comparisonIndexes = new ArrayList<>();
-            for (Index comparisonObject : comparisonSnapshotIndexes) {
-                Schema comparisonObjectSchema = comparisonObject.getSchema();
-                if (comparisonObjectSchema != null) {
-                    String comparisonObjectSchemaName = StringUtils.trimToEmpty(
-                            comparisonObjectSchema.toCatalogAndSchema().standardize(comparisonDatabase).getSchemaName());
-                    String schemaComparisonName1 = StringUtils.trimToEmpty(
-                            schemaComparison.getComparisonSchema().standardize(comparisonDatabase).getSchemaName());
-                    String schemaComparisonName2 = StringUtils.trimToEmpty(
-                            schemaComparison.getReferenceSchema().standardize(comparisonDatabase).getSchemaName());
-
-                    if (comparisonObjectSchemaName.isEmpty() && !schemaComparisonName1.isEmpty()
-                            && !schemaComparisonName2.isEmpty()) {
-                        comparisonObjectSchemaName = StringUtils.trimToEmpty(comparisonObjectSchema.getName());
-                    }
-                    if (!(comparisonObjectSchemaName.equalsIgnoreCase(schemaComparisonName1) || comparisonObjectSchemaName.equals(schemaComparisonName2))) {
-                        continue;
-                    }
-                }
-                comparisonIndexes.add(comparisonObject);
-            }
+            List<Index> comparisonIndexes = comparisonIndexesByMapping.get(schemaComparisonIndex);
 
             referenceIndexes.sort(INDEX_MATCH_ORDER);
             comparisonIndexes.sort(INDEX_MATCH_ORDER);
@@ -130,8 +166,8 @@ public class StandardDiffGenerator implements DiffGenerator {
             Map<String, List<Index>> comparisonsByName = new HashMap<>();
             for (Index comparisonIndex : comparisonIndexes) {
                 if (comparisonIndex.getName() != null) {
-                    comparisonsByName.computeIfAbsent(normalizeName(comparisonIndex.getName()), key -> new LinkedList<>())
-                            .add(comparisonIndex);
+                    comparisonsByName.computeIfAbsent(indexNameKey(comparisonIndex, comparisonDatabase),
+                            key -> new LinkedList<>()).add(comparisonIndex);
                 }
             }
 
@@ -141,7 +177,7 @@ public class StandardDiffGenerator implements DiffGenerator {
                 if (referenceIndex.getName() == null) {
                     continue;
                 }
-                List<Index> candidates = comparisonsByName.get(normalizeName(referenceIndex.getName()));
+                List<Index> candidates = comparisonsByName.get(indexNameKey(referenceIndex, comparisonDatabase));
                 if (candidates == null) {
                     continue;
                 }
@@ -151,6 +187,7 @@ public class StandardDiffGenerator implements DiffGenerator {
                     if (isSameNamedIndex(referenceIndex, comparisonIndex, comparisonDatabase, schemaComparisons)) {
                         matches.put(referenceIndex, comparisonIndex);
                         matchedComparisonIndexes.add(comparisonIndex);
+                        matchedComparisonIndexesAcrossMappings.add(comparisonIndex);
                         candidateIterator.remove();
                         break;
                     }
@@ -168,8 +205,8 @@ public class StandardDiffGenerator implements DiffGenerator {
                 if (matchedComparisonIndexes.contains(comparisonIndex)) {
                     continue;
                 }
-                comparisonsByColumns.computeIfAbsent(columnMatchKey(comparisonIndex), key -> new LinkedList<>())
-                        .add(comparisonIndex);
+                comparisonsByColumns.computeIfAbsent(columnMatchKey(comparisonIndex, comparisonDatabase),
+                        key -> new LinkedList<>()).add(comparisonIndex);
                 if (comparisonIndex.getName() == null) {
                     unnamedComparisons.add(comparisonIndex);
                     if (comparisonIndex.getRelation() == null) {
@@ -203,17 +240,18 @@ public class StandardDiffGenerator implements DiffGenerator {
                     } else {
                         comparisonIndex = findFallbackMatch(referenceIndex, matchedComparisonIndexes,
                                 schemaComparisons, comparisonDatabase,
-                                comparisonsByColumns.get(columnMatchKey(referenceIndex)),
+                                comparisonsByColumns.get(columnMatchKey(referenceIndex, comparisonDatabase)),
                                 unnamedComparisonsWithNullRelation, unnamedComparisonsWithoutColumns);
                     }
                 } else if (!referenceIndex.getColumns().isEmpty()) {
                     comparisonIndex = findFallbackMatch(referenceIndex, matchedComparisonIndexes,
                             schemaComparisons, comparisonDatabase,
-                            comparisonsByColumns.get(columnMatchKey(referenceIndex)));
+                            comparisonsByColumns.get(columnMatchKey(referenceIndex, comparisonDatabase)));
                 }
                 if (comparisonIndex != null) {
                     matches.put(referenceIndex, comparisonIndex);
                     matchedComparisonIndexes.add(comparisonIndex);
+                    matchedComparisonIndexesAcrossMappings.add(comparisonIndex);
                 }
             }
 
@@ -229,11 +267,13 @@ public class StandardDiffGenerator implements DiffGenerator {
                     }
                 }
             }
+        }
 
-            for (Index comparisonIndex : comparisonIndexes) {
-                if (!matchedComparisonIndexes.contains(comparisonIndex)) {
-                    diffResult.addUnexpectedObject(comparisonIndex);
-                }
+        // Emit unexpected indexes only after every mapping has been matched, so an index that
+        // matches under one mapping is never reported as unexpected because of another mapping.
+        for (Index comparisonIndex : comparisonIndexesInScope) {
+            if (!matchedComparisonIndexesAcrossMappings.contains(comparisonIndex)) {
+                diffResult.addUnexpectedObject(comparisonIndex);
             }
         }
     }
@@ -274,28 +314,68 @@ public class StandardDiffGenerator implements DiffGenerator {
         return null;
     }
 
-    private static String normalizeName(String name) {
+    private static String indexNameKey(Index index, Database database) {
+        return normalizeIdentifier(index.getName(), index.getClass(), database);
+    }
+
+    private static String normalizeIdentifier(String name, Class<? extends DatabaseObject> objectType,
+                                              Database database) {
+        if (name == null) {
+            return "";
+        }
+        String correctedName = database.correctObjectName(name, objectType);
+        if (correctedName == null) {
+            return "";
+        }
+        return database.isCaseSensitive() ? correctedName : correctedName.toUpperCase(Locale.ROOT);
+    }
+
+    private static String rawNormalizeName(String name) {
         return name.toLowerCase(Locale.ROOT);
     }
 
-    private static String relationKey(Index index) {
+    private static String relationKey(Index index, Database database) {
         if (index.getRelation() == null) {
             return "";
         }
-        return normalizeName(StringUtils.trimToEmpty(index.getRelation().getName()));
+        return normalizeIdentifier(index.getRelation().getName(), index.getRelation().getClass(), database);
     }
 
-    private static String columnMatchKey(Index index) {
-        return relationKey(index) + '\u0000' + columnSignature(index);
+    private static String columnMatchKey(Index index, Database database) {
+        return relationKey(index, database) + '\u0000' + columnSignature(index, database);
     }
 
-    private static String columnSignature(Index index) {
+    private static String columnSignature(Index index, Database database) {
         StringBuilder key = new StringBuilder();
         for (Column column : index.getColumns()) {
             if (column == null) {
                 key.append("<null>");
             } else {
-                key.append(normalizeName(StringUtils.trimToEmpty(column.getName())));
+                key.append(normalizeIdentifier(column.getName(), Column.class, database));
+                key.append('|');
+                key.append(Boolean.TRUE.equals(column.getComputed()) ? '1' : '0');
+                key.append(Boolean.TRUE.equals(column.getIncluded()) ? '1' : '0');
+                key.append(Boolean.TRUE.equals(column.getDescending()) ? '1' : '0');
+            }
+            key.append('\u0001');
+        }
+        return key.toString();
+    }
+
+    private static String rawRelationKey(Index index) {
+        if (index.getRelation() == null) {
+            return "";
+        }
+        return rawNormalizeName(StringUtils.trimToEmpty(index.getRelation().getName()));
+    }
+
+    private static String rawColumnSignature(Index index) {
+        StringBuilder key = new StringBuilder();
+        for (Column column : index.getColumns()) {
+            if (column == null) {
+                key.append("<null>");
+            } else {
+                key.append(rawNormalizeName(StringUtils.trimToEmpty(column.getName())));
                 key.append('|');
                 key.append(Boolean.TRUE.equals(column.getComputed()) ? '1' : '0');
                 key.append(Boolean.TRUE.equals(column.getIncluded()) ? '1' : '0');
@@ -311,13 +391,13 @@ public class StandardDiffGenerator implements DiffGenerator {
         String schemaKey = (schema == null) ? ""
                 : StringUtils.trimToEmpty(schema.getCatalogName()) + '\u0000' + StringUtils.trimToEmpty(schema.getName());
         return schemaKey + '\u0000'
-                + relationKey(index) + '\u0000'
+                + rawRelationKey(index) + '\u0000'
                 + StringUtils.trimToEmpty(index.getName()) + '\u0000'
                 + String.valueOf(index.isUnique()) + '\u0000'
                 + String.valueOf(index.getClustered()) + '\u0000'
                 + StringUtils.trimToEmpty(index.getUsing()) + '\u0000'
                 + StringUtils.trimToEmpty(index.getTablespace()) + '\u0000'
-                + columnSignature(index) + '\u0000'
+                + rawColumnSignature(index) + '\u0000'
                 + index.toString();
     }
 

@@ -21,7 +21,10 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public class DiffOutputControl {
@@ -45,9 +48,9 @@ public class DiffOutputControl {
 
     private CompareControl.SchemaComparison[] schemaComparisons;
 
-    private final DatabaseObjectCollection alreadyHandledMissing= new DatabaseObjectCollection(new DatabaseForHash());
-    private final DatabaseObjectCollection alreadyHandledUnexpected = new DatabaseObjectCollection(new DatabaseForHash());
-    private final DatabaseObjectCollection alreadyHandledChanged = new DatabaseObjectCollection(new DatabaseForHash());
+    private final HandledObjects alreadyHandledMissing = new HandledObjects();
+    private final HandledObjects alreadyHandledUnexpected = new HandledObjects();
+    private final HandledObjects alreadyHandledChanged = new HandledObjects();
     private ObjectQuotingStrategy objectQuotingStrategy;
 
     private ContextExpression context;
@@ -140,23 +143,47 @@ public class DiffOutputControl {
      * the changelog: only an index with the same name (or an unnamed, column-based marker added by
      * the changed-object generators) may suppress it.
      */
-    private boolean isAlreadyHandled(DatabaseObjectCollection handledObjects, DatabaseObject object, Database accordingTo) {
+    private boolean isAlreadyHandled(HandledObjects handledObjects, DatabaseObject object, Database accordingTo) {
         if (!(object instanceof Index) || object.getName() == null) {
-            return handledObjects.contains(object, schemaComparisons);
+            return handledObjects.objects.contains(object, schemaComparisons);
         }
         Index index = (Index) object;
         Database nameDatabase = (accordingTo != null) ? accordingTo : new DatabaseForHash();
-        for (DatabaseObject handledObject : handledObjects.get(Index.class)) {
-            Index handledIndex = (Index) handledObject;
-            if ((handledIndex.getName() != null)
-                    && !DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)) {
-                continue;
-            }
-            if (DatabaseObjectComparatorFactory.getInstance().isSameObject(handledIndex, index, schemaComparisons, new DatabaseForHash())) {
-                return true;
+        Set<Index> namedCandidates = handledObjects.namedIndexes.get(handledIndexNameKey(index.getName()));
+        if (namedCandidates != null) {
+            for (Index handledIndex : namedCandidates) {
+                if ((handledIndex.getClass() == index.getClass())
+                        && DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)
+                        && DatabaseObjectComparatorFactory.getInstance().isSameObject(handledIndex, index, schemaComparisons, new DatabaseForHash())) {
+                    return true;
+                }
             }
         }
-        return false;
+        Index unnamedIndex = handledObjects.unnamedIndexes.get(index, schemaComparisons);
+        return (unnamedIndex != null) && (unnamedIndex.getClass() == index.getClass());
+    }
+
+    private static String handledIndexNameKey(String name) {
+        return name.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static class HandledObjects {
+        private final DatabaseObjectCollection objects = new DatabaseObjectCollection(new DatabaseForHash());
+        private final DatabaseObjectCollection unnamedIndexes = new DatabaseObjectCollection(new DatabaseForHash());
+        private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
+
+        private void add(DatabaseObject object) {
+            objects.add(object);
+            if (object instanceof Index) {
+                Index index = (Index) object;
+                if (index.getName() == null) {
+                    unnamedIndexes.add(index);
+                } else {
+                    namedIndexes.computeIfAbsent(handledIndexNameKey(index.getName()),
+                            key -> ConcurrentHashMap.newKeySet()).add(index);
+                }
+            }
+        }
     }
 
     public DiffOutputControl addIncludedSchema(Schema schema) {

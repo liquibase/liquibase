@@ -872,6 +872,166 @@ class IndexSnapshotAndDiffTest extends Specification {
         result.changedObjects.isEmpty()
     }
 
+    def "diff does not report a comparison index matched under another schema comparison as unexpected"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def refTableA = new Table("cat", "ref_a", "person")
+        def refTableB = new Table("cat", "ref_b", "person")
+        def cmpTableA = new Table("cat", "cmp_a", "person")
+        def cmpTableUnderReferenceName = new Table("cat", "ref_a", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxRefA", refTableA, "firstname"),
+                index("idxRefB", refTableB, "lastname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxRefA", cmpTableA, "firstname"),
+                index("idxRefB", cmpTableUnderReferenceName, "lastname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_a"), new CatalogAndSchema("cat", "cmp_a")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_b"), new CatalogAndSchema("cat", "ref_a"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff still pairs a comparison index through a fallback mapping that also matches it"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def refTableA = new Table("cat", "ref_a", "person")
+        def refTableC = new Table("cat", "ref_c", "person")
+        def cmpTableUnderRefAName = new Table("cat", "ref_a", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxShared", refTableA, "firstname"),
+                index("idxOnlyReferenceC", refTableC, "lastname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxShared", cmpTableUnderRefAName, "firstname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_a"), new CatalogAndSchema("cat", "cmp_b")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_c"), new CatalogAndSchema("cat", "ref_a"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["idxOnlyReferenceC"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff matches H2 index names using database identifier normalization"() {
+        given:
+        def database = new H2Database()
+        def referenceSnapshot = snapshotWith(database, [
+                index("IDX", table(), "firstname").setUnique(false)])
+        def comparisonSnapshot = snapshotWith(database, [
+                index("\u0131dx", table(), "lastname").setUnique(true)])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["IDX"]
+    }
+
+    def "snapshot lookup matches H2 index names using database identifier normalization"() {
+        given:
+        def database = new H2Database()
+        def table = table()
+        def existing = index("IDX", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(index("\u0131dx", table, "firstname")).is(existing)
+    }
+
+    def "snapshot lookup finds a stored index renamed after it was added"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def existing = index("idxBeforeRename", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        when:
+        existing.setName("idxAfterRename")
+
+        then:
+        snapshot.get(index("idxAfterRename", table, "firstname")).is(existing)
+        snapshot.get(index("idxBeforeRename", table, "firstname")) == null
+    }
+
+    def "snapshot lookup restricts named index candidates to the example class"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def base = index("idxName1", table, "firstname")
+        def baseSnapshot = snapshotWith(database, [base])
+        def custom = new CustomIndex("idxName1")
+        custom.setRelation(table)
+        custom.addColumn(new Column("firstname"))
+        def customSnapshot = snapshotWith(database, [custom])
+        def customLookup = new CustomIndex("idxName1")
+        customLookup.setRelation(table)
+        customLookup.addColumn(new Column("firstname"))
+
+        expect:
+        baseSnapshot.get(customLookup) == null
+        customSnapshot.get(customLookup).is(custom)
+    }
+
+    def "already handled tracking recognizes index subclasses"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def handled = new CustomIndex("idxName1")
+        handled.setRelation(table)
+        handled.addColumn(new Column("firstname"))
+        def lookup = new CustomIndex("idxName1")
+        lookup.setRelation(table)
+        lookup.addColumn(new Column("firstname"))
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+    }
+
+    def "already handled tracking uses database identifier matching for named indexes"() {
+        given:
+        def database = new H2Database()
+        def table = table()
+        def handled = index("IDX", table, "firstname")
+        def lookup = index("\u0131dx", table, "firstname")
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+    }
+
     private static Table table() {
         new Table("cat", "sch", "person")
     }
@@ -960,13 +1120,19 @@ class IndexSnapshotAndDiffTest extends Specification {
         }
     }
 
+    private static class CustomIndex extends Index {
+        CustomIndex(String name) {
+            super(name)
+        }
+    }
+
     private static class StandaloneIndexSnapshot extends DatabaseSnapshot {
 
         private final List<Index> availableIndexes
 
         StandaloneIndexSnapshot(Database database, List<Index> availableIndexes)
                 throws DatabaseException, InvalidExampleException {
-            super(new DatabaseObject[0], database, new SnapshotControl(database, false, Index))
+            super(new DatabaseObject[0], database, new SnapshotControl(database, false, Index, CustomIndex))
             this.availableIndexes = availableIndexes
             snapshotControl.setSearchNestedObjects(false)
         }
