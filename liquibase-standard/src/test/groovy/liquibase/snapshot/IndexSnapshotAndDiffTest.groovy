@@ -1255,10 +1255,14 @@ class IndexSnapshotAndDiffTest extends Specification {
 
     def "diffChangelog scopes surplus index drops to the mapped schema (includeSchema: #includeSchema)"(@TempDir File dir, Boolean includeSchema) {
         given:
-        def reference = h2("CREATE TABLE person (id INT)", "CREATE INDEX idx ON person(id)")
-        def comparison = h2("CREATE SCHEMA B", "CREATE TABLE B.person (id INT)",
+        def reference = h2("CREATE TABLE person (id INT, a INT, b INT, c INT)",
+                "CREATE INDEX idx ON person(id)", "CREATE INDEX edited ON person(b)",
+                "CREATE INDEX missing ON person(c)")
+        def comparison = h2("CREATE SCHEMA B", "CREATE TABLE B.person (id INT, a INT, b INT, c INT)",
                 "CREATE INDEX B.idx ON B.person(id)", "CREATE INDEX B.extra ON B.person(id)",
-                "CREATE TABLE person (id INT)", "CREATE UNIQUE INDEX extra ON person(id)")
+                "CREATE INDEX B.edited ON B.person(a)",
+                "CREATE TABLE person (id INT, a INT, b INT, c INT)",
+                "CREATE UNIQUE INDEX extra ON person(id)", "CREATE UNIQUE INDEX edited ON person(a)")
         def file = new File(dir, "indexes.xml")
 
         when:
@@ -1288,10 +1292,15 @@ class IndexSnapshotAndDiffTest extends Specification {
         def remaining = snapshotSchemas(comparison, "PUBLIC", "B").get(Index)
 
         then:
-        changes*.class == [DropIndexChange]
-        changes.first().schemaName == (includeSchema == false ? null : "B")
-        remaining.findAll { it.schema.name == "B" }*.name == ["IDX"]
+        changes.findAll { it instanceof DropIndexChange }*.indexName.sort() == ["EDITED", "EXTRA"]
+        changes.findAll { it instanceof CreateIndexChange }*.indexName.sort() == ["EDITED", "MISSING"]
+        changes.findAll { it instanceof DropIndexChange }.every {
+            it.schemaName == (includeSchema == false ? null : "B")
+        }
+        remaining.findAll { it.schema.name == "B" }.collectEntries { [(it.name): it.columns*.name] } ==
+                [IDX: ["ID"], EDITED: ["B"], MISSING: ["C"]]
         remaining.find { it.schema.name == "PUBLIC" && it.name == "EXTRA" }?.isUnique()
+        remaining.find { it.schema.name == "PUBLIC" && it.name == "EDITED" }?.isUnique()
 
         where:
         includeSchema << [null, false, true]
