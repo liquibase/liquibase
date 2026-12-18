@@ -177,10 +177,13 @@ public class DiffOutputControl {
     }
 
     private boolean matchesHandledIndex(Index handledIndex, Index index, Database nameDatabase) {
+        // Handled objects are tracked within one side of the diff (all reference or all comparison
+        // objects). Cross-database schema mappings can make distinct same-side schemas compare as
+        // equal, which would let one acknowledged index suppress another independently handled one.
         return (handledIndex.getClass() == index.getClass())
                 && DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)
                 && DatabaseObjectComparatorFactory.getInstance().isSameObject(
-                        handledIndex, index, schemaComparisons, new DatabaseForHash());
+                        handledIndex, index, null, new DatabaseForHash());
     }
 
     private static boolean containsNonAscii(String value) {

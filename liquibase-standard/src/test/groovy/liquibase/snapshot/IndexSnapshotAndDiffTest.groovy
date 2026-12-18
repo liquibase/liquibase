@@ -987,6 +987,42 @@ class IndexSnapshotAndDiffTest extends Specification {
         result.changedObjects.isEmpty()
     }
 
+    def "changelog emits changed indexes independently under reciprocal schema mappings"() {
+        given:
+        def reference = new H2Database()
+        def comparison = new H2Database()
+        def refTableA = new Table("cat", "a", "person")
+        def refTableB = new Table("cat", "b", "person")
+        def cmpTableA = new Table("cat", "a", "person")
+        def cmpTableB = new Table("cat", "b", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idx", refTableA, "ref_a"),
+                index("idx", refTableB, "ref_b")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", cmpTableA, "cmp_a"),
+                index("idx", cmpTableB, "cmp_b")])
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"), new CatalogAndSchema("cat", "b")),
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "b"), new CatalogAndSchema("cat", "a"))
+        ] as CompareControl.SchemaComparison[]
+        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+        def outputControl = new DiffOutputControl(false, true, false, schemaComparisons)
+
+        when:
+        def changes = new DiffToChangeLog(result, outputControl)
+                .generateChangeSets()
+                .collectMany { it.changes }
+
+        then:
+        result.changedObjects.keySet().findAll { it instanceof Index }*.schema*.name as Set == ["a", "b"] as Set
+        changes.findAll { it instanceof DropIndexChange }.size() == 2
+        changes.findAll { it instanceof CreateIndexChange }*.columns*.name.flatten() as Set ==
+                ["ref_a", "ref_b"] as Set
+    }
+
     def "diff matches H2 index names using database identifier normalization"() {
         given:
         def database = new H2Database()
