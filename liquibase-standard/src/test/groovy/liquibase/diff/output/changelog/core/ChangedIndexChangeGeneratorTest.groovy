@@ -218,6 +218,69 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         changes.findAll { it instanceof DropUniqueConstraintChange || it instanceof AddUniqueConstraintChange }.isEmpty()
     }
 
+    def "fixChanged drops the comparison unique constraint backed by the matched index"() {
+        given: "Reference unique constraint backed by index idx_target on columns [a, b]"
+        def referenceTable = new Table(null, "public", "test_table")
+        def refColA = new Column("a")
+        def refColB = new Column("b")
+        def referenceIndex = new Index("idx_target")
+        referenceIndex.setRelation(referenceTable)
+        referenceIndex.setColumns([refColA, refColB])
+        referenceIndex.setUnique(true)
+        def referenceUc = new UniqueConstraint()
+        referenceUc.setName("uc_ref")
+        referenceUc.setRelation(referenceTable)
+        referenceUc.setColumns([refColA, refColB])
+        referenceUc.setBackingIndex(referenceIndex)
+        referenceTable.getUniqueConstraints().add(referenceUc)
+
+        and: "Comparison table with an unrelated same-column unique constraint listed first, then the paired one"
+        def comparisonTable = new Table(null, "public", "test_table")
+        def compColA = new Column("a")
+        def compColB = new Column("b")
+        def comparisonOtherIndex = new Index("idx_other")
+        comparisonOtherIndex.setRelation(comparisonTable)
+        comparisonOtherIndex.setColumns([compColB, compColA])
+        comparisonOtherIndex.setUnique(true)
+        def comparisonOtherUc = new UniqueConstraint()
+        comparisonOtherUc.setName("uc_other")
+        comparisonOtherUc.setRelation(comparisonTable)
+        comparisonOtherUc.setColumns([compColB, compColA])
+        comparisonOtherUc.setBackingIndex(comparisonOtherIndex)
+        comparisonTable.getUniqueConstraints().add(comparisonOtherUc)
+
+        def comparisonIndex = new Index("idx_target")
+        comparisonIndex.setRelation(comparisonTable)
+        comparisonIndex.setColumns([compColB, compColA])
+        comparisonIndex.setUnique(true)
+        def comparisonUc = new UniqueConstraint()
+        comparisonUc.setName("uc_target")
+        comparisonUc.setRelation(comparisonTable)
+        comparisonUc.setColumns([compColB, compColA])
+        comparisonUc.setBackingIndex(comparisonIndex)
+        comparisonTable.getUniqueConstraints().add(comparisonUc)
+
+        and: "Differences for the changed backing index"
+        def differences = new ObjectDifferences(new CompareControl(), referenceIndex, comparisonIndex)
+        differences.addDifference("columns", [refColA, refColB], [compColB, compColA])
+
+        and: "Generator and databases"
+        def generator = new ChangedIndexChangeGenerator()
+        def outputControl = new DiffOutputControl()
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+
+        then:
+        changes.length == 2
+        changes[0] instanceof DropUniqueConstraintChange
+        ((DropUniqueConstraintChange) changes[0]).constraintName == "uc_target"
+        changes[1] instanceof AddUniqueConstraintChange
+        ((AddUniqueConstraintChange) changes[1]).constraintName == "uc_ref"
+    }
+
     def "fixChanged delegates a PK backing Index and drops the target PK name (issues #7500/#7846)"() {
         given: "Reference PK 'PK_REF' backed by an Index named PRIMARY with column order [a, b]"
         def referenceTable = new Table(null, "public", "test_table")

@@ -1019,8 +1019,10 @@ class IndexSnapshotAndDiffTest extends Specification {
         then:
         result.changedObjects.keySet().findAll { it instanceof Index }*.schema*.name as Set == ["a", "b"] as Set
         changes.findAll { it instanceof DropIndexChange }.size() == 2
+        changes.findAll { it instanceof DropIndexChange }*.schemaName as Set == ["a", "b"] as Set
         changes.findAll { it instanceof CreateIndexChange }*.columns*.name.flatten() as Set ==
                 ["ref_a", "ref_b"] as Set
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName as Set == ["a", "b"] as Set
     }
 
     def "diff detects changed comparison index under reciprocal schema mappings"() {
@@ -1059,7 +1061,37 @@ class IndexSnapshotAndDiffTest extends Specification {
         columnsDifference.referenceValue*.name == ["firstname"]
         columnsDifference.comparedValue*.name == ["lastname"]
         changes.findAll { it instanceof DropIndexChange }.size() == 1
+        changes.findAll { it instanceof DropIndexChange }*.schemaName == ["b"]
         changes.findAll { it instanceof CreateIndexChange }*.columns*.name.flatten() == ["firstname"]
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["b"]
+    }
+
+    def "changelog targets the comparison schema for a changed index under a single schema mapping"() {
+        given:
+        def reference = new H2Database()
+        def comparison = new H2Database()
+        def refTable = new Table("cat", "a", "person")
+        def cmpTable = new Table("cat", "b", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idx", refTable, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", cmpTable, "lastname")])
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"), new CatalogAndSchema("cat", "b"))
+        ] as CompareControl.SchemaComparison[]
+        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+        def changes = new DiffToChangeLog(result, new DiffOutputControl(false, true, false, schemaComparisons))
+                .generateChangeSets()
+                .collectMany { it.changes }
+
+        then:
+        result.changedObjects.keySet().findAll { it instanceof Index }*.schema*.name == ["a"]
+        changes.findAll { it instanceof DropIndexChange }*.schemaName == ["b"]
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["b"]
     }
 
     def "diff matches H2 index names using database identifier normalization"() {

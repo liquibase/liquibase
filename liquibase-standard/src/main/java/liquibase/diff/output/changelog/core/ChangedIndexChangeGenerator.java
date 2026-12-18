@@ -163,6 +163,21 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         };
     }
 
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        if (changes == null) {
+            return null;
+        }
+        // The drop already targets the comparison schema; only the create carries reference-side
+        // schema names that should be mapped to the comparison schema.
+        for (Change change : changes) {
+            if (!(change instanceof DropIndexChange)) {
+                super.fixSchema(new Change[]{ change }, schemaComparisons);
+            }
+        }
+        return changes;
+    }
+
     protected DropIndexChange createDropIndexChange() {
         return new DropIndexChange();
     }
@@ -213,8 +228,8 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             return null;
         }
         for (UniqueConstraint comparisonConstraint : comparisonConstraints) {
-            if ((comparisonConstraint.getBackingIndex() != null) && DatabaseObjectComparatorFactory.getInstance()
-                .isSameObject(comparisonConstraint.getBackingIndex(), comparisonIndex, differences.getSchemaComparisons(), comparisonDatabase)) {
+            if (isBackingIndex(comparisonConstraint.getBackingIndex(), comparisonIndex,
+                    differences.getSchemaComparisons(), comparisonDatabase)) {
                 return comparisonConstraint;
             }
         }
