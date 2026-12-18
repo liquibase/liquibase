@@ -517,6 +517,29 @@ class IndexSnapshotAndDiffTest extends Specification {
         changes.findAll { it instanceof CreateIndexChange }.isEmpty()
     }
 
+    def "changelog applies changes for every independently named same-column index"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(lastname)",
+                "CREATE INDEX idxName2 ON person(lastname)")
+        def referenceSnapshot = snapshotH2(reference)
+        def comparisonSnapshot = snapshotH2(comparison)
+
+        when:
+        def changes = generateChanges(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        changes.findAll { it instanceof CreateIndexChange }*.indexName*.toUpperCase() as Set ==
+                ["IDXNAME1", "IDXNAME2"] as Set
+        changes.findAll { it instanceof DropIndexChange }*.indexName*.toUpperCase() as Set ==
+                ["IDXNAME1", "IDXNAME2"] as Set
+    }
+
     def "changelog creates a separately named same-column index when a missing unique constraint is added"() {
         given:
         def reference = h2(
@@ -933,6 +956,37 @@ class IndexSnapshotAndDiffTest extends Specification {
         result.changedObjects.isEmpty()
     }
 
+    def "diff keeps reciprocal schema mappings from reporting a valid counterpart as unexpected"() {
+        given:
+        def reference = new H2Database()
+        def comparison = new H2Database()
+        def refTableA = new Table("cat", "a", "person")
+        def refTableB = new Table("cat", "b", "person")
+        def cmpTableA = new Table("cat", "a", "person")
+        def cmpTableB = new Table("cat", "b", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxShared", refTableA, "firstname"),
+                index("idxShared", refTableB, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxShared", cmpTableA, "firstname"),
+                index("idxShared", cmpTableB, "firstname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"), new CatalogAndSchema("cat", "b")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "b"), new CatalogAndSchema("cat", "a"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
     def "diff matches H2 index names using database identifier normalization"() {
         given:
         def database = new H2Database()
@@ -948,6 +1002,16 @@ class IndexSnapshotAndDiffTest extends Specification {
         result.missingObjects.findAll { it instanceof Index }.isEmpty()
         result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
         result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["IDX"]
+    }
+
+    def "snapshot lookup matches relation-less H2 index names using database identifier normalization"() {
+        given:
+        def database = new H2Database()
+        def existing = index("IDX", table(), "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(new Index("\u0131dx")).is(existing)
     }
 
     def "snapshot lookup matches H2 index names using database identifier normalization"() {

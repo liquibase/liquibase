@@ -126,9 +126,13 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
 
             StringUtil.StringUtilFormatter<Column> formatter = obj -> obj.toString(false);
 
-            control.setAlreadyHandledChanged(new Index().setRelation(index.getRelation()).setColumns(referenceColumns));
-            if (!StringUtil.join(referenceColumns, ",", formatter).equalsIgnoreCase(StringUtil.join(comparedColumns, ",", formatter))) {
-                control.setAlreadyHandledChanged(new Index().setRelation(index.getRelation()).setColumns(comparedColumns));
+            // The emitted drop/create changes address this index only. Scope the acknowledgment
+            // to the changed object instead of an unnamed column-based marker, which would
+            // suppress another independently named index covering the same columns. An unnamed
+            // index has no name to scope by, so leave its changes unacknowledged rather than
+            // falling back to the legacy unnamed-marker matching.
+            if (index.getName() != null) {
+                control.setAlreadyHandledChanged(index);
             }
 
             if ((index.isUnique() != null) && index.isUnique()) {

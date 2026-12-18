@@ -269,13 +269,52 @@ public class StandardDiffGenerator implements DiffGenerator {
             }
         }
 
-        // Emit unexpected indexes only after every mapping has been matched, so an index that
-        // matches under one mapping is never reported as unexpected because of another mapping.
+        // Emit unexpected indexes only after every mapping has been matched, and only when there
+        // is no reference counterpart. A comparison index can be a valid match that another pairing
+        // choice left unselected, so pairing selection alone must not justify a drop.
+        Map<String, List<Index>> referenceIndexesByName = new HashMap<>();
+        for (Index referenceIndex : referenceSnapshotIndexes) {
+            if (referenceIndex.getName() != null) {
+                referenceIndexesByName.computeIfAbsent(indexNameKey(referenceIndex, comparisonDatabase),
+                        key -> new ArrayList<>()).add(referenceIndex);
+            }
+        }
         for (Index comparisonIndex : comparisonIndexesInScope) {
-            if (!matchedComparisonIndexesAcrossMappings.contains(comparisonIndex)) {
+            if (!matchedComparisonIndexesAcrossMappings.contains(comparisonIndex)
+                    && !hasReferenceCounterpart(comparisonIndex, referenceIndexesByName,
+                            referenceSnapshotIndexes, schemaComparisons, comparisonDatabase)) {
                 diffResult.addUnexpectedObject(comparisonIndex);
             }
         }
+    }
+
+    private static boolean hasReferenceCounterpart(Index comparisonIndex,
+                                                   Map<String, List<Index>> referenceIndexesByName,
+                                                   Set<Index> referenceIndexes,
+                                                   CompareControl.SchemaComparison[] schemaComparisons,
+                                                   Database database) {
+        if (comparisonIndex.getName() != null) {
+            List<Index> candidates =
+                    referenceIndexesByName.get(indexNameKey(comparisonIndex, database));
+            if (candidates == null) {
+                return false;
+            }
+            for (Index referenceIndex : candidates) {
+                if ((referenceIndex.getClass() == comparisonIndex.getClass())
+                        && DefaultDatabaseObjectComparator.nameMatches(referenceIndex, comparisonIndex, database)
+                        && isSameIndex(referenceIndex, comparisonIndex, schemaComparisons, database)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (Index referenceIndex : referenceIndexes) {
+            if ((referenceIndex.getClass() == comparisonIndex.getClass())
+                    && isSameIndex(referenceIndex, comparisonIndex, schemaComparisons, database)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final Comparator<Index> INDEX_MATCH_ORDER =
