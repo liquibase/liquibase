@@ -1276,19 +1276,24 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     }
 
     /**
-     * Search parent changelog tree for a logicalFilePath value
+     * Search for a logicalFilePath value to inherit from the immediate parent changelog only.
+     *
+     * Deliberately does not walk further up the ancestor chain: a changelog several levels up
+     * doesn't describe this changelog, it describes itself, and which changelog ends up being the
+     * "ancestor several levels up" depends on which top-level changelog was used to reach this one.
+     * Walking past the immediate parent let the same nested changeset resolve to a different stored
+     * path depending on how it was reached -- e.g. a full changelog vs. a second, narrower one used
+     * on later runs that includes the same file through a shorter chain -- so a changeset recorded
+     * under the first path would never match on a later run that didn't inherit the same ancestor (#7455).
      *
      * @param changeLog the changelog to start searching from
      * @param fallbackValue value to return if no parent logicalFilePath is found
-     * @return the first non-blank logicalFilePath found in parent tree, or fallbackValue if none found
+     * @return the immediate parent's logicalFilePath if set, or fallbackValue if none found
      */
     private String searchParentLogicalFilePath(DatabaseChangeLog changeLog, String fallbackValue) {
-        DatabaseChangeLog currentChangeLog = changeLog.getParentChangeLog();
-        while (currentChangeLog != null) {
-            if (StringUtils.isNotBlank(currentChangeLog.getRawLogicalFilePath())) {
-                return currentChangeLog.getRawLogicalFilePath();
-            }
-            currentChangeLog = currentChangeLog.getParentChangeLog();
+        DatabaseChangeLog parentChangeLog = changeLog.getParentChangeLog();
+        if (parentChangeLog != null && StringUtils.isNotBlank(parentChangeLog.getRawLogicalFilePath())) {
+            return parentChangeLog.getRawLogicalFilePath();
         }
 
         if (StringUtils.isNotBlank(this.getRawLogicalFilePath())) {
