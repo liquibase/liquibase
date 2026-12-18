@@ -8,6 +8,7 @@ import liquibase.database.DatabaseConnection;
 import liquibase.database.OfflineConnection;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.exception.UnsupportedSnapshotObjectTypeException;
@@ -43,6 +44,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
     private final Database database;
     private final DatabaseObjectCollection allFound;
     private final DatabaseObjectCollection referencedObjects;
+    private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
     private final Map<Class<? extends DatabaseObject>, Set<DatabaseObject>> knownNull = new ConcurrentHashMap<>();
 
     private final Map<String, Object> snapshotScratchPad = new ConcurrentHashMap<>();
@@ -144,20 +146,20 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
                             if (object.getSchema() == null) {
                                 if (object instanceof Catalog) {
                                     if (DatabaseObjectComparatorFactory.getInstance().isSameObject(object, ((Schema) example).getCatalog(), null, database)) {
-                                        returnSnapshot.allFound.add(object);
+                                        returnSnapshot.addFound(object);
                                     }
                                 } else {
-                                    returnSnapshot.allFound.add(object);
+                                    returnSnapshot.addFound(object);
                                 }
                             } else {
                                 if (DatabaseObjectComparatorFactory.getInstance().isSameObject(object.getSchema(), example, null, database)) {
-                                    returnSnapshot.allFound.add(object);
+                                    returnSnapshot.addFound(object);
                                 } else {
                                     if (object.getClass().getName().contains("Synonym")
                                             && !object.getAttribute("private", false)) {
                                         Schema objectSchema = object.getAttribute("objectSchema", Schema.class);
                                         if (DatabaseObjectComparatorFactory.getInstance().isSameObject(objectSchema, example, null, database)) {
-                                            returnSnapshot.allFound.add(object);
+                                            returnSnapshot.addFound(object);
                                         }
                                     }
                                 }
@@ -165,7 +167,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
                         }
                     }
                 } else {
-                    returnSnapshot.allFound.add(existingObject);
+                    returnSnapshot.addFound(existingObject);
                 }
             }
 
@@ -191,7 +193,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         Map<Class<? extends DatabaseObject>, Set<? extends DatabaseObject>> referencedObjectsMap = snapshotToMerge.referencedObjects.toMap();
         for (Set<? extends DatabaseObject> setOfDatabaseObject : allFoundMap.values()) {
             for (DatabaseObject dbObject : setOfDatabaseObject) {
-                returnSnapshot.allFound.add(dbObject);
+                returnSnapshot.addFound(dbObject);
             }
         }
         for (Set<? extends DatabaseObject> setOfDatabaseObject : referencedObjectsMap.values()) {
@@ -337,7 +339,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             }
 
         } else {
-            allFound.add(object);
+            addFound(object);
             if (snapshotControl.shouldSearchNestedObjects()) {
                 try {
                     includeNestedObjects(object);
@@ -567,9 +569,26 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
 
     /**
      * Returns the object described by the passed example if it is already included in this snapshot.
+     * Named indexes are matched by name as well, because separately named indexes may cover the
+     * same columns and the generic index comparator intentionally treats those as equal.
      */
     public <DatabaseObjectType extends DatabaseObject> DatabaseObjectType get(DatabaseObjectType example) {
+        if ((example instanceof Index) && (((Index) example).getName() != null)) {
+            return (DatabaseObjectType) getNamedIndex((Index) example);
+        }
         return allFound.get(example, schemaComparisons);
+    }
+
+    private void addFound(DatabaseObject object) {
+        allFound.add(object);
+        if ((object instanceof Index) && (object.getName() != null)) {
+            Index index = (Index) object;
+            namedIndexes.computeIfAbsent(indexNameKey(index), k -> ConcurrentHashMap.newKeySet()).add(index);
+        }
+    }
+
+    private static String indexNameKey(Index index) {
+        return index.getName().toLowerCase(Locale.US);
     }
 
     /**
@@ -595,11 +614,42 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             return false;
         }
         for (DatabaseObject obj : databaseObjects) {
+            if ((example instanceof Index) && (((Index) example).getName() != null)
+                    && (!(obj instanceof Index)
+                            || !DefaultDatabaseObjectComparator.nameMatches(obj, example, database))) {
+                continue;
+            }
             if (DatabaseObjectComparatorFactory.getInstance().isSameObject(obj, example, schemaComparisons, database)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Returns the already included index with the same name as the example. Two separately named
+     * indexes may cover the same columns, so the generic comparator-based lookup must not merge them.
+     * Candidates are indexed by name to avoid scanning every index in the snapshot.
+     */
+    private Index getNamedIndex(Index example) {
+        Set<Index> candidates = namedIndexes.get(indexNameKey(example));
+        if (candidates == null) {
+            return null;
+        }
+        Index match = null;
+        String matchKey = null;
+        for (Index existing : candidates) {
+            if (!DefaultDatabaseObjectComparator.nameMatches(existing, example, database)
+                    || !DatabaseObjectComparatorFactory.getInstance().isSameObject(existing, example, schemaComparisons, database)) {
+                continue;
+            }
+            String key = existing.toString();
+            if ((match == null) || (key.compareTo(matchKey) < 0)) {
+                match = existing;
+                matchKey = key;
+            }
+        }
+        return match;
     }
 
     @Override
@@ -663,7 +713,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             }
 
             for (DatabaseObject object : objects.values()) {
-                this.allFound.add(object);
+                this.addFound(object);
             }
             for (DatabaseObject object : referencedObjects.values()) {
                 this.referencedObjects.add(object);

@@ -8,11 +8,14 @@ import liquibase.database.InternalDatabase;
 import liquibase.database.ObjectQuotingStrategy;
 import liquibase.database.core.H2Database;
 import liquibase.diff.compare.CompareControl;
+import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.core.MissingDataExternalFileChangeGenerator;
 import liquibase.servicelocator.LiquibaseService;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.DatabaseObjectCollection;
+import liquibase.structure.core.Index;
 import liquibase.structure.core.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -112,7 +115,7 @@ public class DiffOutputControl {
     }
 
     public boolean alreadyHandledMissing(DatabaseObject missingObject, Database accordingTo) {
-        return alreadyHandledMissing.contains(missingObject, schemaComparisons);
+        return isAlreadyHandled(alreadyHandledMissing, missingObject, accordingTo);
     }
 
     public void setAlreadyHandledUnexpected(DatabaseObject unexpectedObject) {
@@ -120,7 +123,7 @@ public class DiffOutputControl {
     }
 
     public boolean alreadyHandledUnexpected(DatabaseObject unexpectedObject, Database accordingTo) {
-        return alreadyHandledUnexpected.contains(unexpectedObject, schemaComparisons);
+        return isAlreadyHandled(alreadyHandledUnexpected, unexpectedObject, accordingTo);
     }
 
     public void setAlreadyHandledChanged(DatabaseObject changedObject) {
@@ -128,7 +131,32 @@ public class DiffOutputControl {
     }
 
     public boolean alreadyHandledChanged(DatabaseObject changedObject, Database accordingTo) {
-        return alreadyHandledChanged.contains(changedObject, schemaComparisons);
+        return isAlreadyHandled(alreadyHandledChanged, changedObject, accordingTo);
+    }
+
+    /**
+     * IndexComparator intentionally treats indexes with different names as equal when they cover the
+     * same columns. That is useful for diffing, but a separately named index is a distinct index in
+     * the changelog: only an index with the same name (or an unnamed, column-based marker added by
+     * the changed-object generators) may suppress it.
+     */
+    private boolean isAlreadyHandled(DatabaseObjectCollection handledObjects, DatabaseObject object, Database accordingTo) {
+        if (!(object instanceof Index) || object.getName() == null) {
+            return handledObjects.contains(object, schemaComparisons);
+        }
+        Index index = (Index) object;
+        Database nameDatabase = (accordingTo != null) ? accordingTo : new DatabaseForHash();
+        for (DatabaseObject handledObject : handledObjects.get(Index.class)) {
+            Index handledIndex = (Index) handledObject;
+            if ((handledIndex.getName() != null)
+                    && !DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)) {
+                continue;
+            }
+            if (DatabaseObjectComparatorFactory.getInstance().isSameObject(handledIndex, index, schemaComparisons, new DatabaseForHash())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public DiffOutputControl addIncludedSchema(Schema schema) {

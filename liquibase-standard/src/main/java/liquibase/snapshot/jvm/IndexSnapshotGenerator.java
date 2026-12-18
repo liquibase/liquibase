@@ -4,6 +4,7 @@ import liquibase.database.AbstractJdbcDatabase;
 import liquibase.database.Database;
 import liquibase.database.core.*;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.exception.DatabaseException;
 import liquibase.snapshot.CachedRow;
 import liquibase.snapshot.DatabaseSnapshot;
@@ -367,16 +368,14 @@ public class IndexSnapshotGenerator extends JdbcSnapshotGenerator {
 
     /**
      * Whether {@code existing} and {@code candidate} describe the same index. Indexes are only
-     * interchangeable when they have the same name: the comparator ignores names and two
-     * differently named indexes may cover the same columns (e.g. MySQL allows
-     * {@code CREATE INDEX a ON t(c); CREATE INDEX b ON t(c);}), and dropping one of them must
-     * still be visible to snapshot and diff. The same index read as clustered and non-clustered
-     * keeps one name, so the clustered preference above is unaffected.
+     * interchangeable when they have the same name according to the database's identifier rules:
+     * the comparator ignores names and two differently named indexes may cover the same columns
+     * (e.g. MySQL allows {@code CREATE INDEX a ON t(c); CREATE INDEX b ON t(c);}), and dropping
+     * one of them must still be visible to snapshot and diff. The same index read as clustered and
+     * non-clustered keeps one name, so the clustered preference above is unaffected.
      */
     static boolean isSameIndex(Database database, Index existing, Index candidate) {
-        String existingName = existing.getName() == null ? null : existing.getName().toLowerCase(Locale.ROOT);
-        String candidateName = candidate.getName() == null ? null : candidate.getName().toLowerCase(Locale.ROOT);
-        if (!Objects.equals(existingName, candidateName)) {
+        if (!DefaultDatabaseObjectComparator.nameMatches(existing, candidate, database)) {
             return false;
         }
         return DatabaseObjectComparatorFactory.getInstance().isSameObject(existing, candidate, null, database);

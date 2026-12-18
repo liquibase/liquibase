@@ -7,16 +7,29 @@ import liquibase.diff.ObjectDifferences;
 import liquibase.diff.StringDiff;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.snapshot.DatabaseSnapshot;
 import liquibase.snapshot.EmptyDatabaseSnapshot;
 import liquibase.snapshot.InvalidExampleException;
 import liquibase.structure.DatabaseObject;
+import liquibase.structure.core.Column;
+import liquibase.structure.core.Index;
 import liquibase.structure.core.Schema;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public class StandardDiffGenerator implements DiffGenerator {
@@ -59,6 +72,255 @@ public class StandardDiffGenerator implements DiffGenerator {
         return diffResult;
     }
 
+    private void compareIndexes(DatabaseSnapshot referenceSnapshot, DatabaseSnapshot comparisonSnapshot, DiffResult diffResult) {
+        Database comparisonDatabase = comparisonSnapshot.getDatabase();
+        Database referenceDatabase = referenceSnapshot.getDatabase();
+        CompareControl.SchemaComparison[] schemaComparisons = diffResult.getCompareControl().getSchemaComparisons();
+        if (schemaComparisons == null) {
+            return;
+        }
+
+        Set<Index> referenceSnapshotIndexes = referenceSnapshot.get(Index.class);
+        Set<Index> comparisonSnapshotIndexes = comparisonSnapshot.get(Index.class);
+        for (CompareControl.SchemaComparison schemaComparison : schemaComparisons) {
+            List<Index> referenceIndexes = new ArrayList<>();
+            for (Index referenceObject : referenceSnapshotIndexes) {
+                Schema referenceObjectSchema = referenceObject.getSchema();
+                if ((referenceObjectSchema != null) && (referenceObjectSchema.getName() != null)) {
+                    if (!StringUtils.trimToEmpty(
+                            referenceObjectSchema.toCatalogAndSchema().standardize(referenceDatabase).getSchemaName())
+                            .equalsIgnoreCase(
+                                    StringUtils.trimToEmpty(schemaComparison.getReferenceSchema()
+                                            .standardize(referenceDatabase).getSchemaName()))) {
+                        continue;
+                    }
+                }
+                referenceIndexes.add(referenceObject);
+            }
+
+            List<Index> comparisonIndexes = new ArrayList<>();
+            for (Index comparisonObject : comparisonSnapshotIndexes) {
+                Schema comparisonObjectSchema = comparisonObject.getSchema();
+                if (comparisonObjectSchema != null) {
+                    String comparisonObjectSchemaName = StringUtils.trimToEmpty(
+                            comparisonObjectSchema.toCatalogAndSchema().standardize(comparisonDatabase).getSchemaName());
+                    String schemaComparisonName1 = StringUtils.trimToEmpty(
+                            schemaComparison.getComparisonSchema().standardize(comparisonDatabase).getSchemaName());
+                    String schemaComparisonName2 = StringUtils.trimToEmpty(
+                            schemaComparison.getReferenceSchema().standardize(comparisonDatabase).getSchemaName());
+
+                    if (comparisonObjectSchemaName.isEmpty() && !schemaComparisonName1.isEmpty()
+                            && !schemaComparisonName2.isEmpty()) {
+                        comparisonObjectSchemaName = StringUtils.trimToEmpty(comparisonObjectSchema.getName());
+                    }
+                    if (!(comparisonObjectSchemaName.equalsIgnoreCase(schemaComparisonName1) || comparisonObjectSchemaName.equals(schemaComparisonName2))) {
+                        continue;
+                    }
+                }
+                comparisonIndexes.add(comparisonObject);
+            }
+
+            referenceIndexes.sort(INDEX_MATCH_ORDER);
+            comparisonIndexes.sort(INDEX_MATCH_ORDER);
+
+            Map<Index, Index> matches = new IdentityHashMap<>();
+            Set<Index> matchedComparisonIndexes =
+                    Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
+
+            Map<String, List<Index>> comparisonsByName = new HashMap<>();
+            for (Index comparisonIndex : comparisonIndexes) {
+                if (comparisonIndex.getName() != null) {
+                    comparisonsByName.computeIfAbsent(normalizeName(comparisonIndex.getName()), key -> new LinkedList<>())
+                            .add(comparisonIndex);
+                }
+            }
+
+            // Exact names take precedence so that a column-based fallback cannot consume an index
+            // that another reference index matches by name.
+            for (Index referenceIndex : referenceIndexes) {
+                if (referenceIndex.getName() == null) {
+                    continue;
+                }
+                List<Index> candidates = comparisonsByName.get(normalizeName(referenceIndex.getName()));
+                if (candidates == null) {
+                    continue;
+                }
+                Iterator<Index> candidateIterator = candidates.iterator();
+                while (candidateIterator.hasNext()) {
+                    Index comparisonIndex = candidateIterator.next();
+                    if (isSameNamedIndex(referenceIndex, comparisonIndex, comparisonDatabase, schemaComparisons)) {
+                        matches.put(referenceIndex, comparisonIndex);
+                        matchedComparisonIndexes.add(comparisonIndex);
+                        candidateIterator.remove();
+                        break;
+                    }
+                }
+            }
+
+            // Column-based matching is preserved for remaining indexes, but each comparison index
+            // can only satisfy one reference index. Buckets keep this linear in the common case
+            // instead of comparing every reference index to every comparison index.
+            Map<String, List<Index>> comparisonsByColumns = new HashMap<>();
+            List<Index> unnamedComparisons = new LinkedList<>();
+            List<Index> unnamedComparisonsWithNullRelation = new LinkedList<>();
+            List<Index> unnamedComparisonsWithoutColumns = new LinkedList<>();
+            for (Index comparisonIndex : comparisonIndexes) {
+                if (matchedComparisonIndexes.contains(comparisonIndex)) {
+                    continue;
+                }
+                comparisonsByColumns.computeIfAbsent(columnMatchKey(comparisonIndex), key -> new LinkedList<>())
+                        .add(comparisonIndex);
+                if (comparisonIndex.getName() == null) {
+                    unnamedComparisons.add(comparisonIndex);
+                    if (comparisonIndex.getRelation() == null) {
+                        unnamedComparisonsWithNullRelation.add(comparisonIndex);
+                    }
+                    if (comparisonIndex.getColumns().isEmpty()) {
+                        unnamedComparisonsWithoutColumns.add(comparisonIndex);
+                    }
+                }
+            }
+
+            for (Index referenceIndex : referenceIndexes) {
+                if (matches.containsKey(referenceIndex)) {
+                    continue;
+                }
+                Index comparisonIndex = null;
+                if (referenceIndex.getName() == null) {
+                    // Unnamed indexes compare by columns, and the comparator ignores the table
+                    // relation if either side has none.
+                    if ((referenceIndex.getRelation() == null) || referenceIndex.getColumns().isEmpty()) {
+                        Iterator<Index> candidateIterator = unnamedComparisons.iterator();
+                        while (candidateIterator.hasNext()) {
+                            Index candidate = candidateIterator.next();
+                            if (!matchedComparisonIndexes.contains(candidate)
+                                    && isSameIndex(referenceIndex, candidate, schemaComparisons, comparisonDatabase)) {
+                                comparisonIndex = candidate;
+                                candidateIterator.remove();
+                                break;
+                            }
+                        }
+                    } else {
+                        comparisonIndex = findFallbackMatch(referenceIndex, matchedComparisonIndexes,
+                                schemaComparisons, comparisonDatabase,
+                                comparisonsByColumns.get(columnMatchKey(referenceIndex)),
+                                unnamedComparisonsWithNullRelation, unnamedComparisonsWithoutColumns);
+                    }
+                } else if (!referenceIndex.getColumns().isEmpty()) {
+                    comparisonIndex = findFallbackMatch(referenceIndex, matchedComparisonIndexes,
+                            schemaComparisons, comparisonDatabase,
+                            comparisonsByColumns.get(columnMatchKey(referenceIndex)));
+                }
+                if (comparisonIndex != null) {
+                    matches.put(referenceIndex, comparisonIndex);
+                    matchedComparisonIndexes.add(comparisonIndex);
+                }
+            }
+
+            for (Index referenceIndex : referenceIndexes) {
+                Index comparisonIndex = matches.get(referenceIndex);
+                if (comparisonIndex == null) {
+                    diffResult.addMissingObject(referenceIndex);
+                } else {
+                    ObjectDifferences differences = DatabaseObjectComparatorFactory.getInstance()
+                            .findDifferences(referenceIndex, comparisonIndex, comparisonDatabase, diffResult.getCompareControl());
+                    if (differences.hasDifferences()) {
+                        diffResult.addChangedObject(referenceIndex, differences);
+                    }
+                }
+            }
+
+            for (Index comparisonIndex : comparisonIndexes) {
+                if (!matchedComparisonIndexes.contains(comparisonIndex)) {
+                    diffResult.addUnexpectedObject(comparisonIndex);
+                }
+            }
+        }
+    }
+
+    private static final Comparator<Index> INDEX_MATCH_ORDER =
+            Comparator.comparing(StandardDiffGenerator::indexSortKey);
+
+    private boolean isSameNamedIndex(Index referenceIndex, Index comparisonIndex, Database database,
+                                     CompareControl.SchemaComparison[] schemaComparisons) {
+        return DefaultDatabaseObjectComparator.nameMatches(referenceIndex, comparisonIndex, database)
+                && isSameIndex(referenceIndex, comparisonIndex, schemaComparisons, database);
+    }
+
+    private static boolean isSameIndex(Index referenceIndex, Index comparisonIndex,
+                                       CompareControl.SchemaComparison[] schemaComparisons, Database database) {
+        return DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                referenceIndex, comparisonIndex, schemaComparisons, database);
+    }
+
+    @SafeVarargs
+    private static Index findFallbackMatch(Index referenceIndex, Set<Index> matchedComparisonIndexes,
+                                           CompareControl.SchemaComparison[] schemaComparisons, Database database,
+                                           List<Index>... candidateLists) {
+        for (List<Index> candidates : candidateLists) {
+            if (candidates == null) {
+                continue;
+            }
+            Iterator<Index> candidateIterator = candidates.iterator();
+            while (candidateIterator.hasNext()) {
+                Index candidate = candidateIterator.next();
+                if (!matchedComparisonIndexes.contains(candidate)
+                        && isSameIndex(referenceIndex, candidate, schemaComparisons, database)) {
+                    candidateIterator.remove();
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeName(String name) {
+        return name.toLowerCase(Locale.ROOT);
+    }
+
+    private static String relationKey(Index index) {
+        if (index.getRelation() == null) {
+            return "";
+        }
+        return normalizeName(StringUtils.trimToEmpty(index.getRelation().getName()));
+    }
+
+    private static String columnMatchKey(Index index) {
+        return relationKey(index) + '\u0000' + columnSignature(index);
+    }
+
+    private static String columnSignature(Index index) {
+        StringBuilder key = new StringBuilder();
+        for (Column column : index.getColumns()) {
+            if (column == null) {
+                key.append("<null>");
+            } else {
+                key.append(normalizeName(StringUtils.trimToEmpty(column.getName())));
+                key.append('|');
+                key.append(Boolean.TRUE.equals(column.getComputed()) ? '1' : '0');
+                key.append(Boolean.TRUE.equals(column.getIncluded()) ? '1' : '0');
+                key.append(Boolean.TRUE.equals(column.getDescending()) ? '1' : '0');
+            }
+            key.append('\u0001');
+        }
+        return key.toString();
+    }
+
+    private static String indexSortKey(Index index) {
+        Schema schema = index.getSchema();
+        String schemaKey = (schema == null) ? ""
+                : StringUtils.trimToEmpty(schema.getCatalogName()) + '\u0000' + StringUtils.trimToEmpty(schema.getName());
+        return schemaKey + '\u0000'
+                + relationKey(index) + '\u0000'
+                + StringUtils.trimToEmpty(index.getName()) + '\u0000'
+                + String.valueOf(index.isUnique()) + '\u0000'
+                + String.valueOf(index.getClustered()) + '\u0000'
+                + StringUtils.trimToEmpty(index.getUsing()) + '\u0000'
+                + StringUtils.trimToEmpty(index.getTablespace()) + '\u0000'
+                + columnSignature(index) + '\u0000'
+                + index.toString();
+    }
+
     protected void checkVersionInfo(DatabaseSnapshot referenceSnapshot, DatabaseSnapshot comparisonSnapshot, DiffResult diffResult) throws DatabaseException {
 
         if ((comparisonSnapshot != null) && (comparisonSnapshot.getDatabase() != null)) {
@@ -69,6 +331,11 @@ public class StandardDiffGenerator implements DiffGenerator {
     }
 
     protected <T extends DatabaseObject> void compareObjectType(Class<T> type, DatabaseSnapshot referenceSnapshot, DatabaseSnapshot comparisonSnapshot, DiffResult diffResult) {
+
+        if (Index.class.equals(type)) {
+            compareIndexes(referenceSnapshot, comparisonSnapshot, diffResult);
+            return;
+        }
 
         Database comparisonDatabase = comparisonSnapshot.getDatabase();
         Database referenceDatabase = referenceSnapshot.getDatabase();
