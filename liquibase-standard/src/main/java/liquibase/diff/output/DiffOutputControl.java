@@ -21,7 +21,6 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -149,13 +148,27 @@ public class DiffOutputControl {
         }
         Index index = (Index) object;
         Database nameDatabase = (accordingTo != null) ? accordingTo : new DatabaseForHash();
-        Set<Index> namedCandidates = handledObjects.namedIndexes.get(handledIndexNameKey(index.getName()));
+        String key = handledIndexNameKey(index.getName());
+        Set<Index> namedCandidates = handledObjects.namedIndexes.get(key);
         if (namedCandidates != null) {
             for (Index handledIndex : namedCandidates) {
-                if ((handledIndex.getClass() == index.getClass())
-                        && DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)
-                        && DatabaseObjectComparatorFactory.getInstance().isSameObject(handledIndex, index, schemaComparisons, new DatabaseForHash())) {
+                if (matchesHandledIndex(handledIndex, index, nameDatabase)) {
                     return true;
+                }
+            }
+        }
+        // Database identifier correction can collapse names that differ under plain case folding,
+        // for example through full Unicode upper/lower mappings. Keep the common ASCII path O(1)
+        // and scan only when a name might need that correction.
+        if (handledObjects.hasNonAsciiNamedIndexes || containsNonAscii(index.getName())) {
+            for (Map.Entry<String, Set<Index>> entry : handledObjects.namedIndexes.entrySet()) {
+                if (key.equals(entry.getKey())) {
+                    continue;
+                }
+                for (Index handledIndex : entry.getValue()) {
+                    if (matchesHandledIndex(handledIndex, index, nameDatabase)) {
+                        return true;
+                    }
                 }
             }
         }
@@ -163,14 +176,31 @@ public class DiffOutputControl {
         return (unnamedIndex != null) && (unnamedIndex.getClass() == index.getClass());
     }
 
+    private boolean matchesHandledIndex(Index handledIndex, Index index, Database nameDatabase) {
+        return (handledIndex.getClass() == index.getClass())
+                && DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)
+                && DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                        handledIndex, index, schemaComparisons, new DatabaseForHash());
+    }
+
+    private static boolean containsNonAscii(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) > 0x7F) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String handledIndexNameKey(String name) {
-        return name.trim().toUpperCase(Locale.ROOT);
+        return DefaultDatabaseObjectComparator.foldCase(name.trim());
     }
 
     private static class HandledObjects {
         private final DatabaseObjectCollection objects = new DatabaseObjectCollection(new DatabaseForHash());
         private final DatabaseObjectCollection unnamedIndexes = new DatabaseObjectCollection(new DatabaseForHash());
         private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
+        private volatile boolean hasNonAsciiNamedIndexes;
 
         private void add(DatabaseObject object) {
             objects.add(object);
@@ -179,6 +209,9 @@ public class DiffOutputControl {
                 if (index.getName() == null) {
                     unnamedIndexes.add(index);
                 } else {
+                    if (containsNonAscii(index.getName())) {
+                        hasNonAsciiNamedIndexes = true;
+                    }
                     namedIndexes.computeIfAbsent(handledIndexNameKey(index.getName()),
                             key -> ConcurrentHashMap.newKeySet()).add(index);
                 }

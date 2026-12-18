@@ -130,4 +130,21 @@ public final class DefaultDatabaseObjectComparator implements DatabaseObjectComp
         }
     }
 
+    /**
+     * Returns a case-folded key such that any two names accepted as equal by
+     * {@link String#equalsIgnoreCase(String)} receive the same key. Callers must still verify
+     * name equality with {@link #compareObjectNames(Database, String, String)}.
+     */
+    public static String foldCase(String name) {
+        if (name == null) {
+            return null;
+        }
+        StringBuilder folded = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char character = name.charAt(i);
+            folded.append(Character.toLowerCase(Character.toUpperCase(character)));
+        }
+        return folded.toString();
+    }
+
 }

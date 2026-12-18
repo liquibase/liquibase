@@ -45,7 +45,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
     private final DatabaseObjectCollection allFound;
     private final DatabaseObjectCollection referencedObjects;
     private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
-    private final Map<Class<?>, Set<Index>> foundIndexesByClass = new ConcurrentHashMap<>();
+    private final Map<Class<?>, Map<String, Set<Index>>> indexesByClassAndRelation = new ConcurrentHashMap<>();
     private final Map<Class<? extends DatabaseObject>, Set<DatabaseObject>> knownNull = new ConcurrentHashMap<>();
 
     private final Map<String, Object> snapshotScratchPad = new ConcurrentHashMap<>();
@@ -584,13 +584,16 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         allFound.add(object);
         if (object instanceof Index) {
             Index index = (Index) object;
-            foundIndexesByClass.computeIfAbsent(index.getClass(), k -> ConcurrentHashMap.newKeySet()).add(index);
             if (index.getName() != null) {
                 String key = indexNameKey(index);
                 if (key != null) {
                     namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(index);
                 }
             }
+            indexesByClassAndRelation
+                    .computeIfAbsent(index.getClass(), k -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(indexRelationKey(index), k -> ConcurrentHashMap.newKeySet())
+                    .add(index);
         }
     }
 
@@ -603,7 +606,20 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         if (correctedName == null) {
             return null;
         }
-        return database.isCaseSensitive() ? correctedName : correctedName.toUpperCase(Locale.ROOT);
+        return database.isCaseSensitive() ? correctedName : DefaultDatabaseObjectComparator.foldCase(correctedName);
+    }
+
+    private String indexRelationKey(Index index) {
+        Relation relation = index.getRelation();
+        if (relation == null) {
+            return "";
+        }
+        String name = relation.getName();
+        String correctedName = database.correctObjectName(name, relation.getClass());
+        if (correctedName == null) {
+            return "";
+        }
+        return database.isCaseSensitive() ? correctedName : DefaultDatabaseObjectComparator.foldCase(correctedName);
     }
 
     /**
@@ -658,14 +674,19 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         }
 
         // An index may have been renamed after it was added, leaving its original bucket key stale.
-        Set<Index> indexesOfType = foundIndexesByClass.get(example.getClass());
-        if (indexesOfType != null) {
-            Index match = findNamedIndex(indexesOfType, example);
-            if (match != null) {
-                if (key != null) {
-                    namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(match);
+        // Recovery is restricted to indexes of the same class on the same relation instead of
+        // scanning every stored index for each new index.
+        Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(example.getClass());
+        if (indexesByRelation != null) {
+            Set<Index> relationCandidates = indexesByRelation.get(indexRelationKey(example));
+            if (relationCandidates != null) {
+                Index match = findNamedIndex(relationCandidates, example);
+                if (match != null) {
+                    if (key != null) {
+                        namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(match);
+                    }
+                    return match;
                 }
-                return match;
             }
         }
         return null;

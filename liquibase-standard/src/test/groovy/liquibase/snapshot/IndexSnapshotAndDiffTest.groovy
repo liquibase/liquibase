@@ -9,6 +9,7 @@ import liquibase.change.core.DropUniqueConstraintChange
 import liquibase.database.Database
 import liquibase.database.DatabaseFactory
 import liquibase.database.core.H2Database
+import liquibase.database.core.MSSQLDatabase
 import liquibase.database.core.MySQLDatabase
 import liquibase.database.core.OracleDatabase
 import liquibase.database.jvm.JdbcConnection
@@ -958,6 +959,75 @@ class IndexSnapshotAndDiffTest extends Specification {
 
         expect:
         snapshot.get(index("\u0131dx", table, "firstname")).is(existing)
+    }
+
+    def "diff matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+        given:
+        def reference = new MSSQLDatabase()
+        reference.setCaseSensitive(false)
+        def comparison = new MSSQLDatabase()
+        comparison.setCaseSensitive(false)
+        def referenceSnapshot = snapshotWith(reference, [
+                index("\u0130DX", table(), "firstname").setUnique(false)])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", table(), "lastname").setUnique(true)])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["\u0130DX"]
+    }
+
+    def "snapshot lookup matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+        given:
+        def database = new MSSQLDatabase()
+        database.setCaseSensitive(false)
+        def table = table()
+        def existing = index("\u0130DX", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(index("idx", table, "firstname")).is(existing)
+    }
+
+    def "already handled tracking matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+        given:
+        def database = new MSSQLDatabase()
+        database.setCaseSensitive(false)
+        def table = table()
+        def handled = index("\u0130DX", table, "firstname")
+        def lookup = index("idx", table, "firstname")
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+        !control.alreadyHandledMissing(index("idxOther", table, "firstname"), database)
+    }
+
+    def "already handled tracking applies database identifier normalization beyond simple case folding"() {
+        given:
+        def database = new H2Database()
+        def table = table()
+        def handled = index("\u00df", table, "firstname")
+        def lookup = index("SS", table, "firstname")
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+        !control.alreadyHandledMissing(index("SSX", table, "firstname"), database)
     }
 
     def "snapshot lookup finds a stored index renamed after it was added"() {

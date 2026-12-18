@@ -327,7 +327,7 @@ public class StandardDiffGenerator implements DiffGenerator {
         if (correctedName == null) {
             return "";
         }
-        return database.isCaseSensitive() ? correctedName : correctedName.toUpperCase(Locale.ROOT);
+        return database.isCaseSensitive() ? correctedName : DefaultDatabaseObjectComparator.foldCase(correctedName);
     }
 
     private static String rawNormalizeName(String name) {
