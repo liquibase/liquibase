@@ -445,6 +445,7 @@ class ChangedIndexChangeGeneratorTest extends Specification {
             getDatabase() >> database
             getSnapshotControl() >> types
             get(Index) >> (actual as Set)
+            get(Table) >> (actual*.relation as Set)
             get(constraintType) >> (actual.collect(constraint) as Set)
             get(constraint(desired)) >> constraint(actual.first())
         }

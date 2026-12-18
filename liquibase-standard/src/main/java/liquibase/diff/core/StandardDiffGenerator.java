@@ -18,7 +18,10 @@ import liquibase.snapshot.InvalidExampleException;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.Column;
 import liquibase.structure.core.Index;
+import liquibase.structure.core.Relation;
 import liquibase.structure.core.Schema;
+import liquibase.structure.core.Table;
+import liquibase.structure.core.View;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -205,7 +208,14 @@ public class StandardDiffGenerator implements DiffGenerator {
             for (Index referenceIndex : referenceIndexes) {
                 Index comparisonIndex = matches.get(referenceIndex);
                 if (comparisonIndex == null) {
-                    diffResult.addMissingObject(IndexTarget.inSchema(referenceIndex, target));
+                    // A target that has no table yet is created once, from the reference table, so
+                    // every target of that table must produce the same index result instead of one
+                    // qualified create per target.
+                    if ((target != null) && !hasTable(comparisonSnapshot, referenceIndex, target, comparisonDatabase)) {
+                        diffResult.addMissingObject(referenceIndex);
+                    } else {
+                        diffResult.addMissingObject(IndexTarget.inSchema(referenceIndex, target));
+                    }
                 } else {
                     ObjectDifferences differences = DatabaseObjectComparatorFactory.getInstance()
                             .findDifferences(referenceIndex, comparisonIndex, comparisonDatabase, diffResult.getCompareControl());
@@ -219,6 +229,23 @@ public class StandardDiffGenerator implements DiffGenerator {
         // An index matched by any mapping into its schema must not be dropped.
         comparisonIndexesInScope.removeAll(comparisonIndexesWithCounterpart);
         comparisonIndexesInScope.forEach(diffResult::addUnexpectedObject);
+    }
+
+    private static boolean hasTable(DatabaseSnapshot snapshot, Index index, Schema target, Database database) {
+        Relation relation = index.getRelation();
+        if (relation == null) {
+            return false;
+        }
+        Relation example = (relation instanceof View) ? new View() : new Table();
+        example.setName(relation.getName()).setSchema(target);
+        // Exact identity: a table in another target must not count as this target's table.
+        for (DatabaseObject existing : snapshot.get(relation.getClass())) {
+            if (DatabaseObjectComparatorFactory.getInstance()
+                    .isSameObject(existing, example, null, database)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void collectOtherCounterparts(List<Index> referenceIndexes, List<Index> comparisonIndexes,

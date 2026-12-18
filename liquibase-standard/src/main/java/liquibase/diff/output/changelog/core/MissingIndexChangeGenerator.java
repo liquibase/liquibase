@@ -105,10 +105,22 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         if (!(diffResult instanceof DiffResult)) {
             return false;
         }
+        DiffResult result = (DiffResult) diffResult;
         DatabaseObject relation = index.getRelation();
+        if (IndexTarget.getSchema(index) != null) {
+            // The index carries its selected target. Check that target exactly, without schema
+            // mappings: another target may be equated with it through a shared reference mapping.
+            for (DatabaseObject existing : result.getComparisonSnapshot().get(relation.getClass())) {
+                if (DatabaseObjectComparatorFactory.getInstance()
+                        .isSameObject(existing, relation, null, comparisonDatabase)) {
+                    return false;
+                }
+            }
+            return true;
+        }
         // Same-side identity: schema mappings could otherwise make a missing table from another
         // mapping (A→B while looking for B) look like this index's table.
-        for (DatabaseObject missing : ((DiffResult) diffResult).getMissingObjects()) {
+        for (DatabaseObject missing : result.getMissingObjects()) {
             if ((missing.getClass() == relation.getClass())
                     && DatabaseObjectComparatorFactory.getInstance()
                     .isSameObject(missing, relation, null, referenceDatabase)) {

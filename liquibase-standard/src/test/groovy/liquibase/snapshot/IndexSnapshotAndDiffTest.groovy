@@ -1384,6 +1384,38 @@ class IndexSnapshotAndDiffTest extends Specification {
         snapshotSchemas(comparison, "PUBLIC").get(Index).isEmpty()
     }
 
+    def "a target-keyed missing index is created once with its missing table"(@TempDir File dir) {
+        given: "R maps to A and B, and neither target has person"
+        def reference = h2("CREATE SCHEMA R", "CREATE TABLE R.person (id INT)", "CREATE INDEX idx ON R.person(id)")
+        def comparison = h2("CREATE SCHEMA A", "CREATE SCHEMA B")
+        def file = new File(dir, "target-missing.xml")
+
+        when:
+        new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "R,R")
+                .addArgumentValue("schemas", "A,B")
+                .addArgumentValue("changelogFile", file.absolutePath).execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        def creates = changes.findAll { it instanceof CreateIndexChange }
+
+        then: "one unqualified index follows the one unqualified table create"
+        creates.size() == 1
+        creates[0].schemaName == null
+
+        when: "apply on the comparison connection, whose default schema is PUBLIC"
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+
+        then:
+        snapshotSchemas(comparison, "PUBLIC").get(Index)*.name == ["IDX"]
+    }
+
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {
         given:
         def reference = h2("CREATE TABLE person (firstname INT)", "CREATE INDEX idx ON person(firstname)")
