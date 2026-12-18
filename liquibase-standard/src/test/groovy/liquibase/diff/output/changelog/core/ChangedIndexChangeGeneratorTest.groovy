@@ -1,9 +1,11 @@
 package liquibase.diff.output.changelog.core
 
 import liquibase.change.core.AddPrimaryKeyChange
+import liquibase.change.core.AddUniqueConstraintChange
 import liquibase.change.core.CreateIndexChange
 import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropPrimaryKeyChange
+import liquibase.change.core.DropUniqueConstraintChange
 import liquibase.database.core.H2Database
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
@@ -13,6 +15,7 @@ import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
 import liquibase.structure.core.Table
+import liquibase.structure.core.UniqueConstraint
 import spock.lang.Specification
 
 /**
@@ -152,6 +155,67 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         def createChange = (CreateIndexChange) changes[1]
         createChange.getCatalogName() == "ref_catalog"
         createChange.getSchemaName() == "ref_schema"
+    }
+
+    def "fixChanged corrects an ordinary index that shares columns with a unique-constraint backing index"() {
+        given: "Reference table with an unchanged unique constraint backing index and an ordinary index on the same columns"
+        def referenceTable = new Table(null, "public", "test_table")
+        def refColA = new Column("a")
+        def refBackingIndex = new Index("idx_uc")
+        refBackingIndex.setRelation(referenceTable)
+        refBackingIndex.setColumns([refColA])
+        refBackingIndex.setUnique(true)
+        def referenceUc = new UniqueConstraint()
+        referenceUc.setName("uc_test")
+        referenceUc.setRelation(referenceTable)
+        referenceUc.setColumns([refColA])
+        referenceUc.setBackingIndex(refBackingIndex)
+        referenceTable.getUniqueConstraints().add(referenceUc)
+        def referenceIndex = new Index("idx_plain")
+        referenceIndex.setRelation(referenceTable)
+        referenceIndex.setColumns([refColA])
+        referenceIndex.setUnique(false)
+
+        and: "Target table with the same unchanged unique constraint but a different column on the ordinary index"
+        def comparisonTable = new Table(null, "public", "test_table")
+        def compColA = new Column("a")
+        def compColB = new Column("b")
+        def compBackingIndex = new Index("idx_uc")
+        compBackingIndex.setRelation(comparisonTable)
+        compBackingIndex.setColumns([compColA])
+        compBackingIndex.setUnique(true)
+        def comparisonUc = new UniqueConstraint()
+        comparisonUc.setName("uc_test")
+        comparisonUc.setRelation(comparisonTable)
+        comparisonUc.setColumns([compColA])
+        comparisonUc.setBackingIndex(compBackingIndex)
+        comparisonTable.getUniqueConstraints().add(comparisonUc)
+        def comparisonIndex = new Index("idx_plain")
+        comparisonIndex.setRelation(comparisonTable)
+        comparisonIndex.setColumns([compColB])
+        comparisonIndex.setUnique(false)
+
+        and: "Differences for the ordinary index"
+        def differences = new ObjectDifferences(new CompareControl(), referenceIndex, comparisonIndex)
+        differences.addDifference("columns", [refColA], [compColB])
+
+        and: "Generator and databases"
+        def generator = new ChangedIndexChangeGenerator()
+        def outputControl = new DiffOutputControl()
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+
+        then: "The ordinary index is dropped and recreated instead of delegating to the unique constraint"
+        changes != null
+        changes.length == 2
+        changes[0] instanceof DropIndexChange
+        ((DropIndexChange) changes[0]).indexName == "idx_plain"
+        changes[1] instanceof CreateIndexChange
+        ((CreateIndexChange) changes[1]).indexName == "idx_plain"
+        changes.findAll { it instanceof DropUniqueConstraintChange || it instanceof AddUniqueConstraintChange }.isEmpty()
     }
 
     def "fixChanged delegates a PK backing Index and drops the target PK name (issues #7500/#7846)"() {

@@ -1023,6 +1023,45 @@ class IndexSnapshotAndDiffTest extends Specification {
                 ["ref_a", "ref_b"] as Set
     }
 
+    def "diff detects changed comparison index under reciprocal schema mappings"() {
+        given:
+        def reference = new H2Database()
+        def comparison = new H2Database()
+        def refTableA = new Table("cat", "a", "person")
+        def refTableB = new Table("cat", "b", "person")
+        def cmpTableA = new Table("cat", "a", "person")
+        def cmpTableB = new Table("cat", "b", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idx", refTableA, "firstname"),
+                index("idx", refTableB, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", cmpTableA, "firstname"),
+                index("idx", cmpTableB, "lastname")])
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"), new CatalogAndSchema("cat", "b")),
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "b"), new CatalogAndSchema("cat", "a"))
+        ] as CompareControl.SchemaComparison[]
+        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+        def changes = new DiffToChangeLog(result, new DiffOutputControl(false, true, false, schemaComparisons))
+                .generateChangeSets()
+                .collectMany { it.changes }
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.schema*.name == ["a"]
+        def columnsDifference = result.changedObjects.values().first().getDifference("columns")
+        columnsDifference.referenceValue*.name == ["firstname"]
+        columnsDifference.comparedValue*.name == ["lastname"]
+        changes.findAll { it instanceof DropIndexChange }.size() == 1
+        changes.findAll { it instanceof CreateIndexChange }*.columns*.name.flatten() == ["firstname"]
+    }
+
     def "diff matches H2 index names using database identifier normalization"() {
         given:
         def database = new H2Database()

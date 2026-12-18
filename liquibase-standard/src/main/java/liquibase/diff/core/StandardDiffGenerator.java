@@ -97,8 +97,11 @@ public class StandardDiffGenerator implements DiffGenerator {
         // matches it. Keep per-mapping pairing independent, but track matches across all mappings
         // so a comparison index matched under one mapping is not reported as unexpected under another.
         List<List<Index>> comparisonIndexesByMapping = new ArrayList<>(schemaComparisons.length);
+        List<Set<Index>> explicitComparisonIndexesByMapping = new ArrayList<>(schemaComparisons.length);
         for (int i = 0; i < schemaComparisons.length; i++) {
             comparisonIndexesByMapping.add(new ArrayList<>());
+            explicitComparisonIndexesByMapping.add(
+                    Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>()));
         }
         Set<Index> comparisonIndexesInScope =
                 Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
@@ -126,6 +129,9 @@ public class StandardDiffGenerator implements DiffGenerator {
                 if (objectSchemaName.equalsIgnoreCase(schemaComparisonName1)
                         || objectSchemaName.equalsIgnoreCase(schemaComparisonName2)) {
                     comparisonIndexesByMapping.get(i).add(comparisonObject);
+                    if (objectSchemaName.equalsIgnoreCase(schemaComparisonName1)) {
+                        explicitComparisonIndexesByMapping.get(i).add(comparisonObject);
+                    }
                     inScope = true;
                 }
             }
@@ -155,9 +161,20 @@ public class StandardDiffGenerator implements DiffGenerator {
             }
 
             List<Index> comparisonIndexes = comparisonIndexesByMapping.get(schemaComparisonIndex);
+            Set<Index> explicitComparisonIndexes = explicitComparisonIndexesByMapping.get(schemaComparisonIndex);
 
             referenceIndexes.sort(INDEX_MATCH_ORDER);
-            comparisonIndexes.sort(INDEX_MATCH_ORDER);
+            // Prefer comparison indexes owned by this mapping's comparison schema over indexes
+            // admitted only through the reference-schema fallback. This keeps reciprocal mappings
+            // from selecting the same comparison index twice and missing drift in the other one.
+            comparisonIndexes.sort((left, right) -> {
+                boolean leftExplicit = explicitComparisonIndexes.contains(left);
+                boolean rightExplicit = explicitComparisonIndexes.contains(right);
+                if (leftExplicit != rightExplicit) {
+                    return leftExplicit ? -1 : 1;
+                }
+                return INDEX_MATCH_ORDER.compare(left, right);
+            });
 
             Map<Index, Index> matches = new IdentityHashMap<>();
             Set<Index> matchedComparisonIndexes =
