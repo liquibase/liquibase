@@ -363,7 +363,7 @@ public class XMLChangeLogSerializer implements ChangeLogSerializer {
             element.setAttribute("valueSequenceNext", columnConfig.getValueSequenceNext().toString());
         }
         if (columnConfig.getValueSequenceCurrent() != null) {
-            element.setAttribute("valueSequenceNext", columnConfig.getValueSequenceCurrent().toString());
+            element.setAttribute("valueSequenceCurrent", columnConfig.getValueSequenceCurrent().toString());
         }
         if (StringUtils.trimToNull(columnConfig.getRemarks()) != null) {
             element.setAttribute("remarks", columnConfig.getRemarks());
