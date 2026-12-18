@@ -2,12 +2,16 @@ package liquibase.diff.output.changelog.core
 
 import liquibase.CatalogAndSchema
 import liquibase.change.core.AddPrimaryKeyChange
+import liquibase.change.core.CreateIndexChange
+import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropPrimaryKeyChange
 import liquibase.database.core.H2Database
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.output.DiffOutputControl
+import liquibase.diff.output.changelog.ChangeGeneratorFactory
 import liquibase.structure.core.Column
+import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
 import liquibase.structure.core.Table
 import spock.lang.Specification
@@ -19,6 +23,32 @@ import spock.lang.Specification
  * This addresses issue #7461.
  */
 class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
+
+    def "changing a primary key handles its backing index but not a separate same-column index"() {
+        given:
+        def table = new Table(null, "public", "person")
+        def backing = new Index("pk_idx").setRelation(table).addColumn(new Column("id"))
+        def pk = new PrimaryKey().setTable(table).setName("pk").setBackingIndex(backing).addColumn(0, new Column("id"))
+        table.setPrimaryKey(pk)
+        def plain = new Index("idx").setRelation(table).addColumn(new Column("id"))
+        def old = new Index("idx").setRelation(table).addColumn(new Column("old_id"))
+        def differences = new ObjectDifferences(new CompareControl(), plain, old)
+        differences.addDifference("columns", plain.columns, old.columns)
+        def pkDifferences = new ObjectDifferences(new CompareControl(), pk, pk)
+        pkDifferences.addDifference("columns", pk.columns, old.columns)
+        def database = new H2Database()
+        def output = new DiffOutputControl()
+        def factory = ChangeGeneratorFactory.instance
+
+        when:
+        factory.fixChanged(pk, pkDifferences, output, database, database)
+        def changes = factory.fixChanged(plain, differences, output, database, database)
+
+        then:
+        output.alreadyHandledChanged(backing, database)
+        changes*.class == [DropIndexChange, CreateIndexChange]
+        changes*.indexName == ["idx", "idx"]
+    }
 
     def "fixChanged uses comparison object name for drop statement when PK names differ"() {
         given: "Two PrimaryKey objects with different constraint names"

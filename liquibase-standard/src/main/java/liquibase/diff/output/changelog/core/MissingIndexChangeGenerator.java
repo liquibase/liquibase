@@ -7,13 +7,12 @@ import liquibase.database.Database;
 import liquibase.database.core.MSSQLDatabase;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.diff.output.DiffOutputControl;
-import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.MissingObjectChangeGenerator;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.*;
 
-public class MissingIndexChangeGenerator extends AbstractChangeGenerator implements MissingObjectChangeGenerator {
+public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator implements MissingObjectChangeGenerator {
     @Override
     public int getPriority(Class<? extends DatabaseObject> objectType, Database database) {
         if (Index.class.isAssignableFrom(objectType)) {
@@ -52,11 +51,12 @@ public class MissingIndexChangeGenerator extends AbstractChangeGenerator impleme
         if (control.getIncludeTablespace()) {
             change.setTablespace(index.getTablespace());
         }
-        if (control.getIncludeCatalog()) {
-            change.setCatalogName(index.getRelation().getSchema().getCatalogName());
+        Schema schema = getCreateSchema(index.getSchema(), null, control, referenceDatabase);
+        if (control.getIncludeCatalog() && schema != null) {
+            change.setCatalogName(schema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setSchemaName(index.getRelation().getSchema().getName());
+        if (control.getIncludeSchema() && schema != null) {
+            change.setSchemaName(schema.getName());
         }
         change.setIndexName(index.getName());
         change.setUnique(((index.isUnique() != null) && index.isUnique()) ? Boolean.TRUE : null);

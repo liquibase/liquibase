@@ -2,12 +2,8 @@ package liquibase.diff.output.changelog.core;
 
 import liquibase.change.AddColumnConfig;
 import liquibase.change.Change;
-import liquibase.change.core.AddPrimaryKeyChange;
-import liquibase.change.core.AddUniqueConstraintChange;
 import liquibase.change.core.CreateIndexChange;
 import liquibase.change.core.DropIndexChange;
-import liquibase.change.core.DropPrimaryKeyChange;
-import liquibase.change.core.DropUniqueConstraintChange;
 import liquibase.database.Database;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
@@ -15,7 +11,6 @@ import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.diff.output.DiffOutputControl;
-import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
@@ -26,7 +21,7 @@ import liquibase.util.StringUtil;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ChangedIndexChangeGenerator extends AbstractChangeGenerator implements ChangedObjectChangeGenerator {
+public class ChangedIndexChangeGenerator extends AbstractIndexChangeGenerator implements ChangedObjectChangeGenerator {
     @Override
     public int getPriority(Class<? extends DatabaseObject> objectType, Database database) {
         if (Index.class.isAssignableFrom(objectType)) {
@@ -95,8 +90,8 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
 
         // Use the comparison object for the drop statement to get the correct index name from the target database
         Index comparisonIndex = (Index) differences.getComparisonObject();
-        boolean hasComparisonIndex = comparisonIndex != null;
-        if (!hasComparisonIndex) {
+        Schema comparisonSchema = comparisonIndex == null ? null : comparisonIndex.getSchema();
+        if (comparisonIndex == null) {
             comparisonIndex = index; // Fallback to reference object if comparison not available
         }
 
@@ -115,21 +110,15 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         addIndexChange.setUnique(index.isUnique());
         addIndexChange.setUsing(index.getUsing());
 
-        Schema comparisonSchema = comparisonIndex.getSchema();
-        Schema indexSchema = index.getSchema();
-        if (control.getIncludeCatalog() && comparisonSchema != null && indexSchema != null) {
-            dropIndexChange.setCatalogName(hasComparisonIndex
-                    ? comparisonSchema.getCatalogName()
-                    : CompareControl.SchemaComparison.convertSchema(
-                            comparisonSchema.getCatalogName(), control.getSchemaComparisons()));
-            addIndexChange.setCatalogName(indexSchema.getCatalogName());
+        Schema createSchema = getCreateSchema(index.getSchema(), comparisonSchema, control, referenceDatabase);
+        Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
+        if (control.getIncludeCatalog() && dropSchema != null && createSchema != null) {
+            dropIndexChange.setCatalogName(dropSchema.getCatalogName());
+            addIndexChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (control.getIncludeSchema() && comparisonSchema != null && indexSchema != null) {
-            dropIndexChange.setSchemaName(hasComparisonIndex
-                    ? comparisonSchema.getName()
-                    : CompareControl.SchemaComparison.convertSchema(
-                            comparisonSchema.getName(), control.getSchemaComparisons()));
-            addIndexChange.setSchemaName(indexSchema.getName());
+        if (control.getIncludeSchema() && dropSchema != null && createSchema != null) {
+            dropIndexChange.setSchemaName(dropSchema.getName());
+            addIndexChange.setSchemaName(createSchema.getName());
         }
 
         Difference columnsDifference = differences.getDifference("columns");
@@ -172,60 +161,6 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
                 "dataCompression",
                 "includedColumns"
         };
-    }
-
-    @Override
-    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
-        if (changes == null) {
-            return null;
-        }
-        // Delegated primary-key/unique-constraint changes were already mapped by the delegated
-        // generator chain; only the directly generated index changes need mapping here.
-        for (Change change : changes) {
-            if (change instanceof DropPrimaryKeyChange || change instanceof AddPrimaryKeyChange
-                    || change instanceof DropUniqueConstraintChange || change instanceof AddUniqueConstraintChange) {
-                return changes;
-            }
-        }
-        // The drop already targets the comparison schema; only the create carries reference-side
-        // schema names that should be mapped to the comparison schema. If a comparison snapshot
-        // index was matched via a reference-schema fallback, map its reference-only schema to the
-        // mapped comparison schema so the drop does not target an unrelated schema.
-        for (Change change : changes) {
-            if (change instanceof DropIndexChange) {
-                DropIndexChange dropIndexChange = (DropIndexChange) change;
-                dropIndexChange.setSchemaName(mapReferenceSchemaToComparisonSchema(
-                        dropIndexChange.getSchemaName(), schemaComparisons, false));
-                dropIndexChange.setCatalogName(mapReferenceSchemaToComparisonSchema(
-                        dropIndexChange.getCatalogName(), schemaComparisons, true));
-            } else {
-                super.fixSchema(new Change[]{ change }, schemaComparisons);
-            }
-        }
-        return changes;
-    }
-
-    private static String mapReferenceSchemaToComparisonSchema(String value,
-            CompareControl.SchemaComparison[] schemaComparisons, boolean catalog) {
-        if ((value == null) || (schemaComparisons == null) || (schemaComparisons.length == 0)) {
-            return value;
-        }
-        String converted = null;
-        for (CompareControl.SchemaComparison comparison : schemaComparisons) {
-            String referenceValue = catalog
-                    ? comparison.getReferenceSchema().getCatalogName()
-                    : comparison.getReferenceSchema().getSchemaName();
-            String comparisonValue = catalog
-                    ? comparison.getComparisonSchema().getCatalogName()
-                    : comparison.getComparisonSchema().getSchemaName();
-            if (value.equalsIgnoreCase(comparisonValue)) {
-                return value;
-            }
-            if (value.equalsIgnoreCase(referenceValue) && (comparisonValue != null)) {
-                converted = comparisonValue;
-            }
-        }
-        return (converted != null) ? converted : value;
     }
 
     protected DropIndexChange createDropIndexChange() {

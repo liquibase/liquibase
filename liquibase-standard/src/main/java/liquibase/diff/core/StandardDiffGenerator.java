@@ -1,5 +1,6 @@
 package liquibase.diff.core;
 
+import liquibase.CatalogAndSchema;
 import liquibase.database.Database;
 import liquibase.diff.DiffGenerator;
 import liquibase.diff.DiffResult;
@@ -83,98 +84,19 @@ public class StandardDiffGenerator implements DiffGenerator {
         Set<Index> referenceSnapshotIndexes = referenceSnapshot.get(Index.class);
         Set<Index> comparisonSnapshotIndexes = comparisonSnapshot.get(Index.class);
 
-        String[] comparisonSchemaNames = new String[schemaComparisons.length];
-        String[] referenceSchemaNames = new String[schemaComparisons.length];
-        for (int i = 0; i < schemaComparisons.length; i++) {
-            CompareControl.SchemaComparison schemaComparison = schemaComparisons[i];
-            comparisonSchemaNames[i] = StringUtils.trimToEmpty(
-                    schemaComparison.getComparisonSchema().standardize(comparisonDatabase).getSchemaName());
-            referenceSchemaNames[i] = StringUtils.trimToEmpty(
-                    schemaComparison.getReferenceSchema().standardize(comparisonDatabase).getSchemaName());
-        }
-
-        // Each comparison index participates in every mapping whose comparison or reference schema
-        // matches it. Keep per-mapping pairing independent, but track matches across all mappings
-        // so a comparison index matched under one mapping is not reported as unexpected under another.
-        List<List<Index>> comparisonIndexesByMapping = new ArrayList<>(schemaComparisons.length);
-        List<Set<Index>> explicitComparisonIndexesByMapping = new ArrayList<>(schemaComparisons.length);
-        for (int i = 0; i < schemaComparisons.length; i++) {
-            comparisonIndexesByMapping.add(new ArrayList<>());
-            explicitComparisonIndexesByMapping.add(
-                    Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>()));
-        }
         Set<Index> comparisonIndexesInScope =
                 Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
-        for (Index comparisonObject : comparisonSnapshotIndexes) {
-            Schema comparisonObjectSchema = comparisonObject.getSchema();
-            if (comparisonObjectSchema == null) {
-                comparisonIndexesInScope.add(comparisonObject);
-                for (List<Index> comparisonIndexes : comparisonIndexesByMapping) {
-                    comparisonIndexes.add(comparisonObject);
-                }
-                continue;
-            }
-
-            String comparisonObjectSchemaName = StringUtils.trimToEmpty(
-                    comparisonObjectSchema.toCatalogAndSchema().standardize(comparisonDatabase).getSchemaName());
-            boolean inScope = false;
-            for (int i = 0; i < schemaComparisons.length; i++) {
-                String schemaComparisonName1 = comparisonSchemaNames[i];
-                String schemaComparisonName2 = referenceSchemaNames[i];
-                String objectSchemaName = comparisonObjectSchemaName;
-                if (objectSchemaName.isEmpty() && !schemaComparisonName1.isEmpty()
-                        && !schemaComparisonName2.isEmpty()) {
-                    objectSchemaName = StringUtils.trimToEmpty(comparisonObjectSchema.getName());
-                }
-                if (objectSchemaName.equalsIgnoreCase(schemaComparisonName1)
-                        || objectSchemaName.equalsIgnoreCase(schemaComparisonName2)) {
-                    comparisonIndexesByMapping.get(i).add(comparisonObject);
-                    if (objectSchemaName.equalsIgnoreCase(schemaComparisonName1)) {
-                        explicitComparisonIndexesByMapping.get(i).add(comparisonObject);
-                    }
-                    inScope = true;
-                }
-            }
-            if (inScope) {
-                comparisonIndexesInScope.add(comparisonObject);
-            }
-        }
-
         Set<Index> matchedComparisonIndexesAcrossMappings =
                 Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
 
-        for (int schemaComparisonIndex = 0; schemaComparisonIndex < schemaComparisons.length; schemaComparisonIndex++) {
-            CompareControl.SchemaComparison schemaComparison = schemaComparisons[schemaComparisonIndex];
-            List<Index> referenceIndexes = new ArrayList<>();
-            for (Index referenceObject : referenceSnapshotIndexes) {
-                Schema referenceObjectSchema = referenceObject.getSchema();
-                if ((referenceObjectSchema != null) && (referenceObjectSchema.getName() != null)) {
-                    if (!StringUtils.trimToEmpty(
-                            referenceObjectSchema.toCatalogAndSchema().standardize(referenceDatabase).getSchemaName())
-                            .equalsIgnoreCase(
-                                    StringUtils.trimToEmpty(schemaComparison.getReferenceSchema()
-                                            .standardize(referenceDatabase).getSchemaName()))) {
-                        continue;
-                    }
-                }
-                referenceIndexes.add(referenceObject);
-            }
-
-            List<Index> comparisonIndexes = comparisonIndexesByMapping.get(schemaComparisonIndex);
-            Set<Index> explicitComparisonIndexes = explicitComparisonIndexesByMapping.get(schemaComparisonIndex);
-
-            referenceIndexes.sort(INDEX_MATCH_ORDER);
-            // Prefer comparison indexes owned by this mapping's comparison schema over indexes
-            // admitted only through the reference-schema fallback. This keeps reciprocal mappings
-            // from selecting the same comparison index twice and missing drift in the other one.
-            comparisonIndexes.sort((left, right) -> {
-                boolean leftExplicit = explicitComparisonIndexes.contains(left);
-                boolean rightExplicit = explicitComparisonIndexes.contains(right);
-                if (leftExplicit != rightExplicit) {
-                    return leftExplicit ? -1 : 1;
-                }
-                return INDEX_MATCH_ORDER.compare(left, right);
-            });
+        for (CompareControl.SchemaComparison mapping : schemaComparisons) {
+            // A physical index outside this mapping's target cannot satisfy a missing index or
+            // authorize a drop, even if its schema happens to match the reference schema.
+            List<Index> referenceIndexes = indexesInSchema(referenceSnapshotIndexes,
+                    mapping.getReferenceSchema(), referenceDatabase);
+            List<Index> comparisonIndexes = indexesInSchema(comparisonSnapshotIndexes,
+                    mapping.getComparisonSchema(), comparisonDatabase);
+            comparisonIndexesInScope.addAll(comparisonIndexes);
 
             Map<Index, Index> matches = new IdentityHashMap<>();
             Set<Index> matchedComparisonIndexes =
@@ -204,7 +126,6 @@ public class StandardDiffGenerator implements DiffGenerator {
                     if (isSameNamedIndex(referenceIndex, comparisonIndex, comparisonDatabase, schemaComparisons)) {
                         matches.put(referenceIndex, comparisonIndex);
                         matchedComparisonIndexes.add(comparisonIndex);
-                        matchedComparisonIndexesAcrossMappings.add(comparisonIndex);
                         candidateIterator.remove();
                         break;
                     }
@@ -268,10 +189,10 @@ public class StandardDiffGenerator implements DiffGenerator {
                 if (comparisonIndex != null) {
                     matches.put(referenceIndex, comparisonIndex);
                     matchedComparisonIndexes.add(comparisonIndex);
-                    matchedComparisonIndexesAcrossMappings.add(comparisonIndex);
                 }
             }
 
+            matchedComparisonIndexesAcrossMappings.addAll(matchedComparisonIndexes);
             for (Index referenceIndex : referenceIndexes) {
                 Index comparisonIndex = matches.get(referenceIndex);
                 if (comparisonIndex == null) {
@@ -303,6 +224,18 @@ public class StandardDiffGenerator implements DiffGenerator {
                 diffResult.addUnexpectedObject(comparisonIndex);
             }
         }
+    }
+
+    private static List<Index> indexesInSchema(Set<Index> indexes, CatalogAndSchema scope, Database database) {
+        List<Index> result = new ArrayList<>();
+        for (Index index : indexes) {
+            Schema schema = index.getSchema();
+            if (schema == null || scope.equals(schema.toCatalogAndSchema(), database)) {
+                result.add(index);
+            }
+        }
+        result.sort(INDEX_MATCH_ORDER);
+        return result;
     }
 
     private static boolean hasReferenceCounterpart(Index comparisonIndex,

@@ -8,6 +8,7 @@ import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropPrimaryKeyChange
 import liquibase.change.core.DropUniqueConstraintChange
 import liquibase.database.core.H2Database
+import liquibase.database.core.OracleDatabase
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.compare.DatabaseObjectComparatorFactory
@@ -382,127 +383,47 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         ((AddPrimaryKeyChange) changes[1]).getConstraintName() == "PK_REF"
     }
 
-    def "delegated primary key changes target the mapped comparison schema for drop and add"() {
-        given: "Reference PK backed by an index in schema a"
-        def referenceTable = new Table("cat", "a", "test_table")
-        def refColA = new Column("a")
-        def refColB = new Column("b")
-        def referenceIndex = new Index("PRIMARY")
-        referenceIndex.setRelation(referenceTable)
-        referenceIndex.setColumns([refColA, refColB])
-        referenceIndex.setUnique(true)
-        def referencePk = new PrimaryKey()
-        referencePk.setName("PK_REF")
-        referencePk.setTable(referenceTable)
-        referencePk.addColumn(0, refColA)
-        referencePk.addColumn(1, refColB)
-        referencePk.setBackingIndex(referenceIndex)
-        referenceTable.setPrimaryKey(referencePk)
+    def "delegated #kind replacement targets b even when another mapping targets a on #database.shortName"() {
+        given:
+        def oracle = database instanceof OracleDatabase
+        def namespace = { name -> oracle ? new CatalogAndSchema(name, null) : new CatalogAndSchema(null, name) }
+        def mappings = [new CompareControl.SchemaComparison(namespace("a"), namespace("b")),
+                        new CompareControl.SchemaComparison(namespace("c"), namespace("a"))] as CompareControl.SchemaComparison[]
+        def reference = backingIndex(kind, namespace("a"), "REF", "first", "last")
+        def comparison = backingIndex(kind, namespace("b"), "TARGET", "last", "first")
+        def differences = new ObjectDifferences(new CompareControl(mappings, [Index] as Set), reference, comparison)
+        differences.addDifference("columns", reference.columns, comparison.columns)
+        def output = new DiffOutputControl(oracle, !oracle, false, mappings)
 
-        and: "Target PK backed by the matching index in schema b"
-        def comparisonTable = new Table("cat", "b", "test_table")
-        def compColA = new Column("a")
-        def compColB = new Column("b")
-        def comparisonIndex = new Index("PRIMARY")
-        comparisonIndex.setRelation(comparisonTable)
-        comparisonIndex.setColumns([compColB, compColA])
-        comparisonIndex.setUnique(true)
-        def comparisonPk = new PrimaryKey()
-        comparisonPk.setName("PK_TARGET")
-        comparisonPk.setTable(comparisonTable)
-        comparisonPk.addColumn(0, compColB)
-        comparisonPk.addColumn(1, compColA)
-        comparisonPk.setBackingIndex(comparisonIndex)
-        comparisonTable.setPrimaryKey(comparisonPk)
+        when:
+        def changes = ChangeGeneratorFactory.instance.fixChanged(reference, differences, output, database, database)
 
-        and: "Schema mapping a to b and differences for the backing index"
-        def schemaComparisons = [
-                new CompareControl.SchemaComparison(
-                        new CatalogAndSchema("cat", "a"),
-                        new CatalogAndSchema("cat", "b"))
-        ] as CompareControl.SchemaComparison[]
-        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
-        def differences = new ObjectDifferences(compareControl, referenceIndex, comparisonIndex)
-        differences.addDifference("columns", [refColA, refColB], [compColB, compColA])
+        then:
+        changes*.class == (oracle ? [drop, CreateIndexChange, add] : [drop, add])
+        changes.first().constraintName == "TARGET"
+        changes.last().constraintName == "REF"
+        changes.every { (oracle ? it.catalogName : it.schemaName) == "b" }
+        !oracle || changes.last().forIndexCatalogName == "b"
 
-        and: "Generator chain and output control with schema-qualified output"
-        def outputControl = new DiffOutputControl(false, true, false, schemaComparisons)
-        def referenceDatabase = new H2Database()
-        def comparisonDatabase = new H2Database()
-
-        when: "the change generator chain handles the changed backing index"
-        def changes = ChangeGeneratorFactory.instance.fixChanged(
-                referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase)
-
-        then: "both changes target the comparison schema and keep their constraint names"
-        changes != null
-        changes.length == 2
-        changes[0] instanceof DropPrimaryKeyChange
-        ((DropPrimaryKeyChange) changes[0]).constraintName == "PK_TARGET"
-        ((DropPrimaryKeyChange) changes[0]).schemaName == "b"
-        changes[1] instanceof AddPrimaryKeyChange
-        ((AddPrimaryKeyChange) changes[1]).constraintName == "PK_REF"
-        ((AddPrimaryKeyChange) changes[1]).schemaName == "b"
+        where:
+        kind | database             | drop                       | add
+        "PK" | new H2Database()     | DropPrimaryKeyChange       | AddPrimaryKeyChange
+        "UC" | new H2Database()     | DropUniqueConstraintChange | AddUniqueConstraintChange
+        "PK" | new OracleDatabase() | DropPrimaryKeyChange       | AddPrimaryKeyChange
+        "UC" | new OracleDatabase() | DropUniqueConstraintChange | AddUniqueConstraintChange
     }
 
-    def "delegated unique constraint changes target the mapped comparison schema for drop and add"() {
-        given: "Reference unique constraint backed by an index in schema a"
-        def referenceTable = new Table("cat", "a", "test_table")
-        def refColA = new Column("a")
-        def refColB = new Column("b")
-        def referenceIndex = new Index("UC_IDX")
-        referenceIndex.setRelation(referenceTable)
-        referenceIndex.setColumns([refColA, refColB])
-        referenceIndex.setUnique(true)
-        def referenceUc = new UniqueConstraint()
-        referenceUc.setName("UC_REF")
-        referenceUc.setRelation(referenceTable)
-        referenceUc.setColumns([refColA, refColB])
-        referenceUc.setBackingIndex(referenceIndex)
-        referenceTable.getUniqueConstraints().add(referenceUc)
-
-        and: "Target unique constraint backed by the matching index in schema b"
-        def comparisonTable = new Table("cat", "b", "test_table")
-        def compColA = new Column("a")
-        def compColB = new Column("b")
-        def comparisonIndex = new Index("UC_IDX")
-        comparisonIndex.setRelation(comparisonTable)
-        comparisonIndex.setColumns([compColB, compColA])
-        comparisonIndex.setUnique(true)
-        def comparisonUc = new UniqueConstraint()
-        comparisonUc.setName("UC_TARGET")
-        comparisonUc.setRelation(comparisonTable)
-        comparisonUc.setColumns([compColB, compColA])
-        comparisonUc.setBackingIndex(comparisonIndex)
-        comparisonTable.getUniqueConstraints().add(comparisonUc)
-
-        and: "Schema mapping a to b and differences for the backing index"
-        def schemaComparisons = [
-                new CompareControl.SchemaComparison(
-                        new CatalogAndSchema("cat", "a"),
-                        new CatalogAndSchema("cat", "b"))
-        ] as CompareControl.SchemaComparison[]
-        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
-        def differences = new ObjectDifferences(compareControl, referenceIndex, comparisonIndex)
-        differences.addDifference("columns", [refColA, refColB], [compColB, compColA])
-
-        and: "Generator chain and output control with schema-qualified output"
-        def outputControl = new DiffOutputControl(false, true, false, schemaComparisons)
-        def referenceDatabase = new H2Database()
-        def comparisonDatabase = new H2Database()
-
-        when: "the change generator chain handles the changed backing index"
-        def changes = ChangeGeneratorFactory.instance.fixChanged(
-                referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase)
-
-        then: "both changes target the comparison schema and keep their constraint names"
-        changes != null
-        changes.length == 2
-        changes[0] instanceof DropUniqueConstraintChange
-        ((DropUniqueConstraintChange) changes[0]).constraintName == "UC_TARGET"
-        ((DropUniqueConstraintChange) changes[0]).schemaName == "b"
-        changes[1] instanceof AddUniqueConstraintChange
-        ((AddUniqueConstraintChange) changes[1]).constraintName == "UC_REF"
-        ((AddUniqueConstraintChange) changes[1]).schemaName == "b"
+    private static Index backingIndex(String kind, CatalogAndSchema schema, String name, String first, String second) {
+        def table = new Table(schema.catalogName, schema.schemaName, "person")
+        def columns = [new Column(first), new Column(second)]
+        def index = new Index("idx").setRelation(table).setColumns(columns).setUnique(true)
+        if (kind == "PK") {
+            table.setPrimaryKey(new PrimaryKey().setName(name).setTable(table).setBackingIndex(index)
+                    .addColumn(0, columns[0]).addColumn(1, columns[1]))
+        } else {
+            table.uniqueConstraints.add(new UniqueConstraint().setName(name).setRelation(table)
+                    .setColumns(columns).setBackingIndex(index))
+        }
+        return index
     }
 }
