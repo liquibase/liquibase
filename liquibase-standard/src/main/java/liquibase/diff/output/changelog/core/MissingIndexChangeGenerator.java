@@ -57,7 +57,7 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         // A missing index may belong to a table that is also missing. MissingTableChangeGenerator
         // qualifies that table only from the explicit include flags, so do not add the non-default
         // target qualification here: the index must land wherever its table is created.
-        boolean tableMissing = isTableMissing(index, control, referenceDatabase, comparisonDatabase);
+        boolean tableMissing = isTableMissing(index, referenceDatabase, comparisonDatabase);
         Schema schema = getCreateSchema(index.getSchema(), IndexTarget.getSchema(index), control,
                 referenceDatabase, comparisonDatabase);
         boolean includeCatalog = tableMissing ? control.getIncludeCatalog()
