@@ -9,6 +9,7 @@ import liquibase.command.CommandScope
 import liquibase.command.core.helpers.DbUrlConnectionCommandStep
 import liquibase.database.OfflineConnection
 import liquibase.database.jvm.JdbcConnection
+import liquibase.exception.DatabaseException
 import liquibase.integration.commandline.CommandLineUtils
 import liquibase.sdk.resource.MockResourceAccessor
 import liquibase.test.JUnitResourceAccessor
@@ -181,6 +182,64 @@ CREATE TABLE APP.example (id INT);
 
         where:
         connectionPath << ['command line', 'command step']
+    }
+
+    @Unroll
+    def "H2 initialization resolves #schema with #settings and preserveSchemaCase=#preserveSchemaCase"() {
+        given:
+        def connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID() + settings, "sa", "")
+        connection.createStatement().withCloseable {
+            it.execute('CREATE SCHEMA app')
+            it.execute('CREATE SCHEMA "MixedCase"')
+        }
+        def initialSchema = connection.schema
+        def database = new H2Database()
+        database.connection = new JdbcConnection(connection)
+
+        when:
+        Scope.child([(GlobalConfiguration.PRESERVE_SCHEMA_CASE.key): preserveSchemaCase], {
+            DatabaseUtils.initializeDatabase(null, schema, database)
+        } as Scope.ScopedRunner)
+
+        then:
+        connection.schema == (expectedSchema ?: initialSchema)
+
+        cleanup:
+        database?.close()
+
+        where:
+        settings                   | schema      | preserveSchemaCase | expectedSchema
+        ''                         | 'app'       | false              | 'APP'
+        ';DATABASE_TO_LOWER=TRUE'   | 'app'       | false              | 'app'
+        ';DATABASE_TO_LOWER=TRUE'   | 'APP'       | false              | 'app'
+        ';DATABASE_TO_LOWER=TRUE'   | 'App'       | false              | 'app'
+        ';DATABASE_TO_UPPER=FALSE'  | 'app'       | false              | 'app'
+        ';DATABASE_TO_UPPER=FALSE'  | 'APP'       | false              | null
+        ';DATABASE_TO_UPPER=FALSE'  | 'App'       | false              | null
+        ';DATABASE_TO_LOWER=TRUE'   | 'app'       | true               | 'app'
+        ';DATABASE_TO_LOWER=TRUE'   | 'APP'       | true               | null
+        ';DATABASE_TO_UPPER=FALSE'  | 'app'       | true               | 'app'
+        ';DATABASE_TO_UPPER=FALSE'  | 'APP'       | true               | null
+        ';DATABASE_TO_LOWER=TRUE'   | 'MixedCase' | true               | 'MixedCase'
+        ';DATABASE_TO_LOWER=TRUE'   | 'mixedcase' | true               | null
+        ';DATABASE_TO_UPPER=FALSE'  | 'MixedCase' | true               | 'MixedCase'
+        ';DATABASE_TO_UPPER=FALSE'  | 'mixedcase' | true               | null
+        ';DATABASE_TO_LOWER=TRUE'   | 'MISSING'   | false              | null
+        ';DATABASE_TO_UPPER=FALSE'  | 'MISSING'   | false              | null
+    }
+
+    def "H2 initialization propagates errors other than a missing schema"() {
+        given:
+        def connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "")
+        def database = new H2Database()
+        database.connection = new JdbcConnection(connection)
+        connection.close()
+
+        when:
+        DatabaseUtils.initializeDatabase(null, 'APP', database)
+
+        then:
+        thrown(DatabaseException)
     }
 
     def "H2 initialization without a default schema preserves the connection schema"() {
