@@ -38,9 +38,14 @@ public class DatabaseUtils {
                 executor.execute(
                         new RawParameterizedSqlStatement(String.format("ALTER SESSION SET CURRENT_SCHEMA=%s", database.escapeObjectName(schema, Schema.class))));
             } else if (database instanceof H2Database && defaultSchemaName != null) {
-                // Unqualified SQL must resolve to Liquibase's configured default schema, not H2's PUBLIC schema.
-                executor.execute(new RawParameterizedSqlStatement(String.format("SET SCHEMA %s",
-                        database.escapeObjectName(defaultSchemaName, Schema.class))));
+                // A changelog may create the default schema, so leave the connection schema unchanged if it is absent.
+                String schema = database.correctObjectName(defaultSchemaName, Schema.class);
+                if (executor.queryForInt(new RawParameterizedSqlStatement(
+                        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?", schema)) > 0) {
+                    // Unqualified SQL must resolve to Liquibase's configured default schema, not H2's PUBLIC schema.
+                    executor.execute(new RawParameterizedSqlStatement(String.format("SET SCHEMA %s",
+                            database.escapeObjectName(defaultSchemaName, Schema.class))));
+                }
             } else if (database instanceof PostgresDatabase pgDataBase && defaultSchemaName != null) {
                 String searchPath = executor.queryForObject(new RawParameterizedSqlStatement("SHOW SEARCH_PATH"), String.class);
 

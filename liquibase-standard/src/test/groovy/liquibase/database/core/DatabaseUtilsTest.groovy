@@ -1,8 +1,12 @@
 package liquibase.database.core
 
 import liquibase.Contexts
+import liquibase.GlobalConfiguration
 import liquibase.LabelExpression
 import liquibase.Liquibase
+import liquibase.Scope
+import liquibase.command.CommandScope
+import liquibase.command.core.helpers.DbUrlConnectionCommandStep
 import liquibase.database.OfflineConnection
 import liquibase.database.jvm.JdbcConnection
 import liquibase.integration.commandline.CommandLineUtils
@@ -89,7 +93,94 @@ class DatabaseUtilsTest extends Specification {
         database?.close()
 
         where:
-        schema << ['SOME_SCHEMA', 'SCHEMA WITH SPACES', 'SCHEMA"WITH"QUOTES']
+        schema << ['SOME_SCHEMA', 'SCHEMA WITH SPACES', 'SCHEMA"WITH"QUOTES', "SCHEMA'WITH'APOSTROPHES"]
+    }
+
+    @Unroll
+    def "H2 initialization matches schema #schema exactly with preserveSchemaCase=#preserveSchemaCase"() {
+        given:
+        def connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "")
+        connection.createStatement().withCloseable {
+            it.execute('CREATE SCHEMA "MixedCase"')
+        }
+        def database = new H2Database()
+        database.connection = new JdbcConnection(connection)
+
+        when:
+        Scope.child([(GlobalConfiguration.PRESERVE_SCHEMA_CASE.key): preserveSchemaCase], {
+            DatabaseUtils.initializeDatabase(null, schema, database)
+        } as Scope.ScopedRunner)
+
+        then:
+        connection.schema == expectedSchema
+
+        cleanup:
+        database?.close()
+
+        where:
+        schema      | preserveSchemaCase | expectedSchema
+        'MixedCase' | true               | 'MixedCase'
+        'MIXEDCASE' | true               | 'PUBLIC'
+        'mixedcase' | true               | 'PUBLIC'
+        'MixedCase' | false              | 'PUBLIC'
+        'MISSING'   | false              | 'PUBLIC'
+    }
+
+    @Unroll
+    def "H2 changelog can create the default schema using #connectionPath connection initialization"() {
+        given:
+        def url = "jdbc:h2:mem:" + UUID.randomUUID()
+        def connection = DriverManager.getConnection(url, "sa", "")
+        def resources = new MockResourceAccessor([
+                "bootstrap.sql": """--liquibase formatted sql
+--changeset test:1
+CREATE SCHEMA APP;
+CREATE TABLE APP.example (id INT);
+"""
+        ])
+        def database
+        def liquibase
+
+        when:
+        if (connectionPath == 'command line') {
+            database = CommandLineUtils.createDatabaseObject(resources, url, "sa", "", "org.h2.Driver",
+                    null, 'APP', false, false, null, null, null, null, 'PUBLIC', null, null)
+        } else {
+            Scope.child([(GlobalConfiguration.LIQUIBASE_SCHEMA_NAME.key): 'PUBLIC'], {
+                database = new DbUrlConnectionCommandStep().obtainDatabase(new CommandScope('update')
+                        .addArgumentValue('url', url)
+                        .addArgumentValue('username', 'sa')
+                        .addArgumentValue('password', '')
+                        .addArgumentValue('defaultSchemaName', 'APP'))
+            } as Scope.ScopedRunner)
+        }
+        liquibase = new Liquibase('bootstrap.sql', resources, database)
+        liquibase.update(new Contexts(), new LabelExpression())
+
+        then:
+        connection.createStatement().withCloseable { statement ->
+            statement.executeQuery('SELECT COUNT(*) FROM APP.example').withCloseable {
+                assert it.next()
+                assert it.getInt(1) == 0
+            }
+            statement.executeQuery('SELECT COUNT(*) FROM PUBLIC.DATABASECHANGELOG').withCloseable {
+                assert it.next()
+                assert it.getInt(1) == 1
+            }
+            statement.executeQuery('SELECT LOCKED FROM PUBLIC.DATABASECHANGELOGLOCK').withCloseable {
+                assert it.next()
+                assert !it.getBoolean(1)
+            }
+            true
+        }
+
+        cleanup:
+        database?.close()
+        connection?.close()
+        resources?.close()
+
+        where:
+        connectionPath << ['command line', 'command step']
     }
 
     def "H2 initialization without a default schema preserves the connection schema"() {
