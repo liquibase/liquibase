@@ -1350,6 +1350,40 @@ class IndexSnapshotAndDiffTest extends Specification {
         includeSchema << [null, false, true]
     }
 
+    def "a missing table from another mapping does not unqualify an index on an existing table"(@TempDir File dir) {
+        given: "A maps to B and B maps to C; A.person is missing while B.person matches C.person"
+        def reference = h2("CREATE SCHEMA A", "CREATE SCHEMA B",
+                "CREATE TABLE A.person (id INT)",
+                "CREATE TABLE B.person (id INT)", "CREATE INDEX idx ON B.person(id)")
+        def comparison = h2("CREATE SCHEMA B", "CREATE SCHEMA C", "CREATE TABLE C.person (id INT)")
+        def file = new File(dir, "chained-missing.xml")
+
+        when:
+        new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "A,B")
+                .addArgumentValue("schemas", "B,C")
+                .addArgumentValue("changelogFile", file.absolutePath).execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        def index = changes.find { it instanceof CreateIndexChange }
+
+        then: "A missing table under another mapping does not remove the existing table's qualification"
+        index.schemaName == "C"
+
+        when: "apply the changelog on the comparison connection, whose default schema is PUBLIC"
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+
+        then: "the index was created on C.person, not on the newly created PUBLIC.person"
+        snapshotSchemas(comparison, "C").get(Index)*.name == ["IDX"]
+        snapshotSchemas(comparison, "PUBLIC").get(Index).isEmpty()
+    }
+
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {
         given:
         def reference = h2("CREATE TABLE person (firstname INT)", "CREATE INDEX idx ON person(firstname)")

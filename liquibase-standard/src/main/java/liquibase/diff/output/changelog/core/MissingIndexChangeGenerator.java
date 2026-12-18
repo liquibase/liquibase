@@ -57,7 +57,7 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         // A missing index may belong to a table that is also missing. MissingTableChangeGenerator
         // qualifies that table only from the explicit include flags, so do not add the non-default
         // target qualification here: the index must land wherever its table is created.
-        boolean tableMissing = isTableMissing(index, control, comparisonDatabase);
+        boolean tableMissing = isTableMissing(index, control, referenceDatabase, comparisonDatabase);
         Schema schema = getCreateSchema(index.getSchema(), IndexTarget.getSchema(index), control,
                 referenceDatabase, comparisonDatabase);
         boolean includeCatalog = tableMissing ? control.getIncludeCatalog()
@@ -96,14 +96,26 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
     // DiffToChangeLog exposes the result on the comparison database for generators that need it,
     // as MissingUniqueConstraintChangeGenerator already does. Direct generator callers fall back
     // to the mapped destination.
-    private static boolean isTableMissing(Index index, DiffOutputControl control, Database comparisonDatabase) {
-        if (!(comparisonDatabase instanceof AbstractJdbcDatabase) || index.getRelation() == null) {
+    private static boolean isTableMissing(Index index, Database referenceDatabase, Database comparisonDatabase) {
+        if (!(comparisonDatabase instanceof AbstractJdbcDatabase) || index.getRelation() == null
+                || referenceDatabase == null) {
             return false;
         }
         Object diffResult = ((AbstractJdbcDatabase) comparisonDatabase).get("diffResult");
-        return (diffResult instanceof DiffResult)
-                && (((DiffResult) diffResult).getMissingObject(index.getRelation(),
-                        control.getSchemaComparisons()) != null);
+        if (!(diffResult instanceof DiffResult)) {
+            return false;
+        }
+        DatabaseObject relation = index.getRelation();
+        // Same-side identity: schema mappings could otherwise make a missing table from another
+        // mapping (A→B while looking for B) look like this index's table.
+        for (DatabaseObject missing : ((DiffResult) diffResult).getMissingObjects()) {
+            if ((missing.getClass() == relation.getClass())
+                    && DatabaseObjectComparatorFactory.getInstance()
+                    .isSameObject(missing, relation, null, referenceDatabase)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected CreateIndexChange createCreateIndexChange() {
