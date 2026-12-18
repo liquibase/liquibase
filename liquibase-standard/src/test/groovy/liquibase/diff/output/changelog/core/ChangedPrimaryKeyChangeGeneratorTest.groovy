@@ -24,10 +24,10 @@ import spock.lang.Specification
  */
 class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
 
-    def "changing a primary key handles its backing index but not a separate same-column index"() {
+    def "changing a primary key handles its backing index (#name) but not a separate same-column index"() {
         given:
         def table = new Table(null, "public", "person")
-        def backing = new Index("pk_idx").setRelation(table).addColumn(new Column("id"))
+        def backing = new Index(name).setRelation(table).addColumn(new Column("id"))
         def pk = new PrimaryKey().setTable(table).setName("pk").setBackingIndex(backing).addColumn(0, new Column("id"))
         table.setPrimaryKey(pk)
         def plain = new Index("idx").setRelation(table).addColumn(new Column("id"))
@@ -48,6 +48,9 @@ class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
         output.alreadyHandledChanged(backing, database)
         changes*.class == [DropIndexChange, CreateIndexChange]
         changes*.indexName == ["idx", "idx"]
+
+        where:
+        name << ["pk_idx", null]
     }
 
     def "fixChanged uses comparison object name for drop statement when PK names differ"() {

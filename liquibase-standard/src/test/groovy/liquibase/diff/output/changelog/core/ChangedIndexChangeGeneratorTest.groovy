@@ -388,12 +388,16 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         def oracle = database instanceof OracleDatabase
         def namespace = { name -> oracle ? new CatalogAndSchema(name, null) : new CatalogAndSchema(null, name) }
         def mappings = [new CompareControl.SchemaComparison(namespace("a"), namespace("b")),
-                        new CompareControl.SchemaComparison(namespace("c"), namespace("a"))] as CompareControl.SchemaComparison[]
+                        new CompareControl.SchemaComparison(namespace("c"), namespace("a"))]
+        if (oracle) {
+            mappings.add(0, new CompareControl.SchemaComparison(namespace("a"), namespace("other")))
+        }
+        def comparisons = mappings as CompareControl.SchemaComparison[]
         def reference = backingIndex(kind, namespace("a"), "REF", "first", "last")
         def comparison = backingIndex(kind, namespace("b"), "TARGET", "last", "first")
-        def differences = new ObjectDifferences(new CompareControl(mappings, [Index] as Set), reference, comparison)
+        def differences = new ObjectDifferences(new CompareControl(comparisons, [Index] as Set), reference, comparison)
         differences.addDifference("columns", reference.columns, comparison.columns)
-        def output = new DiffOutputControl(oracle, !oracle, false, mappings)
+        def output = new DiffOutputControl(oracle, !oracle, false, comparisons)
 
         when:
         def changes = ChangeGeneratorFactory.instance.fixChanged(reference, differences, output, database, database)

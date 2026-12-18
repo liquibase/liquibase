@@ -4,6 +4,7 @@ import liquibase.CatalogAndSchema;
 import liquibase.database.Database;
 import liquibase.diff.DiffGenerator;
 import liquibase.diff.DiffResult;
+import liquibase.diff.IndexTarget;
 import liquibase.diff.ObjectDifferences;
 import liquibase.diff.StringDiff;
 import liquibase.diff.compare.CompareControl;
@@ -86,9 +87,10 @@ public class StandardDiffGenerator implements DiffGenerator {
 
         Set<Index> comparisonIndexesInScope =
                 Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
-        Set<Index> matchedComparisonIndexesAcrossMappings =
+        Set<Index> comparisonIndexesWithCounterpart =
                 Collections.newSetFromMap(new IdentityHashMap<Index, Boolean>());
 
+        boolean useTargetKeys = hasMultipleTargets(schemaComparisons, referenceDatabase, comparisonDatabase);
         for (CompareControl.SchemaComparison mapping : schemaComparisons) {
             // A physical index outside this mapping's target cannot satisfy a missing index or
             // authorize a drop, even if its schema happens to match the reference schema.
@@ -192,36 +194,69 @@ public class StandardDiffGenerator implements DiffGenerator {
                 }
             }
 
-            matchedComparisonIndexesAcrossMappings.addAll(matchedComparisonIndexes);
+            comparisonIndexesWithCounterpart.addAll(matchedComparisonIndexes);
+            // An unselected candidate may still have a valid counterpart, but only in a
+            // reference schema mapped to this target. Never search unrelated mappings.
+            if (matchedComparisonIndexes.size() < comparisonIndexes.size()) {
+                collectOtherCounterparts(referenceIndexes, comparisonIndexes, comparisonIndexesWithCounterpart,
+                        schemaComparisons, comparisonDatabase);
+            }
+            Schema target = useTargetKeys ? IndexTarget.resolve(mapping.getComparisonSchema(), comparisonDatabase) : null;
             for (Index referenceIndex : referenceIndexes) {
                 Index comparisonIndex = matches.get(referenceIndex);
                 if (comparisonIndex == null) {
-                    diffResult.addMissingObject(referenceIndex);
+                    diffResult.addMissingObject(IndexTarget.inSchema(referenceIndex, target));
                 } else {
                     ObjectDifferences differences = DatabaseObjectComparatorFactory.getInstance()
                             .findDifferences(referenceIndex, comparisonIndex, comparisonDatabase, diffResult.getCompareControl());
                     if (differences.hasDifferences()) {
-                        diffResult.addChangedObject(referenceIndex, differences);
+                        diffResult.addChangedObject(IndexTarget.inSchema(referenceIndex, target), differences);
                     }
                 }
             }
         }
 
-        // Emit unexpected indexes only after every mapping has been matched, and only when there
-        // is no reference counterpart. A comparison index can be a valid match that another pairing
-        // choice left unselected, so pairing selection alone must not justify a drop.
+        // An index matched by any mapping into its schema must not be dropped.
+        comparisonIndexesInScope.removeAll(comparisonIndexesWithCounterpart);
+        comparisonIndexesInScope.forEach(diffResult::addUnexpectedObject);
+    }
+
+    private static boolean hasMultipleTargets(CompareControl.SchemaComparison[] mappings,
+                                              Database referenceDatabase, Database comparisonDatabase) {
+        for (int i = 0; i < mappings.length; i++) {
+            for (int j = 0; j < i; j++) {
+                if (mappings[i].getReferenceSchema().equals(mappings[j].getReferenceSchema(), referenceDatabase)
+                        && !mappings[i].getComparisonSchema().equals(mappings[j].getComparisonSchema(), comparisonDatabase)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void collectOtherCounterparts(List<Index> referenceIndexes, List<Index> comparisonIndexes,
+                                                Set<Index> counterparts, CompareControl.SchemaComparison[] schemaComparisons,
+                                                Database database) {
         Map<String, List<Index>> referenceIndexesByName = new HashMap<>();
-        for (Index referenceIndex : referenceSnapshotIndexes) {
+        for (Index referenceIndex : referenceIndexes) {
             if (referenceIndex.getName() != null) {
-                referenceIndexesByName.computeIfAbsent(indexNameKey(referenceIndex, comparisonDatabase),
+                referenceIndexesByName.computeIfAbsent(indexNameKey(referenceIndex, database),
                         key -> new ArrayList<>()).add(referenceIndex);
             }
         }
-        for (Index comparisonIndex : comparisonIndexesInScope) {
-            if (!matchedComparisonIndexesAcrossMappings.contains(comparisonIndex)
-                    && !hasReferenceCounterpart(comparisonIndex, referenceIndexesByName,
-                            referenceSnapshotIndexes, schemaComparisons, comparisonDatabase)) {
-                diffResult.addUnexpectedObject(comparisonIndex);
+        for (Index candidate : comparisonIndexes) {
+            if (counterparts.contains(candidate)) {
+                continue;
+            }
+            List<Index> possible = candidate.getName() == null ? referenceIndexes
+                    : referenceIndexesByName.getOrDefault(indexNameKey(candidate, database), Collections.emptyList());
+            for (Index reference : possible) {
+                if (reference.getClass() == candidate.getClass()
+                        && (candidate.getName() == null || DefaultDatabaseObjectComparator.nameMatches(reference, candidate, database))
+                        && isSameIndex(reference, candidate, schemaComparisons, database)) {
+                    counterparts.add(candidate);
+                    break;
+                }
             }
         }
     }
@@ -236,35 +271,6 @@ public class StandardDiffGenerator implements DiffGenerator {
         }
         result.sort(INDEX_MATCH_ORDER);
         return result;
-    }
-
-    private static boolean hasReferenceCounterpart(Index comparisonIndex,
-                                                   Map<String, List<Index>> referenceIndexesByName,
-                                                   Set<Index> referenceIndexes,
-                                                   CompareControl.SchemaComparison[] schemaComparisons,
-                                                   Database database) {
-        if (comparisonIndex.getName() != null) {
-            List<Index> candidates =
-                    referenceIndexesByName.get(indexNameKey(comparisonIndex, database));
-            if (candidates == null) {
-                return false;
-            }
-            for (Index referenceIndex : candidates) {
-                if ((referenceIndex.getClass() == comparisonIndex.getClass())
-                        && DefaultDatabaseObjectComparator.nameMatches(referenceIndex, comparisonIndex, database)
-                        && isSameIndex(referenceIndex, comparisonIndex, schemaComparisons, database)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        for (Index referenceIndex : referenceIndexes) {
-            if ((referenceIndex.getClass() == comparisonIndex.getClass())
-                    && isSameIndex(referenceIndex, comparisonIndex, schemaComparisons, database)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static final Comparator<Index> INDEX_MATCH_ORDER =

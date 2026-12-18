@@ -62,7 +62,8 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeG
 
         returnList.add(dropUniqueConstraintChange);
 
-        Schema createSchema = getCreateSchema(uniqueConstraint.getSchema(), comparisonSchema, control, referenceDatabase);
+        Schema createSchema = getCreateSchema(uniqueConstraint.getSchema(), comparisonSchema, control,
+                referenceDatabase, comparisonDatabase);
         Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
         if (control.getIncludeCatalog() && dropSchema != null && createSchema != null) {
             dropUniqueConstraintChange.setCatalogName(dropSchema.getCatalogName());
@@ -76,13 +77,15 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeG
         Index backingIndex = uniqueConstraint.getBackingIndex();
         if (comparisonDatabase instanceof OracleDatabase) {
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
-                Change[] missingIndexChanges = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
+                Index targetIndex = backingIndexForTarget(backingIndex, uniqueConstraint.getSchema(), createSchema,
+                        control, referenceDatabase, comparisonDatabase);
+                Change[] missingIndexChanges = ChangeGeneratorFactory.getInstance().fixMissing(targetIndex, control, referenceDatabase, comparisonDatabase);
                 if (missingIndexChanges != null) {
                     returnList.addAll(Arrays.asList(missingIndexChanges));
                 }
 
                 addUniqueConstraintChange.setForIndexName(backingIndex.getName());
-                Schema schema = getCreateSchema(backingIndex.getSchema(), null, control, referenceDatabase);
+                Schema schema = targetIndex.getSchema();
                 if (schema != null) {
                     if (control.getIncludeCatalog()) {
                         addUniqueConstraintChange.setForIndexCatalogName(schema.getCatalogName());
@@ -94,7 +97,7 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeG
             }
         }
 
-        control.setAlreadyHandledChanged(backingIndex);
+        control.setAlreadyHandledChangedBackingIndex(backingIndex);
 
         returnList.add(addUniqueConstraintChange);
 

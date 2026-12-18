@@ -5,6 +5,7 @@ import liquibase.change.Change;
 import liquibase.change.core.CreateIndexChange;
 import liquibase.database.Database;
 import liquibase.database.core.MSSQLDatabase;
+import liquibase.diff.IndexTarget;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -51,7 +52,8 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         if (control.getIncludeTablespace()) {
             change.setTablespace(index.getTablespace());
         }
-        Schema schema = getCreateSchema(index.getSchema(), null, control, referenceDatabase);
+        Schema schema = getCreateSchema(index.getSchema(), IndexTarget.getSchema(index), control,
+                referenceDatabase, comparisonDatabase);
         if (control.getIncludeCatalog() && schema != null) {
             change.setCatalogName(schema.getCatalogName());
         }

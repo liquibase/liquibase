@@ -5,6 +5,7 @@ import liquibase.database.Database;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.DatabaseObjectFactory;
+import liquibase.structure.core.Schema;
 import liquibase.util.StringUtil;
 
 import java.util.*;
@@ -129,6 +130,11 @@ public class CompareControl {
                 CatalogAndSchema correctedTargetSchema = new CatalogAndSchema(null, targetSchema).customize(database);
                 CatalogAndSchema correctedReferenceSchema = new CatalogAndSchema(null, referenceSchema).customize
                     (database);
+                // The target connection supplies identifier rules, not the reference catalog.
+                // A null catalog resolves against the reference database when matching its snapshot.
+                if (database.supports(Schema.class)) {
+                    correctedReferenceSchema = new CatalogAndSchema(referenceDefaultCatalogName, correctedReferenceSchema.getSchemaName());
+                }
                 SchemaComparison comparison = new SchemaComparison(correctedReferenceSchema, correctedTargetSchema);
                 comparison.setOutputSchemaAs(outputSchema);
                 schemaComparisons.add(comparison);

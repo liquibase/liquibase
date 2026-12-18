@@ -140,9 +140,10 @@ public final class DefaultDatabaseObjectComparator implements DatabaseObjectComp
             return null;
         }
         StringBuilder folded = new StringBuilder(name.length());
-        for (int i = 0; i < name.length(); i++) {
-            char character = name.charAt(i);
-            folded.append(Character.toLowerCase(Character.toUpperCase(character)));
+        for (int i = 0; i < name.length(); ) {
+            int codePoint = name.codePointAt(i);
+            folded.appendCodePoint(Character.toLowerCase(Character.toUpperCase(codePoint)));
+            i += Character.charCount(codePoint);
         }
         return folded.toString();
     }

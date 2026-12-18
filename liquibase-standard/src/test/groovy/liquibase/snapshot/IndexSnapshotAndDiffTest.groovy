@@ -1144,16 +1144,21 @@ class IndexSnapshotAndDiffTest extends Specification {
             }
         }
         def desired = snapshotSchemas(reference, "A", "C")
-        def control = new CompareControl([sources, targets] as String[], [Index] as Set)
+        // The CLI resolves both sides' schema arguments using the target database.
+        def mappings = CompareControl.computeSchemas(targets, sources, null, null, null, null, null,
+                comparison.database).finalSchemaComparisons
+        def control = new CompareControl(mappings, [Index] as Set)
+        def output = new DiffOutputControl(false, true, false, mappings)
+        mappings.each { output.addIncludedSchema(it.referenceSchema).addIncludedSchema(it.comparisonSchema) }
         def generator = new StandardDiffGenerator()
 
         when:
         def result = generator.compare(desired, snapshotSchemas(comparison, "A", "B"), control)
-        def changes = new DiffToChangeLog(result, new DiffOutputControl(false, true, false, control.schemaComparisons))
-                .generateChangeSets().collectMany { it.changes }
+        def changes = new DiffToChangeLog(result, output).generateChangeSets().collectMany { it.changes }
 
         then:
         result.unexpectedObjects.isEmpty()
+        (existing ? result.changedObjects.keySet() : result.missingObjects)*.schema*.name == ["A"]
         changes*.class == (existing ? [DropIndexChange, CreateIndexChange] : [CreateIndexChange])
         changes.every { it.schemaName == "B" }
         changes.last().columns*.name == ["FIRSTNAME"]
@@ -1174,6 +1179,90 @@ class IndexSnapshotAndDiffTest extends Specification {
         "C,A"   | "A,B"   | true
         "A,C"   | "B,A"   | false
         "C,A"   | "A,B"   | false
+    }
+
+    def "one reference index reconciles each target independently (A: #first, B: #second)"() {
+        given:
+        def reference = h2("CREATE SCHEMA R", "CREATE TABLE R.person (firstname INT, lastname INT)",
+                "CREATE UNIQUE INDEX R.idx ON R.person(firstname)")
+        def comparison = h2("CREATE SCHEMA A", "CREATE SCHEMA B",
+                "CREATE TABLE A.person (firstname INT, lastname INT)",
+                "CREATE TABLE B.person (firstname INT, lastname INT)")
+        comparison.connection.createStatement().withCloseable { statement ->
+            [A: first, B: second].each { schema, column ->
+                if (column) {
+                    statement.execute("CREATE UNIQUE INDEX ${schema}.idx ON ${schema}.person(${column})")
+                }
+            }
+        }
+        def desired = snapshotSchemas(reference, "R")
+        def control = new CompareControl(["R,R", "A,B"] as String[], [Index] as Set)
+        def generator = new StandardDiffGenerator()
+
+        when:
+        def result = generator.compare(desired, snapshotSchemas(comparison, "A", "B"), control)
+        def output = new DiffOutputControl(false, true, false, control.schemaComparisons)
+        def changes = new DiffToChangeLog(result, output).generateChangeSets().collectMany { it.changes }
+
+        then:
+        result.unexpectedObjects.isEmpty()
+        result.changedObjects.values()*.comparisonObject*.schema*.name.sort() == drops
+        result.missingObjects.size() == creates.size() - drops.size()
+        changes.findAll { it instanceof DropIndexChange }*.schemaName.sort() == drops
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName.sort() == creates
+
+        when:
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+        def actual = snapshotSchemas(comparison, "A", "B")
+
+        then:
+        desired.get(Index)*.schema*.name == ["R"]
+        actual.get(Index).findAll { it.isUnique() }.collectEntries { [(it.schema.name): it.columns*.name] } ==
+                [A: ["FIRSTNAME"], B: ["FIRSTNAME"]]
+        generator.compare(desired, actual, control).areEqual()
+
+        where:
+        first       | second     | drops      | creates
+        "firstname" | null       | []         | ["B"]
+        "lastname"  | "lastname" | ["A", "B"] | ["A", "B"]
+        "lastname"  | null       | ["A"]      | ["A", "B"]
+        null        | null       | []         | ["A", "B"]
+    }
+
+    def "only a reference schema mapped to the comparison index can prevent a drop"() {
+        given:
+        def reference = snapshotWith(new H2Database(), [index("idx", new Table(null, "a", "person"), "firstname")])
+        def comparison = snapshotWith(new H2Database(), ["a", "b"].collect {
+            index("idx", new Table(null, it, "person"), "firstname")
+        })
+        def control = new CompareControl(["a,c", "b,a"] as String[], [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(reference, comparison, control)
+        def changes = new DiffToChangeLog(result, new DiffOutputControl(false, true, false, control.schemaComparisons))
+                .generateChangeSets().collectMany { it.changes }
+
+        then: "reference a matches comparison b; reference c has no index for comparison a"
+        result.unexpectedObjects*.schema*.name == ["a"]
+        changes*.class == [DropIndexChange]
+        changes[0].schemaName == "a"
+    }
+
+    def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {
+        given:
+        def reference = h2("CREATE TABLE person (firstname INT)", "CREATE INDEX idx ON person(firstname)")
+        def comparison = h2("CREATE TABLE person (firstname INT)")
+        def control = new CompareControl([Index] as Set)
+        def result = new StandardDiffGenerator().compare(snapshotH2(reference), snapshotH2(comparison), control)
+
+        when:
+        def changes = new DiffToChangeLog(result, new DiffOutputControl(true, true, false, control.schemaComparisons))
+                .generateChangeSets().collectMany { it.changes }
+
+        then:
+        changes*.class == [CreateIndexChange]
+        changes[0].schemaName == comparison.database.defaultSchemaName
+        changes[0].catalogName == comparison.database.defaultCatalogName
     }
 
     def "a MySQL index in the reference catalog cannot replace a missing index in the target catalog"() {
@@ -1231,16 +1320,16 @@ class IndexSnapshotAndDiffTest extends Specification {
         snapshot.get(index("\u0131dx", table, "firstname")).is(existing)
     }
 
-    def "diff matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+    def "diff matches case-insensitive MSSQL index names using a compatible case-folded key for #name"() {
         given:
         def reference = new MSSQLDatabase()
         reference.setCaseSensitive(false)
         def comparison = new MSSQLDatabase()
         comparison.setCaseSensitive(false)
         def referenceSnapshot = snapshotWith(reference, [
-                index("\u0130DX", table(), "firstname").setUnique(false)])
+                index(name, table(), "firstname").setUnique(false)])
         def comparisonSnapshot = snapshotWith(comparison, [
-                index("idx", table(), "lastname").setUnique(true)])
+                index(other, table(), "lastname").setUnique(true)])
 
         when:
         def result = diff(referenceSnapshot, comparisonSnapshot)
@@ -1248,7 +1337,12 @@ class IndexSnapshotAndDiffTest extends Specification {
         then:
         result.missingObjects.findAll { it instanceof Index }.isEmpty()
         result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
-        result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["\u0130DX"]
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name == [name]
+
+        where:
+        name                | other
+        "\u0130DX"          | "idx"
+        "IDX\uD801\uDC00"   | "idx\uD801\uDC28" // Deseret capital/small long I
     }
 
     def "snapshot lookup matches case-insensitive MSSQL index names using a compatible case-folded key"() {
@@ -1466,9 +1560,9 @@ class IndexSnapshotAndDiffTest extends Specification {
     }
 
     private static DatabaseSnapshot snapshotSchemas(H2DatabaseHandle handle, String... schemas) {
-        def tables = schemas.collect { new Table(handle.connection.catalog, it, "PERSON") }
-        def control = new SnapshotControl(handle.database, false, Table, Column, Index)
-        return SnapshotGeneratorFactory.instance.createSnapshot(tables as DatabaseObject[], handle.database, control)
+        def namespaces = schemas.collect { new CatalogAndSchema(handle.connection.catalog, it) }
+        return SnapshotGeneratorFactory.instance.createSnapshot(namespaces as CatalogAndSchema[], handle.database,
+                new SnapshotControl(handle.database, Index))
     }
 
     private static class H2DatabaseHandle {

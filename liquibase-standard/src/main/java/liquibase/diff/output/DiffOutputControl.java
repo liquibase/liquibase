@@ -132,6 +132,15 @@ public class DiffOutputControl {
         this.alreadyHandledChanged.add(changedObject);
     }
 
+    /** An unnamed constraint index acknowledges unnamed indexes, not every named index on its columns. */
+    public void setAlreadyHandledChangedBackingIndex(Index backingIndex) {
+        if (backingIndex != null && backingIndex.getName() == null) {
+            alreadyHandledChanged.objects.add(backingIndex);
+        } else if (backingIndex != null) {
+            setAlreadyHandledChanged(backingIndex);
+        }
+    }
+
     public boolean alreadyHandledChanged(DatabaseObject changedObject, Database accordingTo) {
         return isAlreadyHandled(alreadyHandledChanged, changedObject, accordingTo);
     }
