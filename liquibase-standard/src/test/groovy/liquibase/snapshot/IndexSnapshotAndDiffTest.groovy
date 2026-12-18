@@ -1094,6 +1094,34 @@ class IndexSnapshotAndDiffTest extends Specification {
         changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["b"]
     }
 
+    def "changed index fallback maps a reference-schema comparison object to the comparison schema"() {
+        given: "A mapping from reference schema a to comparison schema b"
+        def reference = new H2Database()
+        def comparison = new H2Database()
+        def refTable = new Table("cat", "a", "person")
+        def cmpTable = new Table("cat", "a", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idx", refTable, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", cmpTable, "lastname")])
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"), new CatalogAndSchema("cat", "b"))
+        ] as CompareControl.SchemaComparison[]
+        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+        def changes = new DiffToChangeLog(result, new DiffOutputControl(false, true, false, schemaComparisons))
+                .generateChangeSets()
+                .collectMany { it.changes }
+
+        then: "the comparison snapshot index matched via the reference-schema fallback maps both changes to b"
+        result.changedObjects.keySet().findAll { it instanceof Index }*.schema*.name == ["a"]
+        changes.findAll { it instanceof DropIndexChange }*.schemaName == ["b"]
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["b"]
+    }
+
     def "diff matches H2 index names using database identifier normalization"() {
         given:
         def database = new H2Database()

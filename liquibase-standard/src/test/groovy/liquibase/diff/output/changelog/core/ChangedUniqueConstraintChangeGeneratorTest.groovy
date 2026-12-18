@@ -1,5 +1,6 @@
 package liquibase.diff.output.changelog.core
 
+import liquibase.CatalogAndSchema
 import liquibase.change.core.AddUniqueConstraintChange
 import liquibase.change.core.DropUniqueConstraintChange
 import liquibase.database.core.H2Database
@@ -145,6 +146,76 @@ class ChangedUniqueConstraintChangeGeneratorTest extends Specification {
         def addChange = (AddUniqueConstraintChange) changes[1]
         addChange.getCatalogName() == "ref_catalog"
         addChange.getSchemaName() == "ref_schema"
+    }
+
+    def "fixSchema keeps the comparison schema on the drop and maps the add"() {
+        given: "UniqueConstraint objects in different schemas"
+        def referenceUc = new UniqueConstraint()
+        referenceUc.setName("UC_REF")
+        referenceUc.setRelation(new Table("ref_catalog", "ref_schema", "test_table"))
+        referenceUc.addColumn(0, new Column("unique_col"))
+
+        def comparisonUc = new UniqueConstraint()
+        comparisonUc.setName("UC_TARGET")
+        comparisonUc.setRelation(new Table("comp_catalog", "comp_schema", "test_table"))
+        comparisonUc.addColumn(0, new Column("unique_col"))
+
+        def differences = new ObjectDifferences(new CompareControl(), referenceUc, comparisonUc)
+        differences.addDifference("name", "UC_REF", "UC_TARGET")
+
+        and: "A non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedUniqueConstraintChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referenceUc, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then:
+        ((DropUniqueConstraintChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropUniqueConstraintChange) mappedChanges[0]).schemaName == "comp_schema"
+        ((AddUniqueConstraintChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((AddUniqueConstraintChange) mappedChanges[1]).schemaName == "comp_schema"
+    }
+
+    def "fixSchema maps the fallback drop schema when the comparison object is absent"() {
+        given: "UniqueConstraint with only a reference object in a non-default schema"
+        def referenceUc = new UniqueConstraint()
+        referenceUc.setName("UC_REF")
+        referenceUc.setRelation(new Table("ref_catalog", "ref_schema", "test_table"))
+        referenceUc.addColumn(0, new Column("unique_col"))
+
+        and: "Legacy differences without a comparison object"
+        def differences = new ObjectDifferences(new CompareControl())
+        differences.addDifference("someField", "oldValue", "newValue")
+
+        and: "A non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedUniqueConstraintChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referenceUc, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then:
+        ((DropUniqueConstraintChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropUniqueConstraintChange) mappedChanges[0]).schemaName == "comp_schema"
+        ((AddUniqueConstraintChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((AddUniqueConstraintChange) mappedChanges[1]).schemaName == "comp_schema"
     }
 
     def "fixChanged delegates a UniqueConstraint backing Index and drops the target UC name (issues #7500/#7846)"() {

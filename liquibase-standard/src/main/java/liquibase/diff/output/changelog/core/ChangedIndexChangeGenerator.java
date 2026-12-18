@@ -2,8 +2,12 @@ package liquibase.diff.output.changelog.core;
 
 import liquibase.change.AddColumnConfig;
 import liquibase.change.Change;
+import liquibase.change.core.AddPrimaryKeyChange;
+import liquibase.change.core.AddUniqueConstraintChange;
 import liquibase.change.core.CreateIndexChange;
 import liquibase.change.core.DropIndexChange;
+import liquibase.change.core.DropPrimaryKeyChange;
+import liquibase.change.core.DropUniqueConstraintChange;
 import liquibase.database.Database;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
@@ -175,14 +179,53 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         if (changes == null) {
             return null;
         }
-        // The drop already targets the comparison schema; only the create carries reference-side
-        // schema names that should be mapped to the comparison schema.
+        // Delegated primary-key/unique-constraint changes were already mapped by the delegated
+        // generator chain; only the directly generated index changes need mapping here.
         for (Change change : changes) {
-            if (!(change instanceof DropIndexChange)) {
+            if (change instanceof DropPrimaryKeyChange || change instanceof AddPrimaryKeyChange
+                    || change instanceof DropUniqueConstraintChange || change instanceof AddUniqueConstraintChange) {
+                return changes;
+            }
+        }
+        // The drop already targets the comparison schema; only the create carries reference-side
+        // schema names that should be mapped to the comparison schema. If a comparison snapshot
+        // index was matched via a reference-schema fallback, map its reference-only schema to the
+        // mapped comparison schema so the drop does not target an unrelated schema.
+        for (Change change : changes) {
+            if (change instanceof DropIndexChange) {
+                DropIndexChange dropIndexChange = (DropIndexChange) change;
+                dropIndexChange.setSchemaName(mapReferenceSchemaToComparisonSchema(
+                        dropIndexChange.getSchemaName(), schemaComparisons, false));
+                dropIndexChange.setCatalogName(mapReferenceSchemaToComparisonSchema(
+                        dropIndexChange.getCatalogName(), schemaComparisons, true));
+            } else {
                 super.fixSchema(new Change[]{ change }, schemaComparisons);
             }
         }
         return changes;
+    }
+
+    private static String mapReferenceSchemaToComparisonSchema(String value,
+            CompareControl.SchemaComparison[] schemaComparisons, boolean catalog) {
+        if ((value == null) || (schemaComparisons == null) || (schemaComparisons.length == 0)) {
+            return value;
+        }
+        String converted = null;
+        for (CompareControl.SchemaComparison comparison : schemaComparisons) {
+            String referenceValue = catalog
+                    ? comparison.getReferenceSchema().getCatalogName()
+                    : comparison.getReferenceSchema().getSchemaName();
+            String comparisonValue = catalog
+                    ? comparison.getComparisonSchema().getCatalogName()
+                    : comparison.getComparisonSchema().getSchemaName();
+            if (value.equalsIgnoreCase(comparisonValue)) {
+                return value;
+            }
+            if (value.equalsIgnoreCase(referenceValue) && (comparisonValue != null)) {
+                converted = comparisonValue;
+            }
+        }
+        return (converted != null) ? converted : value;
     }
 
     protected DropIndexChange createDropIndexChange() {

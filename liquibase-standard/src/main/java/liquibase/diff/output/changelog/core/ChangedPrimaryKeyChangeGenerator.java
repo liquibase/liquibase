@@ -7,6 +7,7 @@ import liquibase.database.Database;
 import liquibase.database.core.OracleDatabase;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -55,7 +56,8 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
 
         // Use the comparison object for the drop statement to get the correct constraint name from the target database
         PrimaryKey comparisonPk = (PrimaryKey) differences.getComparisonObject();
-        if (comparisonPk == null) {
+        boolean hasComparisonPk = comparisonPk != null;
+        if (!hasComparisonPk) {
             comparisonPk = pk; // Fallback to reference object if comparison not available
         }
 
@@ -97,11 +99,17 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
         Schema comparisonSchema = comparisonPk.getSchema();
         Schema pkSchema = pk.getSchema();
         if (control.getIncludeCatalog() && comparisonSchema != null && pkSchema != null) {
-            dropPkChange.setCatalogName(comparisonSchema.getCatalogName());
+            dropPkChange.setCatalogName(hasComparisonPk
+                    ? comparisonSchema.getCatalogName()
+                    : CompareControl.SchemaComparison.convertSchema(
+                            comparisonSchema.getCatalogName(), control.getSchemaComparisons()));
             addPkChange.setCatalogName(pkSchema.getCatalogName());
         }
         if (control.getIncludeSchema() && comparisonSchema != null && pkSchema != null) {
-            dropPkChange.setSchemaName(comparisonSchema.getName());
+            dropPkChange.setSchemaName(hasComparisonPk
+                    ? comparisonSchema.getName()
+                    : CompareControl.SchemaComparison.convertSchema(
+                            comparisonSchema.getName(), control.getSchemaComparisons()));
             addPkChange.setSchemaName(pkSchema.getName());
         }
 
@@ -129,6 +137,21 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
         }
 
         return returnList.toArray(EMPTY_CHANGE);
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        if (changes == null) {
+            return null;
+        }
+        // Drop changes already target the comparison schema; only the add carries reference-side names.
+        // Backing-index changes were already mapped by their own change generator chain.
+        for (Change change : changes) {
+            if (change instanceof AddPrimaryKeyChange) {
+                super.fixSchema(new Change[]{ change }, schemaComparisons);
+            }
+        }
+        return changes;
     }
 
     private void removeInvalidDifferences(ObjectDifferences differences, Database referenceDatabase, Database comparisonDatabase) {

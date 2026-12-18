@@ -1,5 +1,6 @@
 package liquibase.diff.output.changelog.core
 
+import liquibase.CatalogAndSchema
 import liquibase.change.core.AddPrimaryKeyChange
 import liquibase.change.core.DropPrimaryKeyChange
 import liquibase.database.core.H2Database
@@ -143,5 +144,75 @@ class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
         def addChange = (AddPrimaryKeyChange) changes[1]
         addChange.getCatalogName() == "ref_catalog"
         addChange.getSchemaName() == "ref_schema"
+    }
+
+    def "fixSchema keeps the comparison schema on the drop and maps the add"() {
+        given: "PrimaryKey objects in different schemas"
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(new Table("ref_catalog", "ref_schema", "test_table"))
+        referencePk.addColumn(0, new Column("id"))
+
+        def comparisonPk = new PrimaryKey()
+        comparisonPk.setName("PK_TARGET")
+        comparisonPk.setTable(new Table("comp_catalog", "comp_schema", "test_table"))
+        comparisonPk.addColumn(0, new Column("id"))
+
+        def differences = new ObjectDifferences(new CompareControl(), referencePk, comparisonPk)
+        differences.addDifference("name", "PK_REF", "PK_TARGET")
+
+        and: "A non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedPrimaryKeyChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referencePk, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then:
+        ((DropPrimaryKeyChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropPrimaryKeyChange) mappedChanges[0]).schemaName == "comp_schema"
+        ((AddPrimaryKeyChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((AddPrimaryKeyChange) mappedChanges[1]).schemaName == "comp_schema"
+    }
+
+    def "fixSchema maps the fallback drop schema when the comparison object is absent"() {
+        given: "PrimaryKey with only a reference object in a non-default schema"
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(new Table("ref_catalog", "ref_schema", "test_table"))
+        referencePk.addColumn(0, new Column("id"))
+
+        and: "Legacy differences without a comparison object"
+        def differences = new ObjectDifferences(new CompareControl())
+        differences.addDifference("someField", "oldValue", "newValue")
+
+        and: "A non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedPrimaryKeyChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referencePk, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then:
+        ((DropPrimaryKeyChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropPrimaryKeyChange) mappedChanges[0]).schemaName == "comp_schema"
+        ((AddPrimaryKeyChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((AddPrimaryKeyChange) mappedChanges[1]).schemaName == "comp_schema"
     }
 }

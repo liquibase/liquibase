@@ -12,6 +12,7 @@ import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.compare.DatabaseObjectComparatorFactory
 import liquibase.diff.output.DiffOutputControl
+import liquibase.diff.output.changelog.ChangeGeneratorFactory
 import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
@@ -379,5 +380,129 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         and: "Drop uses the target PK name, add uses the reference PK name (#7500 preserved on the delegation path)"
         ((DropPrimaryKeyChange) changes[0]).getConstraintName() == "PK_TARGET"
         ((AddPrimaryKeyChange) changes[1]).getConstraintName() == "PK_REF"
+    }
+
+    def "delegated primary key changes target the mapped comparison schema for drop and add"() {
+        given: "Reference PK backed by an index in schema a"
+        def referenceTable = new Table("cat", "a", "test_table")
+        def refColA = new Column("a")
+        def refColB = new Column("b")
+        def referenceIndex = new Index("PRIMARY")
+        referenceIndex.setRelation(referenceTable)
+        referenceIndex.setColumns([refColA, refColB])
+        referenceIndex.setUnique(true)
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(referenceTable)
+        referencePk.addColumn(0, refColA)
+        referencePk.addColumn(1, refColB)
+        referencePk.setBackingIndex(referenceIndex)
+        referenceTable.setPrimaryKey(referencePk)
+
+        and: "Target PK backed by the matching index in schema b"
+        def comparisonTable = new Table("cat", "b", "test_table")
+        def compColA = new Column("a")
+        def compColB = new Column("b")
+        def comparisonIndex = new Index("PRIMARY")
+        comparisonIndex.setRelation(comparisonTable)
+        comparisonIndex.setColumns([compColB, compColA])
+        comparisonIndex.setUnique(true)
+        def comparisonPk = new PrimaryKey()
+        comparisonPk.setName("PK_TARGET")
+        comparisonPk.setTable(comparisonTable)
+        comparisonPk.addColumn(0, compColB)
+        comparisonPk.addColumn(1, compColA)
+        comparisonPk.setBackingIndex(comparisonIndex)
+        comparisonTable.setPrimaryKey(comparisonPk)
+
+        and: "Schema mapping a to b and differences for the backing index"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"),
+                        new CatalogAndSchema("cat", "b"))
+        ] as CompareControl.SchemaComparison[]
+        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
+        def differences = new ObjectDifferences(compareControl, referenceIndex, comparisonIndex)
+        differences.addDifference("columns", [refColA, refColB], [compColB, compColA])
+
+        and: "Generator chain and output control with schema-qualified output"
+        def outputControl = new DiffOutputControl(false, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when: "the change generator chain handles the changed backing index"
+        def changes = ChangeGeneratorFactory.instance.fixChanged(
+                referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase)
+
+        then: "both changes target the comparison schema and keep their constraint names"
+        changes != null
+        changes.length == 2
+        changes[0] instanceof DropPrimaryKeyChange
+        ((DropPrimaryKeyChange) changes[0]).constraintName == "PK_TARGET"
+        ((DropPrimaryKeyChange) changes[0]).schemaName == "b"
+        changes[1] instanceof AddPrimaryKeyChange
+        ((AddPrimaryKeyChange) changes[1]).constraintName == "PK_REF"
+        ((AddPrimaryKeyChange) changes[1]).schemaName == "b"
+    }
+
+    def "delegated unique constraint changes target the mapped comparison schema for drop and add"() {
+        given: "Reference unique constraint backed by an index in schema a"
+        def referenceTable = new Table("cat", "a", "test_table")
+        def refColA = new Column("a")
+        def refColB = new Column("b")
+        def referenceIndex = new Index("UC_IDX")
+        referenceIndex.setRelation(referenceTable)
+        referenceIndex.setColumns([refColA, refColB])
+        referenceIndex.setUnique(true)
+        def referenceUc = new UniqueConstraint()
+        referenceUc.setName("UC_REF")
+        referenceUc.setRelation(referenceTable)
+        referenceUc.setColumns([refColA, refColB])
+        referenceUc.setBackingIndex(referenceIndex)
+        referenceTable.getUniqueConstraints().add(referenceUc)
+
+        and: "Target unique constraint backed by the matching index in schema b"
+        def comparisonTable = new Table("cat", "b", "test_table")
+        def compColA = new Column("a")
+        def compColB = new Column("b")
+        def comparisonIndex = new Index("UC_IDX")
+        comparisonIndex.setRelation(comparisonTable)
+        comparisonIndex.setColumns([compColB, compColA])
+        comparisonIndex.setUnique(true)
+        def comparisonUc = new UniqueConstraint()
+        comparisonUc.setName("UC_TARGET")
+        comparisonUc.setRelation(comparisonTable)
+        comparisonUc.setColumns([compColB, compColA])
+        comparisonUc.setBackingIndex(comparisonIndex)
+        comparisonTable.getUniqueConstraints().add(comparisonUc)
+
+        and: "Schema mapping a to b and differences for the backing index"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"),
+                        new CatalogAndSchema("cat", "b"))
+        ] as CompareControl.SchemaComparison[]
+        def compareControl = new CompareControl(schemaComparisons, [Index] as Set)
+        def differences = new ObjectDifferences(compareControl, referenceIndex, comparisonIndex)
+        differences.addDifference("columns", [refColA, refColB], [compColB, compColA])
+
+        and: "Generator chain and output control with schema-qualified output"
+        def outputControl = new DiffOutputControl(false, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when: "the change generator chain handles the changed backing index"
+        def changes = ChangeGeneratorFactory.instance.fixChanged(
+                referenceIndex, differences, outputControl, referenceDatabase, comparisonDatabase)
+
+        then: "both changes target the comparison schema and keep their constraint names"
+        changes != null
+        changes.length == 2
+        changes[0] instanceof DropUniqueConstraintChange
+        ((DropUniqueConstraintChange) changes[0]).constraintName == "UC_TARGET"
+        ((DropUniqueConstraintChange) changes[0]).schemaName == "b"
+        changes[1] instanceof AddUniqueConstraintChange
+        ((AddUniqueConstraintChange) changes[1]).constraintName == "UC_REF"
+        ((AddUniqueConstraintChange) changes[1]).schemaName == "b"
     }
 }
