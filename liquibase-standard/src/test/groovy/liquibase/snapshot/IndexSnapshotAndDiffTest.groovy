@@ -1507,6 +1507,55 @@ class IndexSnapshotAndDiffTest extends Specification {
         snapshotSchemas(comparison, "A").get(Index)*.name == ["IDX"]
     }
 
+    def "a missing table's unique constraint targets the table destination (includeSchema: #includeSchema)"(@TempDir File dir, Boolean includeSchema) {
+        given:
+        def reference = h2("CREATE TABLE person (id INT)",
+                "ALTER TABLE person ADD CONSTRAINT uq_person UNIQUE (id)")
+        def comparison = h2("CREATE SCHEMA B")
+        def file = new File(dir, "missing-constraint.xml")
+
+        when:
+        def command = new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "PUBLIC")
+                .addArgumentValue("schemas", "B")
+                .addArgumentValue("changelogFile", file.absolutePath)
+        if (includeSchema != null) {
+            command.addArgumentValue("includeSchema", includeSchema)
+        }
+        command.execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        def table = changes.find { it instanceof CreateTableChange }
+        def constraint = changes.find { it instanceof AddUniqueConstraintChange }
+
+        then: "the constraint is added where the table is created"
+        table != null
+        constraint != null
+        table.schemaName == constraint.schemaName
+        constraint.schemaName == (includeSchema == false ? null : "B")
+
+        when: "apply on the comparison connection, whose default schema is PUBLIC"
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+        def appliedSchema = includeSchema == false ? "PUBLIC" : "B"
+
+        then:
+        comparison.connection.createStatement().withCloseable { statement ->
+            def result = statement.executeQuery("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS " +
+                    "WHERE TABLE_SCHEMA = '${appliedSchema}' AND CONSTRAINT_NAME = 'UQ_PERSON'")
+            result.next()
+            result.getInt(1) == 1
+        }
+
+        where:
+        includeSchema << [null, false, true]
+    }
+
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {
         given:
         def reference = h2("CREATE TABLE person (firstname INT)", "CREATE INDEX idx ON person(firstname)")

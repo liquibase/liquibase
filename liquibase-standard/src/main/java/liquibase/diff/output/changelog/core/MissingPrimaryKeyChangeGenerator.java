@@ -5,6 +5,7 @@ import liquibase.change.Change;
 import liquibase.change.core.AddPrimaryKeyChange;
 import liquibase.database.Database;
 import liquibase.database.core.*;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -53,11 +54,13 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
 
         AddPrimaryKeyChange change = createAddPrimaryKeyChange();
         change.setTableName(pk.getTable().getName());
-        if (control.getIncludeCatalog()) {
-            change.setCatalogName(pk.getTable().getSchema().getCatalogName());
+        Schema tableSchema = control.resolveSchema(pk.getTable().getSchema(), null,
+                referenceDatabase, comparisonDatabase);
+        if (tableSchema != null && control.includeTargetCatalog(tableSchema, comparisonDatabase)) {
+            change.setCatalogName(tableSchema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setSchemaName(pk.getTable().getSchema().getName());
+        if (tableSchema != null && control.includeTargetSchema(tableSchema, comparisonDatabase)) {
+            change.setSchemaName(tableSchema.getName());
         }
         change.setConstraintName(pk.getName());
         change.setColumnNames(pk.getColumnNames());
@@ -82,10 +85,9 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
                 // after standard command execution
                 Schema originalRelationSchema = backingIndex.getRelation().getSchema();
                 try {
-                    if (!control.getIncludeCatalog() && !control.getIncludeSchema()) {
-                        // I'm not too sure what this is accomplishing
-                        CatalogAndSchema schema = comparisonDatabase.getDefaultSchema().customize(comparisonDatabase);
-                        backingIndex.getRelation().setSchema(schema.getCatalogName(), schema.getSchemaName()); //set table schema so it is found in the correct schema
+                    if (tableSchema != null) {
+                        // Look for the backing index where the table is created.
+                        backingIndex.getRelation().setSchema(tableSchema.getCatalogName(), tableSchema.getName());
                     }
                     if (referenceDatabase.equals(comparisonDatabase) || !SnapshotGeneratorFactory.getInstance().has(backingIndex, comparisonDatabase)) {
                         Change[] fixes = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
@@ -104,14 +106,11 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
 
 
                 change.setForIndexName(backingIndex.getName());
-                Schema schema = backingIndex.getSchema();
-                if (schema != null) {
-                    if (control.getIncludeCatalog()) {
-                        change.setForIndexCatalogName(schema.getCatalogName());
-                    }
-                    if (control.getIncludeSchema()) {
-                        change.setForIndexSchemaName(schema.getName());
-                    }
+                if (tableSchema != null && control.includeTargetCatalog(tableSchema, comparisonDatabase)) {
+                    change.setForIndexCatalogName(tableSchema.getCatalogName());
+                }
+                if (tableSchema != null && control.includeTargetSchema(tableSchema, comparisonDatabase)) {
+                    change.setForIndexSchemaName(tableSchema.getName());
                 }
                 // We've generated our changes with the updated schema if needed, set it back to the original.
                 backingIndex.getRelation().setSchema(originalRelationSchema);
@@ -123,6 +122,12 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
 
         return returnList.toArray(EMPTY_CHANGE);
 
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        // The destination is resolved from the mapping in fixMissing.
+        return changes;
     }
 
     protected AddPrimaryKeyChange createAddPrimaryKeyChange() {

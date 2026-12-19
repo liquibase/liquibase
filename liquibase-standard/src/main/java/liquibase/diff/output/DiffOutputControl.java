@@ -128,12 +128,12 @@ public class DiffOutputControl {
         qualifyNonDefaultIndexSchemas = schemas;
     }
 
-    public boolean includeIndexCatalog(Schema target, Database database) {
+    public boolean includeTargetCatalog(Schema target, Database database) {
         return getIncludeCatalog() || (qualifyNonDefaultIndexCatalogs && target.getCatalogName() != null
                 && !target.getCatalogName().equals(database.getDefaultCatalogName()));
     }
 
-    public boolean includeIndexSchema(Schema target, Database database) {
+    public boolean includeTargetSchema(Schema target, Database database) {
         return getIncludeSchema() || (qualifyNonDefaultIndexSchemas && database.supports(Schema.class)
                 && target.getName() != null && !target.getName().equals(database.getDefaultSchemaName()));
     }
