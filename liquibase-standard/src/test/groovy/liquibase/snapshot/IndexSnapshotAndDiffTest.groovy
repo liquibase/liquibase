@@ -1453,6 +1453,58 @@ class IndexSnapshotAndDiffTest extends Specification {
         changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["B", "C"]
     }
 
+    def "an index-only comparison keeps every target when no table is compared"(@TempDir File dir) {
+        given: "R maps to A and B, and neither target has person"
+        def reference = h2("CREATE SCHEMA R", "CREATE TABLE R.person (id INT)", "CREATE INDEX idx ON R.person(id)")
+        def comparison = h2("CREATE SCHEMA A", "CREATE SCHEMA B")
+        def file = new File(dir, "index-only-both.xml")
+
+        when:
+        new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "R,R")
+                .addArgumentValue("schemas", "A,B")
+                .addArgumentValue("diffTypes", "indexes")
+                .addArgumentValue("changelogFile", file.absolutePath).execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+
+        then: "no table result exists to consolidate on, so each target keeps its index"
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["A", "B"]
+    }
+
+    def "a missing index follows the table conversion when another mapping reverses it"(@TempDir File dir) {
+        given: "R maps to A and X maps back to R"
+        def reference = h2("CREATE SCHEMA R", "CREATE SCHEMA X",
+                "CREATE TABLE R.person (id INT)", "CREATE INDEX idx ON R.person(id)")
+        def comparison = h2("CREATE SCHEMA A", "CREATE SCHEMA R")
+        def file = new File(dir, "converted-table.xml")
+
+        when:
+        new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "R,X")
+                .addArgumentValue("schemas", "A,R")
+                .addArgumentValue("includeSchema", true)
+                .addArgumentValue("changelogFile", file.absolutePath).execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+
+        then: "the index uses the table change's converted schema, not the first forward match"
+        changes.find { it instanceof CreateTableChange }.schemaName == "X"
+        changes.find { it instanceof CreateIndexChange }.schemaName == "X"
+    }
+
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {
         given:
         def reference = h2("CREATE TABLE person (firstname INT)", "CREATE INDEX idx ON person(firstname)")

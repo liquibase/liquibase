@@ -8,6 +8,7 @@ import liquibase.database.Database;
 import liquibase.database.core.MSSQLDatabase;
 import liquibase.diff.DiffResult;
 import liquibase.diff.IndexTarget;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -54,21 +55,26 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         if (control.getIncludeTablespace()) {
             change.setTablespace(index.getTablespace());
         }
-        // A missing index may belong to a table that is also missing. MissingTableChangeGenerator
-        // qualifies that table only from the explicit include flags, so do not add the non-default
-        // target qualification here: the index must land wherever its table is created.
+        // A missing index may belong to a table that is also missing. Its create follows the
+        // explicit include flags and the same schema conversion as MissingTableChangeGenerator,
+        // so the index lands wherever its table is created.
         boolean tableMissing = isTableMissing(index, referenceDatabase, comparisonDatabase);
         Schema schema = getCreateSchema(index.getSchema(), IndexTarget.getSchema(index), control,
                 referenceDatabase, comparisonDatabase);
-        boolean includeCatalog = tableMissing ? control.getIncludeCatalog()
-                : control.includeIndexCatalog(schema, comparisonDatabase);
-        boolean includeSchema = tableMissing ? control.getIncludeSchema()
-                : control.includeIndexSchema(schema, comparisonDatabase);
-        if (includeCatalog && schema != null) {
-            change.setCatalogName(schema.getCatalogName());
-        }
-        if (includeSchema && schema != null) {
-            change.setSchemaName(schema.getName());
+        if (tableMissing) {
+            if (control.getIncludeCatalog() && index.getSchema() != null) {
+                change.setCatalogName(tableDestination(index.getSchema().getCatalogName(), control));
+            }
+            if (control.getIncludeSchema() && index.getSchema() != null) {
+                change.setSchemaName(tableDestination(index.getSchema().getName(), control));
+            }
+        } else {
+            if (control.includeIndexCatalog(schema, comparisonDatabase)) {
+                change.setCatalogName(schema == null ? null : schema.getCatalogName());
+            }
+            if (control.includeIndexSchema(schema, comparisonDatabase)) {
+                change.setSchemaName(schema == null ? null : schema.getName());
+            }
         }
         change.setIndexName(index.getName());
         change.setUnique(((index.isUnique() != null) && index.isUnique()) ? Boolean.TRUE : null);
@@ -123,6 +129,12 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
             }
         }
         return false;
+    }
+
+    // Mirrors the conversion AbstractChangeGenerator.fixSchema applies to the table change.
+    private static String tableDestination(String value, DiffOutputControl control) {
+        String converted = CompareControl.SchemaComparison.convertSchema(value, control.getSchemaComparisons());
+        return converted == null ? value : converted;
     }
 
     protected CreateIndexChange createCreateIndexChange() {

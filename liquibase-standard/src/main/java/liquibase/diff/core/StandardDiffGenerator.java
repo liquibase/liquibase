@@ -68,11 +68,11 @@ public class StandardDiffGenerator implements DiffGenerator {
         Set<Class<? extends DatabaseObject>> typesToCompare = new HashSet<>(compareControl.getComparedTypes());
         typesToCompare.retainAll(referenceSnapshot.getSnapshotControl().getTypesToInclude());
         typesToCompare.retainAll(comparisonSnapshot.getSnapshotControl().getTypesToInclude());
+        diffResult.setComparedTypes(typesToCompare);
 
         for (Class<? extends DatabaseObject> typeToCompare : typesToCompare) {
             compareObjectType(typeToCompare, referenceSnapshot, comparisonSnapshot, diffResult);
         }
-        diffResult.setComparedTypes(typesToCompare);
 
         return diffResult;
     }
@@ -214,6 +214,7 @@ public class StandardDiffGenerator implements DiffGenerator {
                     // selected target: an index-only comparison must not redirect the create to a
                     // target that already has the index.
                     if ((target != null)
+                            && diffResult.getComparedTypes().contains(Table.class)
                             && !hasTable(comparisonSnapshot, referenceIndex, target, comparisonDatabase)
                             && (comparisonSnapshot.get(referenceIndex.getRelation()) == null)) {
                         diffResult.addMissingObject(referenceIndex);
