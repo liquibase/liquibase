@@ -126,10 +126,10 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
         // Resolve once here, with the same rule as dependent indexes, instead of letting
         // fixSchema reverse a mapping afterwards.
         Schema schema = control.resolveSchema(missingTable.getSchema(), null, referenceDatabase, comparisonDatabase);
-        if (schema != null && control.includeIndexCatalog(schema, comparisonDatabase)) {
+        if (schema != null && control.includeTargetCatalog(schema, comparisonDatabase)) {
             change.setCatalogName(schema.getCatalogName());
         }
-        if (schema != null && control.includeIndexSchema(schema, comparisonDatabase)) {
+        if (schema != null && control.includeTargetSchema(schema, comparisonDatabase)) {
             change.setSchemaName(schema.getName());
         }
         if (missingTable.getRemarks() != null) {

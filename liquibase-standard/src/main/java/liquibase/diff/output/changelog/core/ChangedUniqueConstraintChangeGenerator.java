@@ -65,11 +65,11 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeG
         Schema createSchema = getCreateSchema(uniqueConstraint.getSchema(), comparisonSchema, control,
                 referenceDatabase, comparisonDatabase);
         Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
-        if (dropSchema != null && createSchema != null && control.includeIndexCatalog(dropSchema, comparisonDatabase)) {
+        if (dropSchema != null && createSchema != null && control.includeTargetCatalog(dropSchema, comparisonDatabase)) {
             dropUniqueConstraintChange.setCatalogName(dropSchema.getCatalogName());
             addUniqueConstraintChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (dropSchema != null && createSchema != null && control.includeIndexSchema(dropSchema, comparisonDatabase)) {
+        if (dropSchema != null && createSchema != null && control.includeTargetSchema(dropSchema, comparisonDatabase)) {
             dropUniqueConstraintChange.setSchemaName(dropSchema.getName());
             addUniqueConstraintChange.setSchemaName(createSchema.getName());
         }
@@ -86,10 +86,10 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeG
                 addUniqueConstraintChange.setForIndexName(backingIndex.getName());
                 Schema schema = backingIndex.getSchema();
                 if (schema != null) {
-                    if (control.includeIndexCatalog(schema, comparisonDatabase)) {
+                    if (control.includeTargetCatalog(schema, comparisonDatabase)) {
                         addUniqueConstraintChange.setForIndexCatalogName(schema.getCatalogName());
                     }
-                    if (control.includeIndexSchema(schema, comparisonDatabase)) {
+                    if (control.includeTargetSchema(schema, comparisonDatabase)) {
                         addUniqueConstraintChange.setForIndexSchemaName(schema.getName());
                     }
                 }

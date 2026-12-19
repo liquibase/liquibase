@@ -112,11 +112,11 @@ public class ChangedIndexChangeGenerator extends AbstractIndexChangeGenerator im
 
         Schema createSchema = getCreateSchema(index.getSchema(), comparisonSchema, control, referenceDatabase, comparisonDatabase);
         Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
-        if (dropSchema != null && createSchema != null && control.includeIndexCatalog(dropSchema, comparisonDatabase)) {
+        if (dropSchema != null && createSchema != null && control.includeTargetCatalog(dropSchema, comparisonDatabase)) {
             dropIndexChange.setCatalogName(dropSchema.getCatalogName());
             addIndexChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (dropSchema != null && createSchema != null && control.includeIndexSchema(dropSchema, comparisonDatabase)) {
+        if (dropSchema != null && createSchema != null && control.includeTargetSchema(dropSchema, comparisonDatabase)) {
             dropIndexChange.setSchemaName(dropSchema.getName());
             addIndexChange.setSchemaName(createSchema.getName());
         }

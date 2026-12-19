@@ -40,10 +40,10 @@ public class UnexpectedIndexChangeGenerator extends AbstractChangeGenerator impl
         DropIndexChange change = new DropIndexChange();
         change.setTableName(index.getRelation().getName());
         Schema schema = index.getSchema();
-        if (schema != null && control.includeIndexCatalog(schema, comparisonDatabase)) {
+        if (schema != null && control.includeTargetCatalog(schema, comparisonDatabase)) {
             change.setCatalogName(schema.getCatalogName());
         }
-        if (schema != null && control.includeIndexSchema(schema, comparisonDatabase)) {
+        if (schema != null && control.includeTargetSchema(schema, comparisonDatabase)) {
             change.setSchemaName(schema.getName());
         }
         change.setIndexName(index.getName());
