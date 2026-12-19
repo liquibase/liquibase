@@ -1,6 +1,5 @@
 package liquibase.diff.output.changelog.core;
 
-import liquibase.CatalogAndSchema;
 import liquibase.change.Change;
 import liquibase.database.Database;
 import liquibase.database.core.OracleDatabase;
@@ -39,25 +38,7 @@ abstract class AbstractIndexChangeGenerator extends AbstractChangeGenerator {
 
     protected Schema getCreateSchema(Schema reference, Schema comparison, DiffOutputControl control,
                                      Database referenceDatabase, Database comparisonDatabase) {
-        CompareControl.SchemaComparison[] mappings = control.getSchemaComparisons();
-        if (mappings == null || mappings.length == 0 || reference == null) {
-            return reference;
-        }
-        // A replacement belongs where the paired object was dropped. For missing objects and
-        // legacy differences without a comparison object, follow the reference mapping only.
-        if (comparison != null) {
-            return comparison;
-        }
-        CatalogAndSchema source = reference.toCatalogAndSchema();
-        Schema selected = null;
-        for (CompareControl.SchemaComparison mapping : mappings) {
-            if (mapping.getReferenceSchema().equals(source, referenceDatabase)) {
-                // Keep the last match, as CompareControl.SchemaComparison.convertSchema does,
-                // so an emitted index and its table resolve to the same target.
-                selected = IndexTarget.resolve(mapping.getComparisonSchema(), comparisonDatabase);
-            }
-        }
-        return selected == null ? reference : selected;
+        return control.resolveSchema(reference, comparison, referenceDatabase, comparisonDatabase);
     }
 
     @Override

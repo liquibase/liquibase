@@ -7,6 +7,7 @@ import liquibase.database.Database;
 import liquibase.database.InternalDatabase;
 import liquibase.database.ObjectQuotingStrategy;
 import liquibase.database.core.H2Database;
+import liquibase.diff.IndexTarget;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
@@ -95,6 +96,30 @@ public class DiffOutputControl {
     public DiffOutputControl setIncludeCatalog(boolean includeCatalog) {
         this.includeCatalog = includeCatalog;
         return this;
+    }
+
+    /**
+     * Resolves a reference namespace to the comparison destination for generated changes. Without
+     * mappings the reference is kept, as it always was. With mappings a paired comparison object
+     * wins; otherwise the last forward mapping wins.
+     */
+    public Schema resolveSchema(Schema reference, Schema comparison, Database referenceDatabase,
+                                Database comparisonDatabase) {
+        CompareControl.SchemaComparison[] mappings = schemaComparisons;
+        if (mappings == null || mappings.length == 0 || reference == null) {
+            return reference;
+        }
+        if (comparison != null) {
+            return comparison;
+        }
+        CatalogAndSchema source = reference.toCatalogAndSchema();
+        Schema selected = null;
+        for (CompareControl.SchemaComparison mapping : mappings) {
+            if (mapping.getReferenceSchema().equals(source, referenceDatabase)) {
+                selected = IndexTarget.resolve(mapping.getComparisonSchema(), comparisonDatabase);
+            }
+        }
+        return selected == null ? reference : selected;
     }
 
     /** Preserve a non-default destination for index changes when the command omitted the corresponding option. */

@@ -1337,11 +1337,11 @@ class IndexSnapshotAndDiffTest extends Specification {
         table != null
         index != null
         table.schemaName == index.schemaName
-        table.schemaName == (includeSchema == true ? "B" : null)
+        table.schemaName == (includeSchema == false ? null : "B")
 
         when: "apply on the comparison connection, whose default schema is PUBLIC"
         changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
-        def appliedSchema = includeSchema == true ? "B" : "PUBLIC"
+        def appliedSchema = includeSchema == false ? "PUBLIC" : "B"
 
         then: "the index can be created on the table just created"
         snapshotSchemas(comparison, appliedSchema).get(Index)*.name == ["IDX"]
@@ -1414,17 +1414,17 @@ class IndexSnapshotAndDiffTest extends Specification {
         table != null
         creates.size() == 1
         table.schemaName == creates[0].schemaName
-        creates[0].schemaName == (includeSchema == true ? "B" : null)
+        creates[0].schemaName == (includeSchema == false ? null : "B")
 
         when: "apply on the comparison connection, whose default schema is PUBLIC"
         changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
-        def appliedSchema = includeSchema == true ? "B" : "PUBLIC"
+        def appliedSchema = includeSchema == false ? "PUBLIC" : "B"
 
         then:
         snapshotSchemas(comparison, appliedSchema).get(Index)*.name == ["IDX"]
 
         where:
-        includeSchema << [null, true]
+        includeSchema << [null, false, true]
     }
 
     def "an index-only comparison keeps each selected target when its table is absent"(@TempDir File dir) {
@@ -1478,7 +1478,7 @@ class IndexSnapshotAndDiffTest extends Specification {
         changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["A", "B"]
     }
 
-    def "a missing index follows the table conversion when another mapping reverses it"(@TempDir File dir) {
+    def "a missing index and its table use the forward mapping when another mapping reverses it"(@TempDir File dir) {
         given: "R maps to A and X maps back to R"
         def reference = h2("CREATE SCHEMA R", "CREATE SCHEMA X",
                 "CREATE TABLE R.person (id INT)", "CREATE INDEX idx ON R.person(id)")
@@ -1499,10 +1499,12 @@ class IndexSnapshotAndDiffTest extends Specification {
             ChangeLogParserFactory.instance.getParser(file.name, resources)
                     .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
         }
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
 
-        then: "the index uses the table change's converted schema, not the first forward match"
-        changes.find { it instanceof CreateTableChange }.schemaName == "X"
-        changes.find { it instanceof CreateIndexChange }.schemaName == "X"
+        then: "both use the comparison target of R and the changelog applies"
+        changes.find { it instanceof CreateTableChange }.schemaName == "A"
+        changes.find { it instanceof CreateIndexChange }.schemaName == "A"
+        snapshotSchemas(comparison, "A").get(Index)*.name == ["IDX"]
     }
 
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {
