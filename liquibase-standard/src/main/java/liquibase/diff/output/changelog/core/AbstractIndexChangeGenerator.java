@@ -49,12 +49,15 @@ abstract class AbstractIndexChangeGenerator extends AbstractChangeGenerator {
             return comparison;
         }
         CatalogAndSchema source = reference.toCatalogAndSchema();
+        Schema selected = null;
         for (CompareControl.SchemaComparison mapping : mappings) {
             if (mapping.getReferenceSchema().equals(source, referenceDatabase)) {
-                return IndexTarget.resolve(mapping.getComparisonSchema(), comparisonDatabase);
+                // Keep the last match, as CompareControl.SchemaComparison.convertSchema does,
+                // so an emitted index and its table resolve to the same target.
+                selected = IndexTarget.resolve(mapping.getComparisonSchema(), comparisonDatabase);
             }
         }
-        return reference;
+        return selected == null ? reference : selected;
     }
 
     @Override

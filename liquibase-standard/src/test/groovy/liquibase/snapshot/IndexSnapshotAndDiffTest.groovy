@@ -1384,11 +1384,55 @@ class IndexSnapshotAndDiffTest extends Specification {
         snapshotSchemas(comparison, "PUBLIC").get(Index).isEmpty()
     }
 
-    def "a target-keyed missing index is created once with its missing table"(@TempDir File dir) {
+    def "a target-keyed missing index is created once with its missing table (includeSchema: #includeSchema)"(@TempDir File dir, Boolean includeSchema) {
         given: "R maps to A and B, and neither target has person"
         def reference = h2("CREATE SCHEMA R", "CREATE TABLE R.person (id INT)", "CREATE INDEX idx ON R.person(id)")
         def comparison = h2("CREATE SCHEMA A", "CREATE SCHEMA B")
         def file = new File(dir, "target-missing.xml")
+
+        when:
+        def command = new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "R,R")
+                .addArgumentValue("schemas", "A,B")
+                .addArgumentValue("changelogFile", file.absolutePath)
+        if (includeSchema != null) {
+            command.addArgumentValue("includeSchema", includeSchema)
+        }
+        command.execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        def table = changes.find { it instanceof CreateTableChange }
+        def creates = changes.findAll { it instanceof CreateIndexChange }
+
+        then: "the index and its table share one destination"
+        table != null
+        creates.size() == 1
+        table.schemaName == creates[0].schemaName
+        creates[0].schemaName == (includeSchema == true ? "B" : null)
+
+        when: "apply on the comparison connection, whose default schema is PUBLIC"
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+        def appliedSchema = includeSchema == true ? "B" : "PUBLIC"
+
+        then:
+        snapshotSchemas(comparison, appliedSchema).get(Index)*.name == ["IDX"]
+
+        where:
+        includeSchema << [null, true]
+    }
+
+    def "an index-only comparison keeps each selected target when its table is absent"(@TempDir File dir) {
+        given: "R maps to A, B and C; only A has person and idx"
+        def reference = h2("CREATE SCHEMA R", "CREATE TABLE R.person (id INT)", "CREATE INDEX idx ON R.person(id)")
+        def comparison = h2("CREATE SCHEMA A", "CREATE SCHEMA B", "CREATE SCHEMA C",
+                "CREATE TABLE A.person (id INT)", "CREATE INDEX A.idx ON A.person(id)")
+        def file = new File(dir, "index-only.xml")
 
         when:
         new CommandScope("diffChangelog")
@@ -1396,24 +1440,17 @@ class IndexSnapshotAndDiffTest extends Specification {
                 .addArgumentValue("referenceUsername", "sa")
                 .addArgumentValue("url", comparison.connection.metaData.URL)
                 .addArgumentValue("username", "sa")
-                .addArgumentValue("referenceSchemas", "R,R")
-                .addArgumentValue("schemas", "A,B")
+                .addArgumentValue("referenceSchemas", "R,R,R")
+                .addArgumentValue("schemas", "A,B,C")
+                .addArgumentValue("diffTypes", "indexes")
                 .addArgumentValue("changelogFile", file.absolutePath).execute()
         def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
             ChangeLogParserFactory.instance.getParser(file.name, resources)
                     .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
         }
-        def creates = changes.findAll { it instanceof CreateIndexChange }
 
-        then: "one unqualified index follows the one unqualified table create"
-        creates.size() == 1
-        creates[0].schemaName == null
-
-        when: "apply on the comparison connection, whose default schema is PUBLIC"
-        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
-
-        then:
-        snapshotSchemas(comparison, "PUBLIC").get(Index)*.name == ["IDX"]
+        then: "each missing target is kept instead of redirecting to the target that already has the index"
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["B", "C"]
     }
 
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {

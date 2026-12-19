@@ -108,15 +108,10 @@ public class MissingIndexChangeGenerator extends AbstractIndexChangeGenerator im
         DiffResult result = (DiffResult) diffResult;
         DatabaseObject relation = index.getRelation();
         if (IndexTarget.getSchema(index) != null) {
-            // The index carries its selected target. Check that target exactly, without schema
-            // mappings: another target may be equated with it through a shared reference mapping.
-            for (DatabaseObject existing : result.getComparisonSnapshot().get(relation.getClass())) {
-                if (DatabaseObjectComparatorFactory.getInstance()
-                        .isSameObject(existing, relation, null, comparisonDatabase)) {
-                    return false;
-                }
-            }
-            return true;
+            // StandardDiffGenerator already turns a target-keyed index into the reference index
+            // when its table is being created. A wrapped index keeps its selected target: either
+            // the table exists there, or an index-only comparison cannot know it is missing.
+            return false;
         }
         // Same-side identity: schema mappings could otherwise make a missing table from another
         // mapping (A→B while looking for B) look like this index's table.

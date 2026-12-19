@@ -210,8 +210,12 @@ public class StandardDiffGenerator implements DiffGenerator {
                 if (comparisonIndex == null) {
                     // A target that has no table yet is created once, from the reference table, so
                     // every target of that table must produce the same index result instead of one
-                    // qualified create per target.
-                    if ((target != null) && !hasTable(comparisonSnapshot, referenceIndex, target, comparisonDatabase)) {
+                    // qualified create per target. Without a scheduled table create, keep the
+                    // selected target: an index-only comparison must not redirect the create to a
+                    // target that already has the index.
+                    if ((target != null)
+                            && !hasTable(comparisonSnapshot, referenceIndex, target, comparisonDatabase)
+                            && (comparisonSnapshot.get(referenceIndex.getRelation()) == null)) {
                         diffResult.addMissingObject(referenceIndex);
                     } else {
                         diffResult.addMissingObject(IndexTarget.inSchema(referenceIndex, target));
