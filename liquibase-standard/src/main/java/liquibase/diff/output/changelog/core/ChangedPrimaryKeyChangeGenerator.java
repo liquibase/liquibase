@@ -8,7 +8,6 @@ import liquibase.database.core.OracleDatabase;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
 import liquibase.diff.output.DiffOutputControl;
-import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
@@ -23,7 +22,7 @@ import java.util.List;
 import static liquibase.structure.core.PrimaryKey.CLUSTERED_ATTRIBUTE;
 import static liquibase.structure.core.PrimaryKey.VALIDATE_ATRIBUTE;
 
-public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator implements ChangedObjectChangeGenerator {
+public class ChangedPrimaryKeyChangeGenerator extends AbstractIndexChangeGenerator implements ChangedObjectChangeGenerator {
     @Override
     public int getPriority(Class<? extends DatabaseObject> objectType, Database database) {
         if (PrimaryKey.class.isAssignableFrom(objectType)) {
@@ -55,6 +54,7 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
 
         // Use the comparison object for the drop statement to get the correct constraint name from the target database
         PrimaryKey comparisonPk = (PrimaryKey) differences.getComparisonObject();
+        Schema comparisonSchema = comparisonPk == null ? null : comparisonPk.getSchema();
         if (comparisonPk == null) {
             comparisonPk = pk; // Fallback to reference object if comparison not available
         }
@@ -72,8 +72,10 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
         addPkChange.setColumnNames(pk.getColumnNames());
         addPkChange.setConstraintName(pk.getName());
 
+        Schema createSchema = getCreateSchema(pk.getSchema(), comparisonSchema, control, referenceDatabase, comparisonDatabase);
+        Index backingIndex = handleBackingIndex(pk.getBackingIndex(), pk.getSchema(), createSchema,
+                control, referenceDatabase, comparisonDatabase);
         if (comparisonDatabase instanceof OracleDatabase) {
-            Index backingIndex = pk.getBackingIndex();
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
                 Change[] indexChanges = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
                 if (indexChanges != null) {
@@ -83,10 +85,10 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
                 addPkChange.setForIndexName(backingIndex.getName());
                 Schema schema = backingIndex.getSchema();
                 if (schema != null) {
-                    if (control.getIncludeCatalog()) {
+                    if (control.includeTargetCatalog(schema, comparisonDatabase)) {
                         addPkChange.setForIndexCatalogName(schema.getCatalogName());
                     }
-                    if (control.getIncludeSchema()) {
+                    if (control.includeTargetSchema(schema, comparisonDatabase)) {
                         addPkChange.setForIndexSchemaName(schema.getName());
                     }
                 }
@@ -94,15 +96,14 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
         }
         returnList.add(addPkChange);
 
-        Schema comparisonSchema = comparisonPk.getSchema();
-        Schema pkSchema = pk.getSchema();
-        if (control.getIncludeCatalog() && comparisonSchema != null && pkSchema != null) {
-            dropPkChange.setCatalogName(comparisonSchema.getCatalogName());
-            addPkChange.setCatalogName(pkSchema.getCatalogName());
+        Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
+        if (dropSchema != null && createSchema != null && control.includeTargetCatalog(dropSchema, comparisonDatabase)) {
+            dropPkChange.setCatalogName(dropSchema.getCatalogName());
+            addPkChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (control.getIncludeSchema() && comparisonSchema != null && pkSchema != null) {
-            dropPkChange.setSchemaName(comparisonSchema.getName());
-            addPkChange.setSchemaName(pkSchema.getName());
+        if (dropSchema != null && createSchema != null && control.includeTargetSchema(dropSchema, comparisonDatabase)) {
+            dropPkChange.setSchemaName(dropSchema.getName());
+            addPkChange.setSchemaName(createSchema.getName());
         }
 
         Difference columnDifferences = differences.getDifference("columns");
@@ -117,11 +118,6 @@ public class ChangedPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
         }
 
         StringUtil.ToStringFormatter formatter = new StringUtil.ToStringFormatter();
-
-        control.setAlreadyHandledChanged(new Index().setRelation(pk.getTable()).setColumns(referenceColumns));
-        if (!StringUtil.join(referenceColumns, ",", formatter).equalsIgnoreCase(StringUtil.join(comparedColumns, ",", formatter))) {
-            control.setAlreadyHandledChanged(new Index().setRelation(pk.getTable()).setColumns(comparedColumns));
-        }
 
         control.setAlreadyHandledChanged(new UniqueConstraint().setRelation(pk.getTable()).setColumns(referenceColumns));
         if (!StringUtil.join(referenceColumns, ",", formatter).equalsIgnoreCase(StringUtil.join(comparedColumns, "," , formatter))) {

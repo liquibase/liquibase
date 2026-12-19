@@ -7,18 +7,24 @@ import liquibase.database.Database;
 import liquibase.database.InternalDatabase;
 import liquibase.database.ObjectQuotingStrategy;
 import liquibase.database.core.H2Database;
+import liquibase.diff.IndexTarget;
 import liquibase.diff.compare.CompareControl;
+import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.core.MissingDataExternalFileChangeGenerator;
 import liquibase.servicelocator.LiquibaseService;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.DatabaseObjectCollection;
+import liquibase.structure.core.Index;
 import liquibase.structure.core.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public class DiffOutputControl {
@@ -28,6 +34,8 @@ public class DiffOutputControl {
     private boolean includeSchema;
     private boolean includeCatalog;
     private boolean includeTablespace;
+    private boolean qualifyNonDefaultIndexCatalogs;
+    private boolean qualifyNonDefaultIndexSchemas;
 
     @Getter
     @Setter
@@ -42,9 +50,9 @@ public class DiffOutputControl {
 
     private CompareControl.SchemaComparison[] schemaComparisons;
 
-    private final DatabaseObjectCollection alreadyHandledMissing= new DatabaseObjectCollection(new DatabaseForHash());
-    private final DatabaseObjectCollection alreadyHandledUnexpected = new DatabaseObjectCollection(new DatabaseForHash());
-    private final DatabaseObjectCollection alreadyHandledChanged = new DatabaseObjectCollection(new DatabaseForHash());
+    private final HandledObjects alreadyHandledMissing = new HandledObjects();
+    private final HandledObjects alreadyHandledUnexpected = new HandledObjects();
+    private final HandledObjects alreadyHandledChanged = new HandledObjects();
     private ObjectQuotingStrategy objectQuotingStrategy;
 
     private ContextExpression context;
@@ -90,6 +98,41 @@ public class DiffOutputControl {
         return this;
     }
 
+    /**
+     * Resolves a reference namespace to the comparison destination for generated changes. Without
+     * mappings the reference is kept, as it always was. With mappings a paired comparison object
+     * wins; otherwise the last forward mapping wins.
+     */
+    public Schema resolveSchema(Schema reference, Schema comparison, Database referenceDatabase,
+                                Database comparisonDatabase) {
+        CompareControl.SchemaComparison[] mappings = schemaComparisons;
+        if (mappings == null || mappings.length == 0 || reference == null) {
+            return reference;
+        }
+        if (comparison != null) {
+            return comparison;
+        }
+        return IndexTarget.resolveReference(reference, mappings, referenceDatabase, comparisonDatabase);
+    }
+
+    /** Preserve a non-default destination for index changes when the command omitted the corresponding option. */
+    public void setQualifyNonDefaultIndexes(boolean catalogs, boolean schemas) {
+        qualifyNonDefaultIndexCatalogs = catalogs;
+        qualifyNonDefaultIndexSchemas = schemas;
+    }
+
+    public boolean includeTargetCatalog(Schema target, Database database) {
+        return getIncludeCatalog() || (qualifyNonDefaultIndexCatalogs && target != null
+                && target.getCatalogName() != null
+                && !target.getCatalogName().equals(database.getDefaultCatalogName()));
+    }
+
+    public boolean includeTargetSchema(Schema target, Database database) {
+        return getIncludeSchema() || (qualifyNonDefaultIndexSchemas && database.supports(Schema.class)
+                && target != null && target.getName() != null
+                && !target.getName().equals(database.getDefaultSchemaName()));
+    }
+
     public boolean getIncludeTablespace() {
         return includeTablespace;
     }
@@ -112,7 +155,7 @@ public class DiffOutputControl {
     }
 
     public boolean alreadyHandledMissing(DatabaseObject missingObject, Database accordingTo) {
-        return alreadyHandledMissing.contains(missingObject, schemaComparisons);
+        return isAlreadyHandled(alreadyHandledMissing, missingObject, accordingTo);
     }
 
     public void setAlreadyHandledUnexpected(DatabaseObject unexpectedObject) {
@@ -120,15 +163,110 @@ public class DiffOutputControl {
     }
 
     public boolean alreadyHandledUnexpected(DatabaseObject unexpectedObject, Database accordingTo) {
-        return alreadyHandledUnexpected.contains(unexpectedObject, schemaComparisons);
+        return isAlreadyHandled(alreadyHandledUnexpected, unexpectedObject, accordingTo);
     }
 
     public void setAlreadyHandledChanged(DatabaseObject changedObject) {
         this.alreadyHandledChanged.add(changedObject);
     }
 
+    /** An unnamed constraint index acknowledges unnamed indexes, not every named index on its columns. */
+    public void setAlreadyHandledChangedBackingIndex(Index backingIndex) {
+        if (backingIndex != null && backingIndex.getName() == null) {
+            alreadyHandledChanged.objects.add(backingIndex);
+        } else if (backingIndex != null) {
+            setAlreadyHandledChanged(backingIndex);
+        }
+    }
+
     public boolean alreadyHandledChanged(DatabaseObject changedObject, Database accordingTo) {
-        return alreadyHandledChanged.contains(changedObject, schemaComparisons);
+        return isAlreadyHandled(alreadyHandledChanged, changedObject, accordingTo);
+    }
+
+    /**
+     * IndexComparator intentionally treats indexes with different names as equal when they cover the
+     * same columns. That is useful for diffing, but a separately named index is a distinct index in
+     * the changelog: only an index with the same name (or an unnamed, column-based marker added by
+     * the changed-object generators) may suppress it.
+     */
+    private boolean isAlreadyHandled(HandledObjects handledObjects, DatabaseObject object, Database accordingTo) {
+        if (!(object instanceof Index) || object.getName() == null) {
+            return handledObjects.objects.contains(object, schemaComparisons);
+        }
+        Index index = (Index) object;
+        Database nameDatabase = (accordingTo != null) ? accordingTo : new DatabaseForHash();
+        String key = handledIndexNameKey(index.getName());
+        Set<Index> namedCandidates = handledObjects.namedIndexes.get(key);
+        if (namedCandidates != null) {
+            for (Index handledIndex : namedCandidates) {
+                if (matchesHandledIndex(handledIndex, index, nameDatabase)) {
+                    return true;
+                }
+            }
+        }
+        // Database identifier correction can collapse names that differ under plain case folding,
+        // for example through full Unicode upper/lower mappings. Keep the common ASCII path O(1)
+        // and scan only when a name might need that correction.
+        if (handledObjects.hasNonAsciiNamedIndexes || containsNonAscii(index.getName())) {
+            for (Map.Entry<String, Set<Index>> entry : handledObjects.namedIndexes.entrySet()) {
+                if (key.equals(entry.getKey())) {
+                    continue;
+                }
+                for (Index handledIndex : entry.getValue()) {
+                    if (matchesHandledIndex(handledIndex, index, nameDatabase)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        Index unnamedIndex = handledObjects.unnamedIndexes.get(index, schemaComparisons);
+        return (unnamedIndex != null) && (unnamedIndex.getClass() == index.getClass());
+    }
+
+    private boolean matchesHandledIndex(Index handledIndex, Index index, Database nameDatabase) {
+        // Handled objects are tracked within one side of the diff (all reference or all comparison
+        // objects). Cross-database schema mappings can make distinct same-side schemas compare as
+        // equal, which would let one acknowledged index suppress another independently handled one.
+        return (handledIndex.getClass() == index.getClass())
+                && DefaultDatabaseObjectComparator.nameMatches(handledIndex, index, nameDatabase)
+                && DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                        handledIndex, index, null, new DatabaseForHash());
+    }
+
+    private static boolean containsNonAscii(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) > 0x7F) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String handledIndexNameKey(String name) {
+        return DefaultDatabaseObjectComparator.foldCase(name.trim());
+    }
+
+    private static class HandledObjects {
+        private final DatabaseObjectCollection objects = new DatabaseObjectCollection(new DatabaseForHash());
+        private final DatabaseObjectCollection unnamedIndexes = new DatabaseObjectCollection(new DatabaseForHash());
+        private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
+        private volatile boolean hasNonAsciiNamedIndexes;
+
+        private void add(DatabaseObject object) {
+            objects.add(object);
+            if (object instanceof Index) {
+                Index index = (Index) object;
+                if (index.getName() == null) {
+                    unnamedIndexes.add(index);
+                } else {
+                    if (containsNonAscii(index.getName())) {
+                        hasNonAsciiNamedIndexes = true;
+                    }
+                    namedIndexes.computeIfAbsent(handledIndexNameKey(index.getName()),
+                            key -> ConcurrentHashMap.newKeySet()).add(index);
+                }
+            }
+        }
     }
 
     public DiffOutputControl addIncludedSchema(Schema schema) {

@@ -4,6 +4,7 @@ import liquibase.database.AbstractJdbcDatabase;
 import liquibase.database.Database;
 import liquibase.database.core.*;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.exception.DatabaseException;
 import liquibase.snapshot.CachedRow;
 import liquibase.snapshot.DatabaseSnapshot;
@@ -110,7 +111,7 @@ public class IndexSnapshotGenerator extends JdbcSnapshotGenerator {
                 for (Index exampleIndex : stillToAdd) {
                     boolean alreadyAddedSimilar = false;
                     for (Index index : relation.getIndexes()) {
-                        if (DatabaseObjectComparatorFactory.getInstance().isSameObject(index, exampleIndex, null, database)) {
+                        if (isSameIndex(database, index, exampleIndex)) {
                             alreadyAddedSimilar = true;
                         }
                     }
@@ -363,5 +364,20 @@ public class IndexSnapshotGenerator extends JdbcSnapshotGenerator {
 
     protected boolean addToViews(Database database) {
         return database instanceof MSSQLDatabase;
+    }
+
+    /**
+     * Whether {@code existing} and {@code candidate} describe the same index. Indexes are only
+     * interchangeable when they have the same name according to the database's identifier rules:
+     * the comparator ignores names and two differently named indexes may cover the same columns
+     * (e.g. MySQL allows {@code CREATE INDEX a ON t(c); CREATE INDEX b ON t(c);}), and dropping
+     * one of them must still be visible to snapshot and diff. The same index read as clustered and
+     * non-clustered keeps one name, so the clustered preference above is unaffected.
+     */
+    static boolean isSameIndex(Database database, Index existing, Index candidate) {
+        if (!DefaultDatabaseObjectComparator.nameMatches(existing, candidate, database)) {
+            return false;
+        }
+        return DatabaseObjectComparatorFactory.getInstance().isSameObject(existing, candidate, null, database);
     }
 }

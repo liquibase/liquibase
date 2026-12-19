@@ -10,6 +10,7 @@ import liquibase.datatype.DataTypeFactory;
 import liquibase.datatype.DatabaseDataType;
 import liquibase.datatype.LiquibaseDataType;
 import liquibase.datatype.core.DateTimeType;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -18,6 +19,7 @@ import liquibase.statement.DatabaseFunction;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.Column;
 import liquibase.structure.core.PrimaryKey;
+import liquibase.structure.core.Schema;
 import liquibase.structure.core.Table;
 import liquibase.util.StringUtil;
 import liquibase.structure.core.UniqueConstraint;
@@ -121,11 +123,14 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
 
         CreateTableChange change = createCreateTableChange();
         change.setTableName(missingTable.getName());
-        if (control.getIncludeCatalog()) {
-            change.setCatalogName(missingTable.getSchema().getCatalogName());
+        // Resolve once here, with the same rule as dependent indexes, instead of letting
+        // fixSchema reverse a mapping afterwards.
+        Schema schema = control.resolveSchema(missingTable.getSchema(), null, referenceDatabase, comparisonDatabase);
+        if (schema != null && control.includeTargetCatalog(schema, comparisonDatabase)) {
+            change.setCatalogName(schema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setSchemaName(missingTable.getSchema().getName());
+        if (schema != null && control.includeTargetSchema(schema, comparisonDatabase)) {
+            change.setSchemaName(schema.getName());
         }
         if (missingTable.getRemarks() != null) {
             change.setRemarks(missingTable.getRemarks());
@@ -265,6 +270,12 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
         return new Change[]{
                 change
         };
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        // The destination is resolved from the mapping in fixMissing.
+        return changes;
     }
 
     private boolean checkPrimaryKeyOrderMatchesTableOrder(Table missingTable, List<String> pkColumnList) {

@@ -3,6 +3,7 @@ package liquibase.diff.output.changelog.core;
 import liquibase.change.Change;
 import liquibase.change.core.AddForeignKeyConstraintChange;
 import liquibase.database.Database;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -43,47 +44,27 @@ public class MissingForeignKeyChangeGenerator extends AbstractChangeGenerator im
         AddForeignKeyConstraintChange change = new AddForeignKeyConstraintChange();
         change.setConstraintName(fk.getName());
 
-        String defaultSchemaName = StringUtil.trimToEmpty(referenceDatabase.getDefaultSchemaName());
-        String defaultCatalogName = StringUtil.trimToEmpty(referenceDatabase.getDefaultCatalogName());
-
-        String compDefaultSchemaName = StringUtil.trimToEmpty(comparisonDatabase.getDefaultSchemaName());
-        String compDefaultCatalogName = StringUtil.trimToEmpty(comparisonDatabase.getDefaultCatalogName());
-
-        boolean includedCatalog = false;
         change.setReferencedTableName(fk.getPrimaryKeyTable().getName());
 
-        String missingPrimaryKeyCatalogName = StringUtil.trimToEmpty(fk.getPrimaryKeyTable().getSchema().getCatalogName());
-        if (referenceDatabase.supports(Catalog.class)) {
-            if (control.getIncludeCatalog() || control.considerCatalogsAsSchemas()) {
-                change.setReferencedTableCatalogName(fk.getPrimaryKeyTable().getSchema().getCatalogName());
-                includedCatalog = true;
-            } else if (!defaultCatalogName.equalsIgnoreCase(missingPrimaryKeyCatalogName)) {
-                if (!compDefaultCatalogName.equalsIgnoreCase(missingPrimaryKeyCatalogName)) { //don't include catalogName if it's in the default catalog
-                    change.setReferencedTableCatalogName(fk.getPrimaryKeyTable().getSchema().getCatalogName());
-                    includedCatalog = true;
-                }
-            }
+        Schema referencedSchema = control.resolveSchema(fk.getPrimaryKeyTable().getSchema(), null,
+                referenceDatabase, comparisonDatabase);
+        if (referencedSchema != null && control.includeTargetCatalog(referencedSchema, comparisonDatabase)) {
+            change.setReferencedTableCatalogName(referencedSchema.getCatalogName());
         }
-
-        String missingPrimaryKeySchemaName = StringUtil.trimToEmpty(fk.getPrimaryKeyTable().getSchema().getName());
-        if (referenceDatabase.supports(Schema.class)) {
-            if (includedCatalog || control.getIncludeSchema()) {
-                change.setReferencedTableSchemaName(fk.getPrimaryKeyTable().getSchema().getName());
-            } else if (!defaultSchemaName.equalsIgnoreCase(missingPrimaryKeySchemaName)) {
-                if (!compDefaultSchemaName.equalsIgnoreCase(missingPrimaryKeySchemaName)) { //don't include schemaName if it's in the default schema
-                    change.setReferencedTableSchemaName(fk.getPrimaryKeyTable().getSchema().getName());
-                }
-            }
+        if (referencedSchema != null && control.includeTargetSchema(referencedSchema, comparisonDatabase)) {
+            change.setReferencedTableSchemaName(referencedSchema.getName());
         }
 
         change.setReferencedColumnNames(StringUtil.join(fk.getPrimaryKeyColumns(), ",", (StringUtil.StringUtilFormatter<Column>) Column::getName));
 
         change.setBaseTableName(fk.getForeignKeyTable().getName());
-        if (control.getIncludeCatalog()) {
-            change.setBaseTableCatalogName(fk.getForeignKeyTable().getSchema().getCatalogName());
+        Schema baseSchema = control.resolveSchema(fk.getForeignKeyTable().getSchema(), null,
+                referenceDatabase, comparisonDatabase);
+        if (baseSchema != null && control.includeTargetCatalog(baseSchema, comparisonDatabase)) {
+            change.setBaseTableCatalogName(baseSchema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setBaseTableSchemaName(fk.getForeignKeyTable().getSchema().getName());
+        if (baseSchema != null && control.includeTargetSchema(baseSchema, comparisonDatabase)) {
+            change.setBaseTableSchemaName(baseSchema.getName());
         }
         change.setBaseColumnNames(StringUtil.join(fk.getForeignKeyColumns(), ",", (StringUtil.StringUtilFormatter<Column>) Column::getName));
 
@@ -99,5 +80,11 @@ public class MissingForeignKeyChangeGenerator extends AbstractChangeGenerator im
         }
 
         return new Change[] { change };
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        // The destination is resolved from the mapping in fixMissing.
+        return changes;
     }
 }

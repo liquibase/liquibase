@@ -1,13 +1,21 @@
 package liquibase.diff.output.changelog.core
 
+import liquibase.CatalogAndSchema
 import liquibase.change.core.AddPrimaryKeyChange
+import liquibase.change.core.CreateIndexChange
+import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropPrimaryKeyChange
 import liquibase.database.core.H2Database
+import liquibase.database.core.OracleDatabase
+import liquibase.diff.IndexTarget
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.output.DiffOutputControl
+import liquibase.diff.output.changelog.ChangeGeneratorFactory
 import liquibase.structure.core.Column
+import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
+import liquibase.structure.core.Schema
 import liquibase.structure.core.Table
 import spock.lang.Specification
 
@@ -18,6 +26,35 @@ import spock.lang.Specification
  * This addresses issue #7461.
  */
 class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
+
+    def "changing a primary key handles its backing index (#name) but not a separate same-column index"() {
+        given:
+        def table = new Table(null, "public", "person")
+        def backing = new Index(name).setRelation(table).addColumn(new Column("id"))
+        def pk = new PrimaryKey().setTable(table).setName("pk").setBackingIndex(backing).addColumn(0, new Column("id"))
+        table.setPrimaryKey(pk)
+        def plain = new Index("idx").setRelation(table).addColumn(new Column("id"))
+        def old = new Index("idx").setRelation(table).addColumn(new Column("old_id"))
+        def differences = new ObjectDifferences(new CompareControl(), plain, old)
+        differences.addDifference("columns", plain.columns, old.columns)
+        def pkDifferences = new ObjectDifferences(new CompareControl(), pk, pk)
+        pkDifferences.addDifference("columns", pk.columns, old.columns)
+        def database = new H2Database()
+        def output = new DiffOutputControl()
+        def factory = ChangeGeneratorFactory.instance
+
+        when:
+        factory.fixChanged(pk, pkDifferences, output, database, database)
+        def changes = factory.fixChanged(plain, differences, output, database, database)
+
+        then:
+        output.alreadyHandledChanged(backing, database)
+        changes*.class == [DropIndexChange, CreateIndexChange]
+        changes*.indexName == ["idx", "idx"]
+
+        where:
+        name << ["pk_idx", null]
+    }
 
     def "fixChanged uses comparison object name for drop statement when PK names differ"() {
         given: "Two PrimaryKey objects with different constraint names"
@@ -143,5 +180,102 @@ class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
         def addChange = (AddPrimaryKeyChange) changes[1]
         addChange.getCatalogName() == "ref_catalog"
         addChange.getSchemaName() == "ref_schema"
+    }
+
+    def "fixSchema keeps the comparison schema on the drop and maps the add"() {
+        given: "PrimaryKey objects in different schemas"
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(new Table("ref_catalog", "ref_schema", "test_table"))
+        referencePk.addColumn(0, new Column("id"))
+
+        def comparisonPk = new PrimaryKey()
+        comparisonPk.setName("PK_TARGET")
+        comparisonPk.setTable(new Table("comp_catalog", "comp_schema", "test_table"))
+        comparisonPk.addColumn(0, new Column("id"))
+
+        def differences = new ObjectDifferences(new CompareControl(), referencePk, comparisonPk)
+        differences.addDifference("name", "PK_REF", "PK_TARGET")
+
+        and: "A non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedPrimaryKeyChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referencePk, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then:
+        ((DropPrimaryKeyChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropPrimaryKeyChange) mappedChanges[0]).schemaName == "comp_schema"
+        ((AddPrimaryKeyChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((AddPrimaryKeyChange) mappedChanges[1]).schemaName == "comp_schema"
+    }
+
+    def "a missing primary key marks the destination it covers (#mappingPairs)"() {
+        given:
+        def oracle = new OracleDatabase()
+        def table = new Table(null, mappingPairs[0][0], "person")
+        def backing = new Index("pk_idx").setRelation(table).addColumn(new Column("id"))
+        def pk = new PrimaryKey().setTable(table).setName("pk").setBackingIndex(backing).addColumn(0, new Column("id"))
+        table.setPrimaryKey(pk)
+        def mappings = mappingPairs.collect { source, target ->
+            new CompareControl.SchemaComparison(new CatalogAndSchema(null, source), new CatalogAndSchema(null, target))
+        } as CompareControl.SchemaComparison[]
+        def control = new DiffOutputControl(true, true, false, mappings)
+        control.setQualifyNonDefaultIndexes(true, true)
+
+        when:
+        def changes = new MissingPrimaryKeyChangeGenerator().fixMissing(pk, control, oracle, oracle, null)
+
+        then:
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["B"]
+        control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, handledSchema)), oracle)
+        !control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, otherSchema)), oracle)
+
+        where:
+        mappingPairs             | handledSchema | otherSchema
+        [["R", "A"], ["R", "B"]] | "B"           | "A"
+        [["A", "B"]]            | "A"           | "B"
+    }
+
+    def "fixSchema maps the fallback drop schema when the comparison object is absent"() {
+        given: "PrimaryKey with only a reference object in a non-default schema"
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(new Table("ref_catalog", "ref_schema", "test_table"))
+        referencePk.addColumn(0, new Column("id"))
+
+        and: "Legacy differences without a comparison object"
+        def differences = new ObjectDifferences(new CompareControl())
+        differences.addDifference("someField", "oldValue", "newValue")
+
+        and: "A non-identity schema mapping"
+        def schemaComparisons = [
+                new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("ref_catalog", "ref_schema"),
+                        new CatalogAndSchema("comp_catalog", "comp_schema"))
+        ] as CompareControl.SchemaComparison[]
+        def generator = new ChangedPrimaryKeyChangeGenerator()
+        def outputControl = new DiffOutputControl(true, true, false, schemaComparisons)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new H2Database()
+
+        when:
+        def changes = generator.fixChanged(referencePk, differences, outputControl, referenceDatabase, comparisonDatabase, null)
+        def mappedChanges = generator.fixSchema(changes, schemaComparisons)
+
+        then:
+        ((DropPrimaryKeyChange) mappedChanges[0]).catalogName == "comp_catalog"
+        ((DropPrimaryKeyChange) mappedChanges[0]).schemaName == "comp_schema"
+        ((AddPrimaryKeyChange) mappedChanges[1]).catalogName == "comp_catalog"
+        ((AddPrimaryKeyChange) mappedChanges[1]).schemaName == "comp_schema"
     }
 }

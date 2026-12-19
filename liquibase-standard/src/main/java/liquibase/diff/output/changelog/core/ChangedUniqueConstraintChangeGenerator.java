@@ -7,7 +7,6 @@ import liquibase.database.Database;
 import liquibase.database.core.OracleDatabase;
 import liquibase.diff.ObjectDifferences;
 import liquibase.diff.output.DiffOutputControl;
-import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
@@ -20,7 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class ChangedUniqueConstraintChangeGenerator extends AbstractChangeGenerator implements ChangedObjectChangeGenerator {
+public class ChangedUniqueConstraintChangeGenerator extends AbstractIndexChangeGenerator implements ChangedObjectChangeGenerator {
     @Override
     public int getPriority(Class<? extends DatabaseObject> objectType, Database database) {
         if (UniqueConstraint.class.isAssignableFrom(objectType)) {
@@ -47,6 +46,7 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractChangeGenera
 
         // Use the comparison object for the drop statement to get the correct constraint name from the target database
         UniqueConstraint comparisonUniqueConstraint = (UniqueConstraint) differences.getComparisonObject();
+        Schema comparisonSchema = comparisonUniqueConstraint == null ? null : comparisonUniqueConstraint.getSchema();
         if (comparisonUniqueConstraint == null) {
             comparisonUniqueConstraint = uniqueConstraint; // Fallback to reference object if comparison not available
         }
@@ -62,18 +62,20 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractChangeGenera
 
         returnList.add(dropUniqueConstraintChange);
 
-        Schema comparisonSchema = comparisonUniqueConstraint.getSchema();
-        Schema uniqueConstraintSchema = uniqueConstraint.getSchema();
-        if (control.getIncludeCatalog() && comparisonSchema != null && uniqueConstraintSchema != null) {
-            dropUniqueConstraintChange.setCatalogName(comparisonSchema.getCatalogName());
-            addUniqueConstraintChange.setCatalogName(uniqueConstraintSchema.getCatalogName());
+        Schema createSchema = getCreateSchema(uniqueConstraint.getSchema(), comparisonSchema, control,
+                referenceDatabase, comparisonDatabase);
+        Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
+        if (dropSchema != null && createSchema != null && control.includeTargetCatalog(dropSchema, comparisonDatabase)) {
+            dropUniqueConstraintChange.setCatalogName(dropSchema.getCatalogName());
+            addUniqueConstraintChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (control.getIncludeSchema() && comparisonSchema != null && uniqueConstraintSchema != null) {
-            dropUniqueConstraintChange.setSchemaName(comparisonSchema.getName());
-            addUniqueConstraintChange.setSchemaName(uniqueConstraintSchema.getName());
+        if (dropSchema != null && createSchema != null && control.includeTargetSchema(dropSchema, comparisonDatabase)) {
+            dropUniqueConstraintChange.setSchemaName(dropSchema.getName());
+            addUniqueConstraintChange.setSchemaName(createSchema.getName());
         }
 
-        Index backingIndex = uniqueConstraint.getBackingIndex();
+        Index backingIndex = handleBackingIndex(uniqueConstraint.getBackingIndex(), uniqueConstraint.getSchema(), createSchema,
+                control, referenceDatabase, comparisonDatabase);
         if (comparisonDatabase instanceof OracleDatabase) {
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
                 Change[] missingIndexChanges = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
@@ -84,17 +86,15 @@ public class ChangedUniqueConstraintChangeGenerator extends AbstractChangeGenera
                 addUniqueConstraintChange.setForIndexName(backingIndex.getName());
                 Schema schema = backingIndex.getSchema();
                 if (schema != null) {
-                    if (control.getIncludeCatalog()) {
+                    if (control.includeTargetCatalog(schema, comparisonDatabase)) {
                         addUniqueConstraintChange.setForIndexCatalogName(schema.getCatalogName());
                     }
-                    if (control.getIncludeSchema()) {
+                    if (control.includeTargetSchema(schema, comparisonDatabase)) {
                         addUniqueConstraintChange.setForIndexSchemaName(schema.getName());
                     }
                 }
             }
         }
-
-        control.setAlreadyHandledChanged(backingIndex);
 
         returnList.add(addUniqueConstraintChange);
 

@@ -7,9 +7,10 @@ import liquibase.change.core.DropIndexChange;
 import liquibase.database.Database;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.diff.output.DiffOutputControl;
-import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.diff.output.changelog.ChangeGeneratorFactory;
 import liquibase.diff.output.changelog.ChangedObjectChangeGenerator;
@@ -20,7 +21,7 @@ import liquibase.util.StringUtil;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ChangedIndexChangeGenerator extends AbstractChangeGenerator implements ChangedObjectChangeGenerator {
+public class ChangedIndexChangeGenerator extends AbstractIndexChangeGenerator implements ChangedObjectChangeGenerator {
     @Override
     public int getPriority(Class<? extends DatabaseObject> objectType, Database database) {
         if (Index.class.isAssignableFrom(objectType)) {
@@ -68,8 +69,9 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             Table comparisonTable = ((comparisonIndex != null) && (comparisonIndex.getRelation() instanceof Table)) ? (Table) comparisonIndex.getRelation() : null;
 
             PrimaryKey referencePrimaryKey = referenceTable.getPrimaryKey();
-            if ((referencePrimaryKey != null) && DatabaseObjectComparatorFactory.getInstance()
-                .isSameObject(referencePrimaryKey.getBackingIndex(), changedObject, differences.getSchemaComparisons(), comparisonDatabase)) {
+            if ((referencePrimaryKey != null)
+                && isBackingIndex(referencePrimaryKey.getBackingIndex(), changedObject,
+                    differences.getSchemaComparisons(), comparisonDatabase)) {
                 PrimaryKey comparisonPrimaryKey = (comparisonTable != null) ? comparisonTable.getPrimaryKey() : null;
                 return ChangeGeneratorFactory.getInstance().fixChanged(referencePrimaryKey, asConstraintDifferences(differences, referencePrimaryKey, comparisonPrimaryKey), control, referenceDatabase, comparisonDatabase);
             }
@@ -77,8 +79,8 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             List<UniqueConstraint> uniqueConstraints = referenceTable.getUniqueConstraints();
             if (uniqueConstraints != null) {
                 for (UniqueConstraint constraint : uniqueConstraints) {
-                    if ((constraint.getBackingIndex() != null) && DatabaseObjectComparatorFactory.getInstance()
-                        .isSameObject(constraint.getBackingIndex(), changedObject, differences.getSchemaComparisons(), comparisonDatabase)) {
+                    if (isBackingIndex(constraint.getBackingIndex(), changedObject,
+                            differences.getSchemaComparisons(), comparisonDatabase)) {
                         UniqueConstraint comparisonUniqueConstraint = findComparisonUniqueConstraint(comparisonTable, comparisonIndex, differences, comparisonDatabase);
                         return ChangeGeneratorFactory.getInstance().fixChanged(constraint, asConstraintDifferences(differences, constraint, comparisonUniqueConstraint), control, referenceDatabase, comparisonDatabase);
                     }
@@ -88,6 +90,7 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
 
         // Use the comparison object for the drop statement to get the correct index name from the target database
         Index comparisonIndex = (Index) differences.getComparisonObject();
+        Schema comparisonSchema = comparisonIndex == null ? null : comparisonIndex.getSchema();
         if (comparisonIndex == null) {
             comparisonIndex = index; // Fallback to reference object if comparison not available
         }
@@ -107,15 +110,15 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         addIndexChange.setUnique(index.isUnique());
         addIndexChange.setUsing(index.getUsing());
 
-        Schema comparisonSchema = comparisonIndex.getSchema();
-        Schema indexSchema = index.getSchema();
-        if (control.getIncludeCatalog() && comparisonSchema != null && indexSchema != null) {
-            dropIndexChange.setCatalogName(comparisonSchema.getCatalogName());
-            addIndexChange.setCatalogName(indexSchema.getCatalogName());
+        Schema createSchema = getCreateSchema(index.getSchema(), comparisonSchema, control, referenceDatabase, comparisonDatabase);
+        Schema dropSchema = comparisonSchema == null ? createSchema : comparisonSchema;
+        if (dropSchema != null && createSchema != null && control.includeTargetCatalog(dropSchema, comparisonDatabase)) {
+            dropIndexChange.setCatalogName(dropSchema.getCatalogName());
+            addIndexChange.setCatalogName(createSchema.getCatalogName());
         }
-        if (control.getIncludeSchema() && comparisonSchema != null && indexSchema != null) {
-            dropIndexChange.setSchemaName(comparisonSchema.getName());
-            addIndexChange.setSchemaName(indexSchema.getName());
+        if (dropSchema != null && createSchema != null && control.includeTargetSchema(dropSchema, comparisonDatabase)) {
+            dropIndexChange.setSchemaName(dropSchema.getName());
+            addIndexChange.setSchemaName(createSchema.getName());
         }
 
         Difference columnsDifference = differences.getDifference("columns");
@@ -126,9 +129,13 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
 
             StringUtil.StringUtilFormatter<Column> formatter = obj -> obj.toString(false);
 
-            control.setAlreadyHandledChanged(new Index().setRelation(index.getRelation()).setColumns(referenceColumns));
-            if (!StringUtil.join(referenceColumns, ",", formatter).equalsIgnoreCase(StringUtil.join(comparedColumns, ",", formatter))) {
-                control.setAlreadyHandledChanged(new Index().setRelation(index.getRelation()).setColumns(comparedColumns));
+            // The emitted drop/create changes address this index only. Scope the acknowledgment
+            // to the changed object instead of an unnamed column-based marker, which would
+            // suppress another independently named index covering the same columns. An unnamed
+            // index has no name to scope by, so leave its changes unacknowledged rather than
+            // falling back to the legacy unnamed-marker matching.
+            if (index.getName() != null) {
+                control.setAlreadyHandledChanged(index);
             }
 
             if ((index.isUnique() != null) && index.isUnique()) {
@@ -164,6 +171,26 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         return new CreateIndexChange();
     }
 
+    // IndexComparator treats same-column indexes with different names as equivalent. Delegation to a
+    // PK/unique-constraint generator must only happen for the constraint's actual backing index, not
+    // for a separate named index that happens to cover the same columns.
+    private boolean isBackingIndex(Index backingIndex, DatabaseObject changedObject,
+                                   CompareControl.SchemaComparison[] schemaComparisons, Database comparisonDatabase) {
+        if ((backingIndex == null) || !(changedObject instanceof Index)) {
+            return false;
+        }
+        Index changedIndex = (Index) changedObject;
+        if ((backingIndex.getName() == null) != (changedIndex.getName() == null)) {
+            return false;
+        }
+        if ((backingIndex.getName() != null)
+                && !DefaultDatabaseObjectComparator.nameMatches(backingIndex, changedIndex, comparisonDatabase)) {
+            return false;
+        }
+        return DatabaseObjectComparatorFactory.getInstance()
+                .isSameObject(backingIndex, changedIndex, schemaComparisons, comparisonDatabase);
+    }
+
     // Rebuilds the index differences for the backing PK/UC: the comparison object becomes the matching target
     // constraint (so the drop uses the target name, #7500), while the index field differences are carried over so the
     // constraint generator's hasDifferences()/getDifference() behavior is unchanged (#7846).
@@ -186,8 +213,8 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             return null;
         }
         for (UniqueConstraint comparisonConstraint : comparisonConstraints) {
-            if ((comparisonConstraint.getBackingIndex() != null) && DatabaseObjectComparatorFactory.getInstance()
-                .isSameObject(comparisonConstraint.getBackingIndex(), comparisonIndex, differences.getSchemaComparisons(), comparisonDatabase)) {
+            if (isBackingIndex(comparisonConstraint.getBackingIndex(), comparisonIndex,
+                    differences.getSchemaComparisons(), comparisonDatabase)) {
                 return comparisonConstraint;
             }
         }

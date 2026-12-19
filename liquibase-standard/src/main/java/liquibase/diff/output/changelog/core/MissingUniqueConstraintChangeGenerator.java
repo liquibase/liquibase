@@ -8,6 +8,7 @@ import liquibase.database.Database;
 import liquibase.database.core.MSSQLDatabase;
 import liquibase.database.core.OracleDatabase;
 import liquibase.diff.DiffResult;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -58,11 +59,13 @@ public class MissingUniqueConstraintChangeGenerator extends AbstractChangeGenera
         if ((uc.getBackingIndex() != null) && control.getIncludeTablespace()) {
             change.setTablespace(uc.getBackingIndex().getTablespace());
         }
-        if (control.getIncludeCatalog()) {
-            change.setCatalogName(uc.getRelation().getSchema().getCatalogName());
+        Schema tableSchema = control.resolveSchema(uc.getRelation().getSchema(), null,
+                referenceDatabase, comparisonDatabase);
+        if (tableSchema != null && control.includeTargetCatalog(tableSchema, comparisonDatabase)) {
+            change.setCatalogName(tableSchema.getCatalogName());
         }
-        if (control.getIncludeSchema()) {
-            change.setSchemaName(uc.getRelation().getSchema().getName());
+        if (tableSchema != null && control.includeTargetSchema(tableSchema, comparisonDatabase)) {
+            change.setSchemaName(tableSchema.getName());
         }
         change.setConstraintName(uc.getName());
         change.setColumnNames(uc.getColumnNames());
@@ -83,14 +86,13 @@ public class MissingUniqueConstraintChangeGenerator extends AbstractChangeGenera
                         returnList.addAll(Arrays.asList(changes));
 
                         change.setForIndexName(backingIndex.getName());
-                        Schema schema = backingIndex.getSchema();
-                        if (schema != null) {
-                            if (control.getIncludeCatalog()) {
-                                change.setForIndexCatalogName(schema.getCatalogName());
-                            }
-                            if (control.getIncludeSchema()) {
-                                change.setForIndexSchemaName(schema.getName());
-                            }
+                        Schema indexSchema = control.resolveSchema(backingIndex.getSchema(), null,
+                                referenceDatabase, comparisonDatabase);
+                        if (indexSchema != null && control.includeTargetCatalog(indexSchema, comparisonDatabase)) {
+                            change.setForIndexCatalogName(indexSchema.getCatalogName());
+                        }
+                        if (indexSchema != null && control.includeTargetSchema(indexSchema, comparisonDatabase)) {
+                            change.setForIndexSchemaName(indexSchema.getName());
                         }
                     }
                 }
@@ -114,6 +116,12 @@ public class MissingUniqueConstraintChangeGenerator extends AbstractChangeGenera
         return returnList.toArray(EMPTY_CHANGE);
 
 
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        // The destination is resolved from the mapping in fixMissing.
+        return changes;
     }
 
     private boolean alreadyExists(Index backingIndex, Database comparisonDatabase, DiffOutputControl control) {

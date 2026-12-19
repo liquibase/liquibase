@@ -87,6 +87,12 @@ public class DiffOutputControlCommandStep extends AbstractHelperCommandStep impl
         DiffOutputControl diffOutputControl = new DiffOutputControl(
                 includeCatalog, includeSchema,
                 includeTablespace, compareControl.getSchemaComparisons());
+        // A bare object name would operate on the deployment default instead of the selected
+        // target. Preserve explicit qualification choices, including false. Shared so
+        // generateChangelog and diffChangelog behave the same.
+        diffOutputControl.setQualifyNonDefaultIndexes(
+                commandScope.getConfiguredValue(INCLUDE_CATALOG_ARG).wasDefaultValueUsed(),
+                commandScope.getConfiguredValue(INCLUDE_SCHEMA_ARG).wasDefaultValueUsed());
         diffOutputControl.setExcludeObjects(commandScope.getArgumentValue(EXCLUDE_OBJECTS));
         diffOutputControl.setIncludeObjects(commandScope.getArgumentValue(INCLUDE_OBJECTS));
         for (CompareControl.SchemaComparison schema : compareControl.getSchemaComparisons()) {
