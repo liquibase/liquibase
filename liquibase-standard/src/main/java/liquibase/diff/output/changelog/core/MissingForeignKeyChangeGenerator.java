@@ -44,39 +44,15 @@ public class MissingForeignKeyChangeGenerator extends AbstractChangeGenerator im
         AddForeignKeyConstraintChange change = new AddForeignKeyConstraintChange();
         change.setConstraintName(fk.getName());
 
-        String defaultSchemaName = StringUtil.trimToEmpty(referenceDatabase.getDefaultSchemaName());
-        String defaultCatalogName = StringUtil.trimToEmpty(referenceDatabase.getDefaultCatalogName());
-
-        String compDefaultSchemaName = StringUtil.trimToEmpty(comparisonDatabase.getDefaultSchemaName());
-        String compDefaultCatalogName = StringUtil.trimToEmpty(comparisonDatabase.getDefaultCatalogName());
-
-        boolean includedCatalog = false;
         change.setReferencedTableName(fk.getPrimaryKeyTable().getName());
 
         Schema referencedSchema = control.resolveSchema(fk.getPrimaryKeyTable().getSchema(), null,
                 referenceDatabase, comparisonDatabase);
-        String missingPrimaryKeyCatalogName = StringUtil.trimToEmpty(referencedSchema == null ? null : referencedSchema.getCatalogName());
-        if (referenceDatabase.supports(Catalog.class)) {
-            if (control.getIncludeCatalog() || control.considerCatalogsAsSchemas()) {
-                change.setReferencedTableCatalogName(missingPrimaryKeyCatalogName);
-                includedCatalog = true;
-            } else if (!defaultCatalogName.equalsIgnoreCase(missingPrimaryKeyCatalogName)) {
-                if (!compDefaultCatalogName.equalsIgnoreCase(missingPrimaryKeyCatalogName)) { //don't include catalogName if it's in the default catalog
-                    change.setReferencedTableCatalogName(missingPrimaryKeyCatalogName);
-                    includedCatalog = true;
-                }
-            }
+        if (referencedSchema != null && control.includeTargetCatalog(referencedSchema, comparisonDatabase)) {
+            change.setReferencedTableCatalogName(referencedSchema.getCatalogName());
         }
-
-        String missingPrimaryKeySchemaName = StringUtil.trimToEmpty(referencedSchema == null ? null : referencedSchema.getName());
-        if (referenceDatabase.supports(Schema.class)) {
-            if (includedCatalog || control.getIncludeSchema()) {
-                change.setReferencedTableSchemaName(missingPrimaryKeySchemaName);
-            } else if (!defaultSchemaName.equalsIgnoreCase(missingPrimaryKeySchemaName)) {
-                if (!compDefaultSchemaName.equalsIgnoreCase(missingPrimaryKeySchemaName)) { //don't include schemaName if it's in the default schema
-                    change.setReferencedTableSchemaName(missingPrimaryKeySchemaName);
-                }
-            }
+        if (referencedSchema != null && control.includeTargetSchema(referencedSchema, comparisonDatabase)) {
+            change.setReferencedTableSchemaName(referencedSchema.getName());
         }
 
         change.setReferencedColumnNames(StringUtil.join(fk.getPrimaryKeyColumns(), ",", (StringUtil.StringUtilFormatter<Column>) Column::getName));

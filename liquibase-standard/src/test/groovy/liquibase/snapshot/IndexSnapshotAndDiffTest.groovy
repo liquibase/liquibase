@@ -7,6 +7,7 @@ import liquibase.change.core.CreateIndexChange
 import liquibase.change.core.CreateTableChange
 import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropUniqueConstraintChange
+import liquibase.change.core.InsertDataChange
 import liquibase.changelog.ChangeLogParameters
 import liquibase.command.CommandScope
 import liquibase.database.Database
@@ -17,6 +18,7 @@ import liquibase.database.core.MySQLDatabase
 import liquibase.database.core.OracleDatabase
 import liquibase.database.jvm.JdbcConnection
 import liquibase.diff.DiffResult
+import liquibase.diff.IndexTarget
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.compare.DatabaseObjectComparatorFactory
 import liquibase.diff.compare.core.DefaultDatabaseObjectComparator
@@ -30,6 +32,7 @@ import liquibase.resource.DirectoryResourceAccessor
 import liquibase.structure.DatabaseObject
 import liquibase.structure.core.Column
 import liquibase.structure.core.Index
+import liquibase.structure.core.Schema
 import liquibase.structure.core.Table
 import liquibase.structure.core.UniqueConstraint
 import spock.lang.Specification
@@ -1554,6 +1557,62 @@ class IndexSnapshotAndDiffTest extends Specification {
 
         where:
         includeSchema << [null, false, true]
+    }
+
+    def "generated inserts follow the missing table destination"(@TempDir File dir) {
+        given:
+        def reference = h2("CREATE TABLE person (id INT)", "INSERT INTO person VALUES (1)")
+        def comparison = h2("CREATE SCHEMA B")
+        def file = new File(dir, "data.xml")
+
+        when:
+        new CommandScope("diffChangelog")
+                .addArgumentValue("referenceUrl", reference.connection.metaData.URL)
+                .addArgumentValue("referenceUsername", "sa")
+                .addArgumentValue("url", comparison.connection.metaData.URL)
+                .addArgumentValue("username", "sa")
+                .addArgumentValue("referenceSchemas", "PUBLIC")
+                .addArgumentValue("schemas", "B")
+                .addArgumentValue("diffTypes", "tables,columns,data")
+                .addArgumentValue("changelogFile", file.absolutePath).execute()
+        def changes = new DirectoryResourceAccessor(dir).withCloseable { resources ->
+            ChangeLogParserFactory.instance.getParser(file.name, resources)
+                    .parse(file.name, new ChangeLogParameters(), resources).changeSets.collectMany { it.changes }
+        }
+        def insert = changes.find { it instanceof InsertDataChange }
+
+        then: "the insert addresses the table that was just created"
+        insert != null
+        insert.schemaName == "B"
+
+        when: "apply on the comparison connection, whose default schema is PUBLIC"
+        changes.each { comparison.database.execute(it.generateStatements(comparison.database), []) }
+
+        then:
+        comparison.connection.createStatement().withCloseable { statement ->
+            def result = statement.executeQuery("SELECT COUNT(*) FROM B.PERSON")
+            result.next()
+            result.getInt(1) == 1
+        }
+    }
+
+    def "a target-keyed index is not resolved through the mapping a second time"() {
+        given:
+        def h2 = new H2Database()
+        def mappings = [
+                new CompareControl.SchemaComparison(new CatalogAndSchema(null, "A"), new CatalogAndSchema(null, "B")),
+                new CompareControl.SchemaComparison(new CatalogAndSchema(null, "B"), new CatalogAndSchema(null, "C"))
+        ] as CompareControl.SchemaComparison[]
+        def control = new DiffOutputControl(false, false, false, mappings)
+        def backing = index("idx", new Table(null, "A", "person"), "id")
+
+        when:
+        def target = IndexTarget.inSchema(backing, new Schema(null, "B"))
+        def resolved = control.resolveSchema(target.schema, IndexTarget.getSchema(target), h2, h2)
+
+        then: "the pinned destination wins over the B to C mapping"
+        resolved.name == "B"
+        backing.schema.name == "A"
     }
 
     def "schema-qualified missing indexes use the comparison database default when mapping defaults"() {

@@ -1,10 +1,10 @@
 package liquibase.diff.output.changelog.core;
 
-import liquibase.CatalogAndSchema;
 import liquibase.change.Change;
 import liquibase.change.core.AddPrimaryKeyChange;
 import liquibase.database.Database;
 import liquibase.database.core.*;
+import liquibase.diff.IndexTarget;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
@@ -81,16 +81,12 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
             .getBackingIndex() != null) && !comparisonDatabase.isSystemObject(pk.getBackingIndex()))) {
             Index backingIndex = pk.getBackingIndex();
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
-                // Save the original schema and catalog, so we can find it again if we need to examine diff results
-                // after standard command execution
-                Schema originalRelationSchema = backingIndex.getRelation().getSchema();
+                // Keep the original snapshot object untouched and give the delegated index its own
+                // destination key, so it is not resolved through the mapping a second time.
+                Index targetIndex = tableSchema == null ? backingIndex : IndexTarget.inSchema(backingIndex, tableSchema);
                 try {
-                    if (tableSchema != null) {
-                        // Look for the backing index where the table is created.
-                        backingIndex.getRelation().setSchema(tableSchema.getCatalogName(), tableSchema.getName());
-                    }
-                    if (referenceDatabase.equals(comparisonDatabase) || !SnapshotGeneratorFactory.getInstance().has(backingIndex, comparisonDatabase)) {
-                        Change[] fixes = ChangeGeneratorFactory.getInstance().fixMissing(backingIndex, control, referenceDatabase, comparisonDatabase);
+                    if (referenceDatabase.equals(comparisonDatabase) || !SnapshotGeneratorFactory.getInstance().has(targetIndex, comparisonDatabase)) {
+                        Change[] fixes = ChangeGeneratorFactory.getInstance().fixMissing(targetIndex, control, referenceDatabase, comparisonDatabase);
 
                         if (fixes != null) {
                             for (Change fix : fixes) {
@@ -104,7 +100,6 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
                     throw new UnexpectedLiquibaseException(e);
                 }
 
-
                 change.setForIndexName(backingIndex.getName());
                 if (tableSchema != null && control.includeTargetCatalog(tableSchema, comparisonDatabase)) {
                     change.setForIndexCatalogName(tableSchema.getCatalogName());
@@ -112,8 +107,6 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
                 if (tableSchema != null && control.includeTargetSchema(tableSchema, comparisonDatabase)) {
                     change.setForIndexSchemaName(tableSchema.getName());
                 }
-                // We've generated our changes with the updated schema if needed, set it back to the original.
-                backingIndex.getRelation().setSchema(originalRelationSchema);
             }
         }
 

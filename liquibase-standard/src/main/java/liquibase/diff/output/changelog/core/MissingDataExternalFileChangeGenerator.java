@@ -8,6 +8,7 @@ import liquibase.GlobalConfiguration;
 import liquibase.database.Database;
 import liquibase.database.core.DB2Database;
 import liquibase.database.jvm.JdbcConnection;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
 import liquibase.exception.UnexpectedLiquibaseException;
@@ -17,6 +18,7 @@ import liquibase.resource.Resource;
 import liquibase.servicelocator.LiquibaseService;
 import liquibase.structure.DatabaseObject;
 import liquibase.structure.core.Data;
+import liquibase.structure.core.Schema;
 import liquibase.structure.core.Table;
 import liquibase.util.ISODateFormat;
 import liquibase.util.JdbcUtil;
@@ -69,6 +71,12 @@ public class MissingDataExternalFileChangeGenerator extends MissingDataChangeGen
      */
     static String sanitizeTableName(String tableName) {
         return tableName.replaceAll("[^a-zA-Z0-9_\\-]", "_").toLowerCase();
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        // The destination is resolved from the mapping in fixMissing.
+        return changes;
     }
 
     @Override
@@ -170,11 +178,13 @@ public class MissingDataExternalFileChangeGenerator extends MissingDataChangeGen
                 LoadDataChange change = new LoadDataChange();
                 change.setFile(externalFileResource.getPath());
                 change.setEncoding(GlobalConfiguration.OUTPUT_FILE_ENCODING.getCurrentValue());
-                if (outputControl.getIncludeCatalog()) {
-                    change.setCatalogName(table.getSchema().getCatalogName());
+                Schema destination = outputControl.resolveSchema(table.getSchema(), null,
+                        referenceDatabase, comparisionDatabase);
+                if (destination != null && outputControl.includeTargetCatalog(destination, comparisionDatabase)) {
+                    change.setCatalogName(destination.getCatalogName());
                 }
-                if (outputControl.getIncludeSchema()) {
-                    change.setSchemaName(table.getSchema().getName());
+                if (destination != null && outputControl.includeTargetSchema(destination, comparisionDatabase)) {
+                    change.setSchemaName(destination.getName());
                 }
                 change.setTableName(table.getName());
 

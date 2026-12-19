@@ -7,6 +7,7 @@ import liquibase.GlobalConfiguration;
 import liquibase.database.Database;
 import liquibase.database.core.InformixDatabase;
 import liquibase.database.jvm.JdbcConnection;
+import liquibase.diff.compare.CompareControl;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -20,6 +21,7 @@ import liquibase.structure.core.Data;
 import liquibase.structure.core.ForeignKey;
 import liquibase.structure.core.Index;
 import liquibase.structure.core.PrimaryKey;
+import liquibase.structure.core.Schema;
 import liquibase.structure.core.Table;
 import liquibase.util.JdbcUtil;
 
@@ -58,6 +60,12 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
         return new Class[]{
                 PrimaryKey.class, ForeignKey.class, Index.class
         };
+    }
+
+    @Override
+    public Change[] fixSchema(Change[] changes, CompareControl.SchemaComparison[] schemaComparisons) {
+        // The destination is resolved from the mapping in fixMissing.
+        return changes;
     }
 
     @Override
@@ -117,11 +125,13 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
 
             while (rs.next()) {
                 InsertDataChange change = new InsertDataChange();
-                if (outputControl.getIncludeCatalog()) {
-                    change.setCatalogName(table.getSchema().getCatalogName());
+                Schema destination = outputControl.resolveSchema(table.getSchema(), null,
+                        referenceDatabase, comparisionDatabase);
+                if (destination != null && outputControl.includeTargetCatalog(destination, comparisionDatabase)) {
+                    change.setCatalogName(destination.getCatalogName());
                 }
-                if (outputControl.getIncludeSchema()) {
-                    change.setSchemaName(table.getSchema().getName());
+                if (destination != null && outputControl.includeTargetSchema(destination, comparisionDatabase)) {
+                    change.setSchemaName(destination.getName());
                 }
                 change.setTableName(table.getName());
 
