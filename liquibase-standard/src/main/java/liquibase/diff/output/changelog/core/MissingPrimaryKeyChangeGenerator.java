@@ -100,10 +100,6 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
                     throw new UnexpectedLiquibaseException(e);
                 }
 
-                // The delegated create already covers this target copy; the diff's missing
-                // entry for the same target must not create it again. The marker is schema
-                // specific, so another mapped target is still handled on its own.
-                control.setAlreadyHandledMissing(targetIndex);
                 change.setForIndexName(backingIndex.getName());
                 if (tableSchema != null && control.includeTargetCatalog(tableSchema, comparisonDatabase)) {
                     change.setForIndexCatalogName(tableSchema.getCatalogName());
@@ -114,7 +110,15 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
             }
         }
 
-        control.setAlreadyHandledMissing(pk.getBackingIndex());
+        // Mark the key the diff actually emits: the target copy when targets are keyed,
+        // otherwise the raw reference index. A reference-keyed marker under target keys would
+        // also hide an independent missing index on the reference schema.
+        Index handledBackingIndex = pk.getBackingIndex();
+        if (handledBackingIndex != null && tableSchema != null
+                && IndexTarget.usesTargetKeys(control.getSchemaComparisons(), referenceDatabase, comparisonDatabase)) {
+            handledBackingIndex = IndexTarget.inSchema(handledBackingIndex, tableSchema);
+        }
+        control.setAlreadyHandledMissing(handledBackingIndex);
         returnList.add(change);
 
         return returnList.toArray(EMPTY_CHANGE);

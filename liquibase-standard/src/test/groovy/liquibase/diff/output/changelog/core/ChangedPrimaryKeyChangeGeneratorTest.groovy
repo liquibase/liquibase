@@ -219,17 +219,16 @@ class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
         ((AddPrimaryKeyChange) mappedChanges[1]).schemaName == "comp_schema"
     }
 
-    def "a missing primary key marks only its selected target index handled"() {
+    def "a missing primary key marks the destination it covers (#mappingPairs)"() {
         given:
         def oracle = new OracleDatabase()
-        def table = new Table(null, "R", "person")
+        def table = new Table(null, mappingPairs[0][0], "person")
         def backing = new Index("pk_idx").setRelation(table).addColumn(new Column("id"))
         def pk = new PrimaryKey().setTable(table).setName("pk").setBackingIndex(backing).addColumn(0, new Column("id"))
         table.setPrimaryKey(pk)
-        def mappings = [
-                new CompareControl.SchemaComparison(new CatalogAndSchema(null, "R"), new CatalogAndSchema(null, "A")),
-                new CompareControl.SchemaComparison(new CatalogAndSchema(null, "R"), new CatalogAndSchema(null, "B"))
-        ] as CompareControl.SchemaComparison[]
+        def mappings = mappingPairs.collect { source, target ->
+            new CompareControl.SchemaComparison(new CatalogAndSchema(null, source), new CatalogAndSchema(null, target))
+        } as CompareControl.SchemaComparison[]
         def control = new DiffOutputControl(true, true, false, mappings)
         control.setQualifyNonDefaultIndexes(true, true)
 
@@ -238,8 +237,13 @@ class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
 
         then:
         changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["B"]
-        control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, "B")), oracle)
-        !control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, "A")), oracle)
+        control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, handledSchema)), oracle)
+        !control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, otherSchema)), oracle)
+
+        where:
+        mappingPairs             | handledSchema | otherSchema
+        [["R", "A"], ["R", "B"]] | "B"           | "A"
+        [["A", "B"]]            | "A"           | "B"
     }
 
     def "fixSchema maps the fallback drop schema when the comparison object is absent"() {
