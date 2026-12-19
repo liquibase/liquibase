@@ -1,5 +1,6 @@
 package liquibase.diff.output.changelog.core;
 
+import liquibase.CatalogAndSchema;
 import liquibase.change.Change;
 import liquibase.change.core.AddPrimaryKeyChange;
 import liquibase.database.Database;
@@ -82,11 +83,20 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
             Index backingIndex = pk.getBackingIndex();
             if ((backingIndex != null) && (backingIndex.getName() != null)) {
                 // Keep the original snapshot object untouched and give the delegated index its own
-                // destination key, so it is not resolved through the mapping a second time.
+                // destination key, so it is not resolved through the mapping a second time. Probe
+                // the namespace the output actually addresses: with both inclusion options
+                // explicitly disabled, an unqualified change lands in the deployment default.
                 Index targetIndex = tableSchema == null ? backingIndex : IndexTarget.inSchema(backingIndex, tableSchema);
+                Schema probeSchema = tableSchema;
+                if (probeSchema != null && !control.includeTargetCatalog(probeSchema, comparisonDatabase)
+                        && !control.includeTargetSchema(probeSchema, comparisonDatabase)) {
+                    CatalogAndSchema deploymentDefault = comparisonDatabase.getDefaultSchema();
+                    probeSchema = new Schema(deploymentDefault.getCatalogName(), deploymentDefault.getSchemaName());
+                }
+                Index probeIndex = probeSchema == null ? backingIndex : IndexTarget.inSchema(backingIndex, probeSchema);
                 try {
-                    if (referenceDatabase.equals(comparisonDatabase) || !SnapshotGeneratorFactory.getInstance().has(targetIndex, comparisonDatabase)) {
-                        Change[] fixes = ChangeGeneratorFactory.getInstance().fixMissing(targetIndex, control, referenceDatabase, comparisonDatabase);
+                    if (referenceDatabase.equals(comparisonDatabase) || !SnapshotGeneratorFactory.getInstance().has(probeIndex, comparisonDatabase)) {
+                        Change[] fixes = ChangeGeneratorFactory.getInstance().fixMissing(probeIndex, control, referenceDatabase, comparisonDatabase);
 
                         if (fixes != null) {
                             for (Change fix : fixes) {

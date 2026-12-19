@@ -37,6 +37,25 @@ public final class IndexTarget {
         return false;
     }
 
+    /**
+     * Resolves a reference namespace forward through the schema mappings. The last matching
+     * mapping wins, so every generator that has no paired comparison object picks the same target.
+     */
+    public static Schema resolveReference(Schema reference, CompareControl.SchemaComparison[] mappings,
+                                          Database referenceDatabase, Database comparisonDatabase) {
+        if (mappings == null || mappings.length == 0 || reference == null) {
+            return reference;
+        }
+        CatalogAndSchema source = reference.toCatalogAndSchema();
+        Schema selected = null;
+        for (CompareControl.SchemaComparison mapping : mappings) {
+            if (mapping.getReferenceSchema().equals(source, referenceDatabase)) {
+                selected = resolve(mapping.getComparisonSchema(), comparisonDatabase);
+            }
+        }
+        return selected == null ? reference : selected;
+    }
+
     public static Schema resolve(CatalogAndSchema target, Database database) {
         // Preserve explicit spelling, resolving only omitted qualifiers against the target.
         String catalog = target.getCatalogName();

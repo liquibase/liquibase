@@ -217,7 +217,11 @@ public class StandardDiffGenerator implements DiffGenerator {
                             && diffResult.getComparedTypes().contains(Table.class)
                             && !hasTable(comparisonSnapshot, referenceIndex, target, comparisonDatabase)
                             && (comparisonSnapshot.get(referenceIndex.getRelation()) == null)) {
-                        diffResult.addMissingObject(referenceIndex);
+                        // The table is created once, at its own resolved destination. Key the
+                        // index there so its marker and qualification follow that create.
+                        diffResult.addMissingObject(IndexTarget.inSchema(referenceIndex,
+                                IndexTarget.resolveReference(referenceIndex.getRelation().getSchema(),
+                                        schemaComparisons, referenceDatabase, comparisonDatabase)));
                     } else {
                         diffResult.addMissingObject(IndexTarget.inSchema(referenceIndex, target));
                     }

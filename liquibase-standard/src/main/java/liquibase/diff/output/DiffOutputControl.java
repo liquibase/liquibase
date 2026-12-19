@@ -112,14 +112,7 @@ public class DiffOutputControl {
         if (comparison != null) {
             return comparison;
         }
-        CatalogAndSchema source = reference.toCatalogAndSchema();
-        Schema selected = null;
-        for (CompareControl.SchemaComparison mapping : mappings) {
-            if (mapping.getReferenceSchema().equals(source, referenceDatabase)) {
-                selected = IndexTarget.resolve(mapping.getComparisonSchema(), comparisonDatabase);
-            }
-        }
-        return selected == null ? reference : selected;
+        return IndexTarget.resolveReference(reference, mappings, referenceDatabase, comparisonDatabase);
     }
 
     /** Preserve a non-default destination for index changes when the command omitted the corresponding option. */
@@ -129,13 +122,15 @@ public class DiffOutputControl {
     }
 
     public boolean includeTargetCatalog(Schema target, Database database) {
-        return getIncludeCatalog() || (qualifyNonDefaultIndexCatalogs && target.getCatalogName() != null
+        return getIncludeCatalog() || (qualifyNonDefaultIndexCatalogs && target != null
+                && target.getCatalogName() != null
                 && !target.getCatalogName().equals(database.getDefaultCatalogName()));
     }
 
     public boolean includeTargetSchema(Schema target, Database database) {
         return getIncludeSchema() || (qualifyNonDefaultIndexSchemas && database.supports(Schema.class)
-                && target.getName() != null && !target.getName().equals(database.getDefaultSchemaName()));
+                && target != null && target.getName() != null
+                && !target.getName().equals(database.getDefaultSchemaName()));
     }
 
     public boolean getIncludeTablespace() {
