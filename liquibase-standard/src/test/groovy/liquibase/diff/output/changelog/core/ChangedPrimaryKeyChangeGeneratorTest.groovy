@@ -6,6 +6,8 @@ import liquibase.change.core.CreateIndexChange
 import liquibase.change.core.DropIndexChange
 import liquibase.change.core.DropPrimaryKeyChange
 import liquibase.database.core.H2Database
+import liquibase.database.core.OracleDatabase
+import liquibase.diff.IndexTarget
 import liquibase.diff.ObjectDifferences
 import liquibase.diff.compare.CompareControl
 import liquibase.diff.output.DiffOutputControl
@@ -13,6 +15,7 @@ import liquibase.diff.output.changelog.ChangeGeneratorFactory
 import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.PrimaryKey
+import liquibase.structure.core.Schema
 import liquibase.structure.core.Table
 import spock.lang.Specification
 
@@ -214,6 +217,29 @@ class ChangedPrimaryKeyChangeGeneratorTest extends Specification {
         ((DropPrimaryKeyChange) mappedChanges[0]).schemaName == "comp_schema"
         ((AddPrimaryKeyChange) mappedChanges[1]).catalogName == "comp_catalog"
         ((AddPrimaryKeyChange) mappedChanges[1]).schemaName == "comp_schema"
+    }
+
+    def "a missing primary key marks only its selected target index handled"() {
+        given:
+        def oracle = new OracleDatabase()
+        def table = new Table(null, "R", "person")
+        def backing = new Index("pk_idx").setRelation(table).addColumn(new Column("id"))
+        def pk = new PrimaryKey().setTable(table).setName("pk").setBackingIndex(backing).addColumn(0, new Column("id"))
+        table.setPrimaryKey(pk)
+        def mappings = [
+                new CompareControl.SchemaComparison(new CatalogAndSchema(null, "R"), new CatalogAndSchema(null, "A")),
+                new CompareControl.SchemaComparison(new CatalogAndSchema(null, "R"), new CatalogAndSchema(null, "B"))
+        ] as CompareControl.SchemaComparison[]
+        def control = new DiffOutputControl(true, true, false, mappings)
+        control.setQualifyNonDefaultIndexes(true, true)
+
+        when:
+        def changes = new MissingPrimaryKeyChangeGenerator().fixMissing(pk, control, oracle, oracle, null)
+
+        then:
+        changes.findAll { it instanceof CreateIndexChange }*.schemaName == ["B"]
+        control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, "B")), oracle)
+        !control.alreadyHandledMissing(IndexTarget.inSchema(backing, new Schema(null, "A")), oracle)
     }
 
     def "fixSchema maps the fallback drop schema when the comparison object is absent"() {

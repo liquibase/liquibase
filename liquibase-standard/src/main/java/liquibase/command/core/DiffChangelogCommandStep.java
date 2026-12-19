@@ -81,11 +81,6 @@ public class DiffChangelogCommandStep extends AbstractChangelogCommandStep {
             CommandScope commandScope = resultsBuilder.getCommandScope();
             Database referenceDatabase = (Database) commandScope.getDependency(ReferenceDatabase.class);
             DiffOutputControl diffOutputControl = (DiffOutputControl) resultsBuilder.getResult(DiffOutputControlCommandStep.DIFF_OUTPUT_CONTROL.getName());
-            // A bare index name would operate on the deployment default instead of the
-            // selected target. Preserve explicit qualification choices, including false.
-            diffOutputControl.setQualifyNonDefaultIndexes(
-                    commandScope.getConfiguredValue(DiffOutputControlCommandStep.INCLUDE_CATALOG_ARG).wasDefaultValueUsed(),
-                    commandScope.getConfiguredValue(DiffOutputControlCommandStep.INCLUDE_SCHEMA_ARG).wasDefaultValueUsed());
             if (commandScope.getArgumentValue(DiffChangelogCommandStep.USE_OR_REPLACE_OPTION)) {
                 diffOutputControl.setReplaceIfExistsSet(true);
             }

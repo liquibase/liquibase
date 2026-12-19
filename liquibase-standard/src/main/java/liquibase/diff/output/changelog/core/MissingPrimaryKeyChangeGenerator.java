@@ -100,6 +100,10 @@ public class MissingPrimaryKeyChangeGenerator extends AbstractChangeGenerator im
                     throw new UnexpectedLiquibaseException(e);
                 }
 
+                // The delegated create already covers this target copy; the diff's missing
+                // entry for the same target must not create it again. The marker is schema
+                // specific, so another mapped target is still handled on its own.
+                control.setAlreadyHandledMissing(targetIndex);
                 change.setForIndexName(backingIndex.getName());
                 if (tableSchema != null && control.includeTargetCatalog(tableSchema, comparisonDatabase)) {
                     change.setForIndexCatalogName(tableSchema.getCatalogName());
