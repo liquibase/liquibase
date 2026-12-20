@@ -134,6 +134,9 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
      * Call this before the database's connection is closed: {@link liquibase.database.jvm.JdbcConnection}'s
      * hashCode changes when its underlying connection is closed, after which the entry can no longer be
      * found by key.
+     * <p>
+     * A service registered through {@link #registerForDatabase} is dropped as well and cannot be rebuilt, so
+     * a database on an {@link liquibase.database.OfflineConnection} cannot be used again after it is closed.
      */
     public synchronized void removeDatabase(Database database) {
         Binding binding = services.remove(database);

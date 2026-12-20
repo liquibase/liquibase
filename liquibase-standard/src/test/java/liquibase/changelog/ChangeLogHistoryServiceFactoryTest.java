@@ -9,15 +9,18 @@ import liquibase.database.DatabaseConnection;
 import liquibase.database.DatabaseFactory;
 import liquibase.database.core.PostgresDatabase;
 import liquibase.database.jvm.JdbcConnection;
+import liquibase.logging.core.BufferedLogService;
 import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Field;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -269,6 +272,37 @@ public class ChangeLogHistoryServiceFactoryTest {
         // closing a database must not touch the services of other databases
         assertThat(otherService.resetCount).isZero();
         assertThat(factory.getChangeLogService(otherDatabase)).isSameAs(otherService);
+    }
+
+    /**
+     * A custom history service whose reset() throws must not keep close() from closing the connection.
+     */
+    @Test
+    public void closingADatabaseClosesTheConnectionWhenResettingItsServiceFails() throws Exception {
+        Connection jdbcConnection = DriverManager.getConnection("jdbc:h2:mem:closeWithFailingReset");
+        Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(jdbcConnection));
+        ChangeLogHistoryService failingService = new StandardChangeLogHistoryService() {
+            private boolean failed;
+
+            // Fails once only: if close() does not release it, tearDown() can still reset the JVM-wide factory.
+            @Override
+            public void reset() {
+                if (!failed) {
+                    failed = true;
+                    throw new IllegalStateException("reset failed");
+                }
+            }
+        };
+        failingService.setDatabase(database);
+        factory.registerForDatabase(database, failingService);
+
+        BufferedLogService logService = new BufferedLogService();
+        Scope.child(Scope.Attr.logService, logService, () -> database.close());
+
+        assertThat(jdbcConnection.isClosed()).isTrue();
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == database);
+        assertThat(logService.getLogAsString(Level.WARNING))
+                .contains("Failed to release the changelog history service: reset failed");
     }
 
     @SuppressWarnings("unchecked")
