@@ -536,10 +536,28 @@ public class MSSQLDatabase extends AbstractJdbcDatabase {
 
     @Override
     public String escapeDataTypeName(String dataTypeName) {
-        int indexOfPeriod = dataTypeName.indexOf('.');
+        int indexOfPeriod = -1;
+        char closingQuote = 0;
+        for (int i = 0; i < dataTypeName.length(); i++) {
+            char current = dataTypeName.charAt(i);
+            if (closingQuote != 0) {
+                if (current == closingQuote) {
+                    if (i + 1 < dataTypeName.length() && dataTypeName.charAt(i + 1) == closingQuote) {
+                        i++; // Escaped closing bracket or double quote within an identifier.
+                    } else {
+                        closingQuote = 0;
+                    }
+                }
+            } else if (current == '[' || current == '"') {
+                closingQuote = current == '[' ? ']' : '"';
+            } else if (current == '.') {
+                indexOfPeriod = i;
+                break;
+            }
+        }
 
         if (indexOfPeriod < 0) {
-            if (!dataTypeName.startsWith(getQuotingStartCharacter())) {
+            if (!dataTypeName.startsWith(getQuotingStartCharacter()) && !dataTypeName.startsWith("\"")) {
                 dataTypeName = escapeObjectName(dataTypeName, DatabaseObject.class);
             }
 
@@ -547,12 +565,12 @@ public class MSSQLDatabase extends AbstractJdbcDatabase {
         }
 
         String schemaName = dataTypeName.substring(0, indexOfPeriod);
-        if (!schemaName.startsWith(getQuotingStartCharacter())) {
+        if (!schemaName.startsWith(getQuotingStartCharacter()) && !schemaName.startsWith("\"")) {
             schemaName = escapeObjectName(schemaName, Schema.class);
         }
 
         dataTypeName = dataTypeName.substring(indexOfPeriod + 1);
-        if (!dataTypeName.startsWith(getQuotingStartCharacter())) {
+        if (!dataTypeName.startsWith(getQuotingStartCharacter()) && !dataTypeName.startsWith("\"")) {
             dataTypeName = escapeObjectName(dataTypeName, DatabaseObject.class);
         }
 

@@ -1,13 +1,19 @@
 package liquibase.snapshot.jvm
 
 import liquibase.Scope
+import liquibase.database.OfflineConnection
 import liquibase.database.core.MSSQLDatabase
+import liquibase.database.core.MariaDBDatabase
 import liquibase.database.core.MySQLDatabase
 import liquibase.database.core.PostgresDatabase
 import liquibase.executor.Executor
 import liquibase.executor.ExecutorService
 import liquibase.snapshot.CachedRow
+import liquibase.snapshot.SnapshotGeneratorFactory
+import liquibase.sqlgenerator.core.SetNullableGenerator
 import liquibase.statement.DatabaseFunction
+import liquibase.statement.core.RawParameterizedSqlStatement
+import liquibase.statement.core.SetNullableStatement
 import liquibase.structure.core.Column
 import liquibase.structure.core.DataType
 import liquibase.structure.core.Table
@@ -15,6 +21,12 @@ import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.sql.Types
+
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.mock
+import static org.mockito.Mockito.mockStatic
+import static org.mockito.Mockito.when
 
 class ColumnSnapshotGeneratorTest extends Specification {
     private ColumnSnapshotGenerator columnSnapshotGenerator
@@ -38,6 +50,70 @@ class ColumnSnapshotGeneratorTest extends Specification {
         then:
         dataType.getColumnSize() == null
         dataType.getTypeName() == "numeric[]"
+    }
+
+    def "SQL Server snapshots qualify alias types with their own schema"() {
+        given:
+        def database = new MSSQLDatabase()
+        def column = new Column(Table, "catalog", "sales", "orders", "code")
+        def metadata = new CachedRow([TYPE_NAME: typeName, TYPE_SCHEMA: typeSchema,
+                IS_USER_DEFINED: true, DATA_TYPE: Types.OTHER, COLUMN_SIZE: 40, DECIMAL_DIGITS: 0])
+
+        when:
+        def type = columnSnapshotGenerator.readDataType(metadata, column, database)
+
+        then:
+        type.typeName == expected
+        type.columnSize == null
+        type.decimalDigits == null
+        type.toString() == expected
+
+        where:
+        typeSchema       | typeName      | expected
+        "types"          | "OrderCode"   | "[types].[OrderCode]"
+        "custom types"   | "OrderCode"   | "[custom types].[OrderCode]"
+        "types"          | "Order Code"  | "[types].[Order Code]"
+        "custom.types"   | "OrderCode"   | "[custom.types].[OrderCode]"
+        "types"          | "Order.Code"  | "[types].[Order.Code]"
+        "custom.types"   | "Order.Code"  | "[custom.types].[Order.Code]"
+        "custom].types"  | "Order.Code"  | "[custom]].types].[Order.Code]"
+        "types"          | "Order(Code)" | "[types].[Order(Code)]"
+        "custom(types)"  | "OrderCode"   | "[custom(types)].[OrderCode]"
+        "custom(types)"  | "Order(Code)" | "[custom(types)].[Order(Code)]"
+        "custom](types)" | "Order](Code)" | "[custom]](types)].[Order]](Code)]"
+    }
+
+    def "SQL Server datetime2 precision #precision survives snapshot and nullability inference for nullable=#nullable"() {
+        given:
+        def database = new MSSQLDatabase()
+        database.connection = new OfflineConnection("offline:mssql", null)
+        def column = new Column(Table, null, "sales", "orders", "created_at")
+        def metadata = new CachedRow([TYPE_NAME: "datetime2", DATA_TYPE: Types.TIMESTAMP,
+                COLUMN_SIZE: 27, DECIMAL_DIGITS: precision])
+
+        when:
+        def type = columnSnapshotGenerator.readDataType(metadata, column, database)
+        column.type = type
+        def factory = mock(SnapshotGeneratorFactory)
+        when(factory.createSnapshot(any(Column), eq(database))).thenReturn(column)
+        def staticFactory = mockStatic(SnapshotGeneratorFactory)
+        staticFactory.when(SnapshotGeneratorFactory::getInstance).thenReturn(factory)
+        def sql = new SetNullableGenerator().generateSql(
+                new SetNullableStatement(null, "sales", "orders", "created_at", null, nullable), database, null)[0].toSql()
+
+        then:
+        type.columnSize == expectedSize
+        type.decimalDigits == null
+        sql == "ALTER TABLE sales.orders ALTER COLUMN created_at ${expectedType}" + (nullable ? " NULL" : " NOT NULL")
+
+        cleanup:
+        staticFactory?.close()
+
+        where:
+        [precision, expectedSize, expectedType, nullable] << [false, true].collectMany { nullable ->
+            [[0, 0, "datetime2(0)", nullable], [3, 3, "datetime2(3)", nullable],
+             [7, null, "datetime2", nullable]]
+        }
     }
 
     def "ReadDataType specifies column size for modifiable data types"() {
@@ -94,6 +170,70 @@ class ColumnSnapshotGeneratorTest extends Specification {
         then:
         dataType.getTypeName() == "BIT"
         dataType.getColumnSize() == 1
+    }
+
+    def "normalize only the leading ENUM or SET keyword on #database.shortName: #definition"() {
+        given:
+        def executor = Mock(Executor)
+        def executors = Scope.currentScope.getSingleton(ExecutorService)
+        executors.setExecutor("jdbc", database, executor)
+        def column = new Column(Table, "catalog", "schema", "table", "col")
+
+        when:
+        def type = columnSnapshotGenerator.readDataType(new CachedRow([TYPE_NAME: typeName]), column, database)
+
+        then:
+        1 * executor.queryForObject({ RawParameterizedSqlStatement query ->
+            query.parameters == ["catalog", "table", "col"]
+        }, String) >> definition
+        type.typeName == expected
+        type.toString() == expected
+
+        cleanup:
+        executors.clearExecutor("jdbc", database)
+
+        where:
+        [database, typeName, definition, expected] << [new MySQLDatabase(), new MariaDBDatabase()].collectMany { db ->
+            [
+                [db, "enum", "enum('set(','reset(','enum(','a)b')", "ENUM('set(','reset(','enum(','a)b')"],
+                [db, "set", "set('set(','reset(','enum(','a)b')", "SET('set(','reset(','enum(','a)b')"],
+                [db, "ENUM", "ENUM('enum(','set(')", "ENUM('enum(','set(')"],
+                [db, "SET", "SET('enum(','set(')", "SET('enum(','set(')"],
+                [db, "enum", "enum('a','x')", "ENUM('a','x')"],
+                [db, "set", "set('a','x')", "SET('a','x')"]
+            ]
+        }
+    }
+
+    def "resolve #typeName lookup database on #database.shortName with catalog=#catalog and schema=#schema"() {
+        given:
+        database.defaultCatalogName = "default_catalog"
+        def executor = Mock(Executor)
+        def executors = Scope.currentScope.getSingleton(ExecutorService)
+        executors.setExecutor("jdbc", database, executor)
+        def column = new Column(Table, catalog, schema, "table", "col")
+
+        when:
+        def type = columnSnapshotGenerator.readDataType(new CachedRow([TYPE_NAME: typeName]), column, database)
+
+        then:
+        1 * executor.queryForObject({ RawParameterizedSqlStatement query ->
+            query.parameters == [expectedCatalog, "table", "col"]
+        }, String) >> "${typeName}('a)b','set(')".toString()
+        type.typeName == "${typeName.toUpperCase()}('a)b','set(')"
+
+        cleanup:
+        executors.clearExecutor("jdbc", database)
+
+        where:
+        [database, typeName, catalog, schema, expectedCatalog] << [new MySQLDatabase(), new MariaDBDatabase()].collectMany { db ->
+            ["enum", "set"].collectMany { name ->
+                [[db, name, "archive", null, "archive"],
+                 [db, name, null, "archive", "archive"],
+                 [db, name, null, null, "default_catalog"],
+                 [db, name, "archive", "other_database", "archive"]]
+            }
+        }
     }
 
     @Unroll

@@ -62,8 +62,8 @@ public class DropNotNullConstraintChange extends AbstractChange {
         return columnName;
     }
 
-    @DatabaseChangeProperty(description = "Current data type of the column",
-        requiredForDatabase = {"informix", "mariadb", "mssql", "mysql"},
+    @DatabaseChangeProperty(description = "Current data type of the column. If omitted, it is read from the database " +
+            "when required. Specify explicitly for offline SQL generation or when the column does not yet exist.",
         supportsDatabase = ALL)
     public String getColumnDataType() {
         return columnDataType;
