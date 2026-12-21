@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2889d-a505-7eaa-8d7d-5cee49de8e13",
-  "CreatedAt": "2026-12-18T10:06:02.50196239Z",
+  "ReportID": "01a29810-adab-7908-b5f5-113208def790",
+  "CreatedAt": "2026-12-21T10:05:59.595593094Z",
   "ArtifactID": "sha256:42082846d9744a0d6f1eeb44e905dc861e3ba982902c278dbb65c2c12928bb38",
   "ArtifactName": "liquibase/liquibase:5.0.5",
   "ArtifactType": "container_image",
@@ -10622,6 +10622,7 @@
           ],
           "VendorSeverity": {
             "amazon": 3,
+            "oracle-oval": 3,
             "redhat": 3,
             "ubuntu": 3
           },
@@ -10634,17 +10635,20 @@
           "References": [
             "http://www.openwall.com/lists/oss-security/2026/12/15/1",
             "https://access.redhat.com/errata/RHSA-2026:117530",
+            "https://access.redhat.com/errata/RHSA-2026:118837",
             "https://access.redhat.com/security/cve/CVE-2026-150246",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2596984",
             "https://github.com/Hexxit6/lpe-prefix-symlink",
             "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
+            "https://linux.oracle.com/cve/CVE-2026-150246.html",
+            "https://linux.oracle.com/errata/ELSA-2026-118837.html",
             "https://lists.debian.org/debian-lts-announce/2026/12/msg00033.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-150246",
             "https://ubuntu.com/security/notices/USN-9867-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-150246"
           ],
           "PublishedDate": "2026-12-15T18:17:58.823Z",
-          "LastModifiedDate": "2026-12-18T04:18:18.493Z"
+          "LastModifiedDate": "2026-12-18T19:17:54.74Z"
         },
         {
           "VulnerabilityID": "CVE-2026-150246",
@@ -10677,6 +10681,7 @@
           ],
           "VendorSeverity": {
             "amazon": 3,
+            "oracle-oval": 3,
             "redhat": 3,
             "ubuntu": 3
           },
@@ -10689,17 +10694,20 @@
           "References": [
             "http://www.openwall.com/lists/oss-security/2026/12/15/1",
             "https://access.redhat.com/errata/RHSA-2026:117530",
+            "https://access.redhat.com/errata/RHSA-2026:118837",
             "https://access.redhat.com/security/cve/CVE-2026-150246",
             "https://bugzilla.redhat.com/show_bug.cgi?id=2596984",
             "https://github.com/Hexxit6/lpe-prefix-symlink",
             "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
+            "https://linux.oracle.com/cve/CVE-2026-150246.html",
+            "https://linux.oracle.com/errata/ELSA-2026-118837.html",
             "https://lists.debian.org/debian-lts-announce/2026/12/msg00033.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-150246",
             "https://ubuntu.com/security/notices/USN-9867-1",
             "https://www.cve.org/CVERecord?id=CVE-2026-150246"
           ],
           "PublishedDate": "2026-12-15T18:17:58.823Z",
-          "LastModifiedDate": "2026-12-18T04:18:18.493Z"
+          "LastModifiedDate": "2026-12-18T19:17:54.74Z"
         }
       ]
     },
@@ -10972,7 +10980,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-97044"
           ],
           "PublishedDate": "2026-12-10T22:21:08.41Z",
-          "LastModifiedDate": "2026-12-15T19:19:46.767Z"
+          "LastModifiedDate": "2026-12-18T23:23:48.647Z"
         },
         {
           "VulnerabilityID": "CVE-2026-97047",
@@ -11024,7 +11032,7 @@
             "https://pkg.go.dev/vuln/GO-2026-7052"
           ],
           "PublishedDate": "2026-12-10T22:21:08.54Z",
-          "LastModifiedDate": "2026-12-15T19:19:47.487Z"
+          "LastModifiedDate": "2026-12-18T23:23:48.647Z"
         },
         {
           "VulnerabilityID": "CVE-2026-97048",
@@ -11070,7 +11078,7 @@
             "https://pkg.go.dev/vuln/GO-2026-7037"
           ],
           "PublishedDate": "2026-12-10T22:21:08.653Z",
-          "LastModifiedDate": "2026-12-15T19:19:48.137Z"
+          "LastModifiedDate": "2026-12-18T23:23:48.647Z"
         },
         {
           "VulnerabilityID": "CVE-2026-97049",
@@ -11116,7 +11124,7 @@
             "https://pkg.go.dev/vuln/GO-2026-7039"
           ],
           "PublishedDate": "2026-12-10T22:21:08.75Z",
-          "LastModifiedDate": "2026-12-16T16:20:00.517Z"
+          "LastModifiedDate": "2026-12-18T23:23:48.647Z"
         },
         {
           "VulnerabilityID": "CVE-2026-97053",
@@ -11164,7 +11172,7 @@
             "https://pkg.go.dev/vuln/GO-2026-7049"
           ],
           "PublishedDate": "2026-12-10T22:21:08.98Z",
-          "LastModifiedDate": "2026-12-15T19:19:49.403Z"
+          "LastModifiedDate": "2026-12-18T23:23:48.647Z"
         }
       ]
     }
