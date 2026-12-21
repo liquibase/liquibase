@@ -1000,8 +1000,21 @@ public class StringUtil {
         }
         boolean startOfNewLine = false;
         int idxOfDoubleDash = -1;
-        for (int i = 0; i < sqlString.trim().length() - 1; i++) {
+        // only trailing whitespace is ignored; trimming both ends would shorten the scanned range
+        // by the amount of leading whitespace and miss comments at the very end of the string
+        int scanEnd = trimRight(sqlString).length() - 1;
+        // quote character of the string literal or quoted identifier we are in, 0 when outside;
+        // a '--' inside one is content, not a comment
+        char openQuote = 0;
+        for (int i = 0; i < scanEnd; i++) {
             char c = sqlString.charAt(i);
+            if (openQuote != 0) {
+                // a doubled quote closes and reopens the literal, which keeps it open
+                if (c == openQuote) {
+                    openQuote = 0;
+                }
+                continue;
+            }
             // we have not found the start of the line comment yet
             if (c == '-') {
                 // check the next one
@@ -1011,6 +1024,22 @@ public class StringUtil {
                         idxOfDoubleDash = i;
                     }
                     startOfNewLine = false;
+                }
+            } else if (c == '/' && sqlString.charAt(i + 1) == '*' && idxOfDoubleDash < 0) {
+                // skip a block comment, so that a quote inside it does not start a literal
+                int blockEnd = sqlString.indexOf("*/", i + 2);
+                if (blockEnd < 0) {
+                    break;
+                }
+                i = blockEnd + 1;
+                if (startOfNewLine) {
+                    idxOfDoubleDash = -1;
+                }
+            } else if ((c == '\'' || c == '"') && idxOfDoubleDash < 0) {
+                // a quote inside a line comment does not start a literal
+                openQuote = c;
+                if (startOfNewLine) {
+                    idxOfDoubleDash = -1;
                 }
             } else if (!Character.isWhitespace(c)) {
                 if (startOfNewLine) {

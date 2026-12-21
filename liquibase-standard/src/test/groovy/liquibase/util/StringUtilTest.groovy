@@ -663,6 +663,18 @@ class StringUtilTest extends Specification {
         "select * from -- a comment here" | "-- a comment here"
         "select * from -- a comment here\n--" | "--"
         "select * from -- a comment here\n--foobar\n--" | "--"
+        "    select * from x -- c"        | "-- c"
+        "\n\n    select * from x\n    --" | "--"
+        "select * from x -- c\n\n"       | "-- c\n\n"
+        "SET x = '--';"                  | null
+        "          SET x = '--';"        | null
+        "SET x = 'it''s -- not';"        | null
+        "SET x = \"a--b\";"              | null
+        "SET x = '--'; -- c"             | "-- c"
+        "    SET x = '--'; -- c"         | "-- c"
+        "SET x = 'a\n--b';"              | null
+        "SET x = 1; -- it's\n-- c"       | "-- c"
+        "/* it's */ SET x = 1; -- c"     | "-- c"
     }
 
     @Unroll
@@ -678,6 +690,10 @@ class StringUtilTest extends Specification {
         "select * from -- a comment here"      | "select * from"
         "select * from /* a comment here */ x" | "select * from /* a comment here */ x"
         "select * from /* a comment here */"   | "select * from"
+        "\n    select * from x\n    -- end"   | "\n    select * from x"
+        "SET x = '--';"                        | "SET x = '--';"
+        "          SET x = '--';"              | "          SET x = '--';"
+        "    SET x = '--'; -- end"             | "    SET x = '--';"
 
     }
 
