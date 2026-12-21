@@ -24,9 +24,9 @@ RUN wget -q -O liquibase-${LIQUIBASE_VERSION}.tar.gz "https://package.liquibase.
     ln -s /liquibase/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh && \
     liquibase --version
 
-ARG LPM_VERSION=0.3.9
-ARG LPM_SHA256=591db15311bf3c906e2d7dd5eb4404b1c4651d7c96213bc77e891dd9e8501ecb
-ARG LPM_SHA256_ARM=8769c898023568e48b3404599497bbe4e400ffb0ea2ae2cb89489fc08511bae5
+ARG LPM_VERSION=0.3.10
+ARG LPM_SHA256=a8ea13a48d8c9f8654223e11ae4bbfd2b524d8a0e998226e834ed46c074bf29d
+ARG LPM_SHA256_ARM=5a06deaa8883a9bff14b62d1dd0b08875d1d65c2e5892aae8e8f1f6688dd2c93
 
 # Add metadata labels
 LABEL org.opencontainers.image.description="Liquibase Container Image"
