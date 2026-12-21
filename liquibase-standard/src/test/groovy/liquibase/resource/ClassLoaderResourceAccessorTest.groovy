@@ -5,6 +5,8 @@ import liquibase.util.StreamUtil
 import spock.lang.Specification
 import spock.lang.Unroll
 
+import java.nio.file.ClosedFileSystemException
+
 class ClassLoaderResourceAccessorTest extends Specification {
 
     def testResourceAccessor = new ClassLoaderResourceAccessor(new URLClassLoader(
@@ -119,5 +121,21 @@ class ClassLoaderResourceAccessorTest extends Specification {
                         ]
                 ]
         ]
+    }
+
+    def "resources found by search stay readable until the accessor is closed"() {
+        given:
+        def resources = testResourceAccessor.search("com/example/jar", true)
+
+        expect:
+        resources*.getPath().contains("com/example/jar/file-in-jar.txt")
+        resources.every { StreamUtil.readStreamAsString(it.openInputStream()) != null }
+
+        when:
+        testResourceAccessor.close()
+        resources.find { it.getPath() == "com/example/jar/file-in-jar.txt" }.openInputStream()
+
+        then:
+        thrown(ClosedFileSystemException)
     }
 }

@@ -1,6 +1,10 @@
 package liquibase.resource
 
 import spock.lang.Specification
+
+import java.nio.file.ClosedFileSystemException
+import java.nio.file.FileSystemNotFoundException
+import java.nio.file.FileSystems
 import spock.lang.Unroll
 
 class ZipResourceAccessorTest extends Specification {
@@ -67,6 +71,26 @@ class ZipResourceAccessorTest extends Specification {
                                                 "com/example/everywhere/other-file-everywhere.txt",
                                                 "com/example/everywhere/file-everywhere.txt",
         ]
+    }
+
+    def "close closes the filesystem it opened, which no one else can find"() {
+        given:
+        def jar = new File(this.getClass().getClassLoader().getResource("simple-files.jar").toURI())
+        def accessor = new ZipResourceAccessor(jar)
+        def resource = accessor.get("file-in-jar-root.txt")
+
+        when:
+        FileSystems.getFileSystem(URI.create("jar:" + jar.toURI()))
+
+        then:
+        thrown(FileSystemNotFoundException)
+
+        when:
+        accessor.close()
+        resource.openInputStream()
+
+        then:
+        thrown(ClosedFileSystemException)
     }
 
     def describeLocations() {
