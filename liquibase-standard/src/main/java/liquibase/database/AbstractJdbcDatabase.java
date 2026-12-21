@@ -1148,6 +1148,13 @@ public abstract class AbstractJdbcDatabase implements Database {
     public void close() throws DatabaseException {
         boolean tryingToSetAutoCommit = false;
         Scope.getCurrentScope().getSingleton(ExecutorService.class).clearExecutor("jdbc", this);
+        // Release this database's history service while the connection is still open: the connection's
+        // hashCode, and so this database's, changes once it is closed.
+        try {
+            Scope.getCurrentScope().getSingleton(ChangeLogHistoryServiceFactory.class).removeDatabase(this);
+        } catch (final RuntimeException e) {
+            Scope.getCurrentScope().getLog(getClass()).warning("Failed to release the changelog history service: " + e.getMessage(), e);
+        }
         try (final DatabaseConnection localConnection = getConnection()) {
             if (localConnection != null && previousAutoCommit != null) {
                 tryingToSetAutoCommit = true;
