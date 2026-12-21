@@ -6,7 +6,10 @@ import liquibase.changelog.ChangeSet;
 import liquibase.changelog.DatabaseChangeLog;
 import liquibase.changelog.visitor.ChangeExecListener;
 import liquibase.database.Database;
+import liquibase.database.core.DatabaseUtils;
+import liquibase.database.core.PostgresDatabase;
 import liquibase.exception.*;
+import liquibase.executor.Executor;
 import liquibase.executor.ExecutorService;
 import liquibase.precondition.AbstractPrecondition;
 import liquibase.statement.core.RawParameterizedSqlStatement;
@@ -69,7 +72,14 @@ public class SqlPrecondition extends AbstractPrecondition {
                     changeLog, this);
         }
         try {
-            Object oResult = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database).queryForObject(new RawParameterizedSqlStatement(getSql().replaceFirst(";$","")), String.class);
+            Executor executor = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database);
+            if (database instanceof PostgresDatabase && executor.updatesDatabase()) {
+                // SET LOCAL SEARCH_PATH expires at transaction boundaries, which can occur
+                // before either changelog-level or changeset-level preconditions are checked.
+                // Skip SQL-output executors to avoid emitting spurious SET SEARCH_PATH statements.
+                DatabaseUtils.initializeDatabase(database.getDefaultCatalogName(), database.getDefaultSchemaName(), database);
+            }
+            Object oResult = executor.queryForObject(new RawParameterizedSqlStatement(getSql().replaceFirst(";$","")), String.class);
             if (oResult == null) {
                 throw new PreconditionFailedException("No rows returned from SQL Precondition", changeLog, this);
             }
