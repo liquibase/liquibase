@@ -11,8 +11,13 @@ import liquibase.statement.core.RawParameterizedSqlStatement;
 import liquibase.structure.core.Schema;
 import liquibase.util.StringUtil;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+
+import java.sql.SQLException;
 
 public class DatabaseUtils {
+    private static final int H2_SCHEMA_NOT_FOUND_ERROR_CODE = 90079;
+
     /**
      * Executes RawParameterizedSqlStatement particular to each database engine to set the default schema for the given Database
      *
@@ -37,6 +42,18 @@ public class DatabaseUtils {
                 }
                 executor.execute(
                         new RawParameterizedSqlStatement(String.format("ALTER SESSION SET CURRENT_SCHEMA=%s", database.escapeObjectName(schema, Schema.class))));
+            } else if (database instanceof H2Database && defaultSchemaName != null) {
+                try {
+                    // Let H2 resolve the identifier according to its case-folding settings.
+                    executor.execute(new RawParameterizedSqlStatement(String.format("SET SCHEMA %s",
+                            database.escapeObjectName(defaultSchemaName, Schema.class))));
+                } catch (DatabaseException e) {
+                    // A changelog may create the default schema, so leave the connection schema unchanged if it is absent.
+                    Throwable cause = ExceptionUtils.getRootCause(e);
+                    if (!(cause instanceof SQLException) || ((SQLException) cause).getErrorCode() != H2_SCHEMA_NOT_FOUND_ERROR_CODE) {
+                        throw e;
+                    }
+                }
             } else if (database instanceof PostgresDatabase pgDataBase && defaultSchemaName != null) {
                 String searchPath = executor.queryForObject(new RawParameterizedSqlStatement("SHOW SEARCH_PATH"), String.class);
 
