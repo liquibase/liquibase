@@ -44,13 +44,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
 
     @Override
     public synchronized void close() throws Exception {
-        for (ResourceAccessor resourceAccessor : rootResourceAccessors.values()) {
-            try {
-                resourceAccessor.close();
-            } catch (Exception e) {
-                Scope.getCurrentScope().getLog(getClass()).fine("Error closing " + resourceAccessor.getClass().getName() + ": " + e.getMessage(), e);
-            }
-        }
+        new CompositeResourceAccessor(rootResourceAccessors.values()).close();
         rootResourceAccessors.clear();
         if (additionalResourceAccessors != null) {
             additionalResourceAccessors.close();
@@ -115,8 +109,6 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
         init();
 
         final LinkedHashSet<Resource> returnList = new LinkedHashSet<>();
-        PathHandlerFactory pathHandlerFactory = Scope.getCurrentScope().getSingleton(PathHandlerFactory.class);
-
         final Enumeration<URL> resources;
         try {
             resources = classLoader.getResources(path);
@@ -131,7 +123,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
             urlExternalForm = urlExternalForm.replaceFirst(Pattern.quote(path) + "/?$", "");
 
             try {
-                returnList.addAll(getRootResourceAccessor(pathHandlerFactory, urlExternalForm).search(path, searchOptions));
+                returnList.addAll(getRootResourceAccessor(urlExternalForm).search(path, searchOptions));
             } catch (Exception e) {
                 throw new IOException(e.getMessage(), e);
             }
@@ -143,13 +135,10 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
         return new ArrayList<>(returnList);
     }
 
-    /**
-     * The accessor for the root at {@code rootUrl}, opened on first use and kept until {@link #close()}.
-     */
-    private synchronized ResourceAccessor getRootResourceAccessor(PathHandlerFactory pathHandlerFactory, String rootUrl) throws IOException {
+    private synchronized ResourceAccessor getRootResourceAccessor(String rootUrl) throws IOException {
         ResourceAccessor resourceAccessor = rootResourceAccessors.get(rootUrl);
         if (resourceAccessor == null) {
-            resourceAccessor = pathHandlerFactory.getResourceAccessor(rootUrl);
+            resourceAccessor = Scope.getCurrentScope().getSingleton(PathHandlerFactory.class).getResourceAccessor(rootUrl);
             rootResourceAccessors.put(rootUrl, resourceAccessor);
         }
         return resourceAccessor;

@@ -85,7 +85,6 @@ public class ZipResourceAccessor extends AbstractPathResourceAccessor {
                 Scope.getCurrentScope().getLog(getClass()).fine("Error closing " + openedFileSystems.get(i) + ": " + e.getMessage(), e);
             }
         }
-        openedFileSystems.clear();
     }
 
     @Override

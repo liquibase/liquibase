@@ -80,8 +80,7 @@ class ZipResourceAccessorTest extends Specification {
     def "close closes the filesystem it opened, which no one else can find"() {
         given:
         def jar = new File(this.getClass().getClassLoader().getResource("simple-files.jar").toURI())
-        def accessor = new ZipResourceAccessor(jar)
-        def resource = accessor.get("file-in-jar-root.txt")
+        def resource = simpleTestAccessor.get("file-in-jar-root.txt")
 
         when:
         FileSystems.getFileSystem(URI.create("jar:" + jar.toURI()))
@@ -90,14 +89,11 @@ class ZipResourceAccessorTest extends Specification {
         thrown(FileSystemNotFoundException)
 
         when:
-        accessor.close()
+        simpleTestAccessor.close()
         resource.openInputStream()
 
         then:
         thrown(ClosedFileSystemException)
-
-        cleanup:
-        accessor?.close()
     }
 
     def describeLocations() {

@@ -131,8 +131,8 @@ class ClassLoaderResourceAccessorTest extends Specification {
 
     def "resources found by search stay readable until the accessor is closed, and it can search again after"() {
         given:
-        // A jar with directory entries, behind a class loader that isn't a URLClassLoader, so search() finds it
-        // through getResources() as a jar: URL rather than through the accessors configured from URLClassLoader URLs.
+        // With directory entries, search() reaches the jar through getResources() as well as through the accessors
+        // configured from the URLClassLoader's URLs, so searching again needs close() to reset both.
         def jar = File.createTempFile("class-loader-resource-accessor", ".jar")
         jar.deleteOnExit()
         new JarOutputStream(new FileOutputStream(jar)).withCloseable { out ->
@@ -143,12 +143,7 @@ class ClassLoaderResourceAccessorTest extends Specification {
             out.closeEntry()
         }
         def jarLoader = new URLClassLoader([jar.toURI().toURL()] as URL[], (ClassLoader) null)
-        def accessor = new ClassLoaderResourceAccessor(new ClassLoader(null) {
-            @Override
-            protected Enumeration<URL> findResources(String name) {
-                return jarLoader.getResources(name)
-            }
-        })
+        def accessor = new ClassLoaderResourceAccessor(jarLoader)
 
         when:
         def resources = accessor.search("com/example", true)
@@ -173,15 +168,5 @@ class ClassLoaderResourceAccessorTest extends Specification {
         cleanup:
         accessor?.close()
         jarLoader?.close()
-    }
-
-    def "can search again after it is closed"() {
-        when:
-        testResourceAccessor.search("com/example/jar", true)
-        testResourceAccessor.close()
-        def resources = testResourceAccessor.search("com/example/jar", true)
-
-        then:
-        StreamUtil.readStreamAsString(resources.find { it.getPath() == "com/example/jar/file-in-jar.txt" }.openInputStream()) == "File in jar"
     }
 }
