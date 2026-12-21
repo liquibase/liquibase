@@ -305,6 +305,60 @@ public class ChangeLogHistoryServiceFactoryTest {
                 .contains("Failed to release the changelog history service: reset failed");
     }
 
+    /**
+     * A JdbcConnection's hashCode changes once its underlying connection is closed, which is what happens
+     * when the caller closes it first or the driver reports it closed (e.g. after an H2 SHUTDOWN). The
+     * entry can then no longer be found by key, but must still be released.
+     */
+    @Test
+    public void removeDatabaseReleasesTheServiceOfAnAlreadyClosedConnection() throws Exception {
+        PostgresDatabase liveDatabase = new PostgresDatabase();
+        RecordingChangeLogHistoryService liveService = new RecordingChangeLogHistoryService();
+        liveService.setDatabase(liveDatabase);
+        factory.registerForDatabase(liveDatabase, liveService);
+
+        Connection jdbcConnection = DriverManager.getConnection("jdbc:h2:mem:removeAfterConnectionClosed");
+        Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(jdbcConnection));
+        RecordingChangeLogHistoryService service = new RecordingChangeLogHistoryService();
+        service.setDatabase(database);
+        factory.registerForDatabase(database, service);
+        jdbcConnection.close();
+
+        factory.removeDatabase(database);
+
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == database);
+        assertThat(service.resetCount).isEqualTo(1);
+        assertThat(liveService.resetCount).isZero();
+        assertThat(factory.getChangeLogService(liveDatabase)).isSameAs(liveService);
+    }
+
+    /**
+     * Databases sharing a connection are equal, so closing the connection and releasing through the other
+     * database must find the entry bound through the first one.
+     */
+    @Test
+    public void removeDatabaseReleasesTheServiceBoundThroughADatabaseSharingTheClosedConnection() throws Exception {
+        PostgresDatabase liveDatabase = new PostgresDatabase();
+        RecordingChangeLogHistoryService liveService = new RecordingChangeLogHistoryService();
+        liveService.setDatabase(liveDatabase);
+        factory.registerForDatabase(liveDatabase, liveService);
+
+        Connection jdbcConnection = DriverManager.getConnection("jdbc:h2:mem:removeSharedAfterConnectionClosed");
+        JdbcConnection connection = new JdbcConnection(jdbcConnection);
+        Database bound = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(connection);
+        Database other = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(connection);
+        RecordingChangeLogHistoryService service = new RecordingChangeLogHistoryService();
+        service.setDatabase(bound);
+        factory.registerForDatabase(bound, service);
+        jdbcConnection.close();
+
+        factory.removeDatabase(other);
+
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == bound);
+        assertThat(service.resetCount).isEqualTo(1);
+        assertThat(factory.getChangeLogService(liveDatabase)).isSameAs(liveService);
+    }
+
     @SuppressWarnings("unchecked")
     private Set<Database> cachedDatabases() throws Exception {
         Field services = ChangeLogHistoryServiceFactory.class.getDeclaredField("services");
