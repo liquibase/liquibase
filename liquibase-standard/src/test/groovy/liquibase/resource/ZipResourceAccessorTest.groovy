@@ -95,6 +95,9 @@ class ZipResourceAccessorTest extends Specification {
 
         then:
         thrown(ClosedFileSystemException)
+
+        cleanup:
+        accessor?.close()
     }
 
     def describeLocations() {
