@@ -54,6 +54,8 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
         rootResourceAccessors.clear();
         if (additionalResourceAccessors != null) {
             additionalResourceAccessors.close();
+            // Rebuilt by init() if this accessor is used again.
+            additionalResourceAccessors = null;
         }
     }
 
