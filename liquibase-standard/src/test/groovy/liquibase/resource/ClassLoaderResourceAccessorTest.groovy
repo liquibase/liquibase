@@ -21,6 +21,10 @@ class ClassLoaderResourceAccessorTest extends Specification {
             )
     ))
 
+    def cleanup() {
+        testResourceAccessor.close()
+    }
+
     @Unroll
     def "getAll, checking content: #path"() {
         given:

@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.net.*;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -26,7 +25,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
      * Accessors for the roots that {@link #search(String, SearchOptions)} found, kept open because the resources it
      * returns are read through them. {@link #close()} closes them.
      */
-    private final Map<String, ResourceAccessor> rootResourceAccessors = new ConcurrentHashMap<>();
+    private final Map<String, ResourceAccessor> rootResourceAccessors = new HashMap<>();
 
     public ClassLoaderResourceAccessor() {
         this(Thread.currentThread().getContextClassLoader());
@@ -44,33 +43,17 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     }
 
     @Override
-    public void close() throws Exception {
-        Exception failure = null;
+    public synchronized void close() throws Exception {
         for (ResourceAccessor resourceAccessor : rootResourceAccessors.values()) {
             try {
                 resourceAccessor.close();
             } catch (Exception e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
+                Scope.getCurrentScope().getLog(getClass()).fine("Error closing " + resourceAccessor.getClass().getName() + ": " + e.getMessage(), e);
             }
         }
         rootResourceAccessors.clear();
         if (additionalResourceAccessors != null) {
-            try {
-                additionalResourceAccessors.close();
-            } catch (Exception e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
+            additionalResourceAccessors.close();
         }
     }
 
@@ -147,8 +130,6 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
 
             try {
                 returnList.addAll(getRootResourceAccessor(pathHandlerFactory, urlExternalForm).search(path, searchOptions));
-            } catch (IOException e) {
-                throw e;
             } catch (Exception e) {
                 throw new IOException(e.getMessage(), e);
             }
@@ -163,22 +144,13 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     /**
      * The accessor for the root at {@code rootUrl}, opened on first use and kept until {@link #close()}.
      */
-    private ResourceAccessor getRootResourceAccessor(PathHandlerFactory pathHandlerFactory, String rootUrl) throws IOException {
+    private synchronized ResourceAccessor getRootResourceAccessor(PathHandlerFactory pathHandlerFactory, String rootUrl) throws IOException {
         ResourceAccessor resourceAccessor = rootResourceAccessors.get(rootUrl);
-        if (resourceAccessor != null) {
-            return resourceAccessor;
+        if (resourceAccessor == null) {
+            resourceAccessor = pathHandlerFactory.getResourceAccessor(rootUrl);
+            rootResourceAccessors.put(rootUrl, resourceAccessor);
         }
-        ResourceAccessor opened = pathHandlerFactory.getResourceAccessor(rootUrl);
-        ResourceAccessor existing = rootResourceAccessors.putIfAbsent(rootUrl, opened);
-        if (existing == null) {
-            return opened;
-        }
-        try {
-            opened.close();
-        } catch (Exception e) {
-            Scope.getCurrentScope().getLog(getClass()).fine("Cannot close duplicate resource accessor for " + rootUrl, e);
-        }
-        return existing;
+        return resourceAccessor;
     }
 
     @Override

@@ -48,9 +48,9 @@ public class ZipResourceAccessor extends AbstractPathResourceAccessor {
         }
 
         try {
-            // Open a filesystem of our own with the Path overload. Unlike FileSystems.newFileSystem(URI, ...), it isn't
-            // registered with the zip provider, so nothing else can find it and close() can close it. A registered one
-            // stays reachable from the provider, with the index of every entry in the archive, until someone closes it.
+            // Unlike FileSystems.newFileSystem(URI, ...), the Path overload doesn't register the filesystem with the zip
+            // provider, which would keep it and its index of every entry in the archive reachable until someone closed it.
+            // Nothing else can find this one, so close() can close it.
             this.fileSystem = FileSystems.newFileSystem(file, Scope.getCurrentScope().getClassLoader());
             openedFileSystems.add(this.fileSystem);
 
@@ -64,34 +64,28 @@ public class ZipResourceAccessor extends AbstractPathResourceAccessor {
                 openedFileSystems.add(this.fileSystem);
             }
         } catch (Throwable e) {
-            try {
-                close();
-            } catch (Exception closeException) {
-                e.addSuppressed(closeException);
-            }
+            closeFileSystems();
             throw new IllegalArgumentException(e.getMessage(), e);
         }
     }
 
+    /**
+     * Closes the filesystems this accessor opened. Resources found through it can't be read afterwards.
+     */
     @Override
     public void close() throws Exception {
-        // Resources found through this accessor can't be read once it is closed.
-        Exception failure = null;
+        closeFileSystems();
+    }
+
+    private void closeFileSystems() {
         for (int i = openedFileSystems.size() - 1; i >= 0; i--) {
             try {
                 openedFileSystems.get(i).close();
             } catch (Exception e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
+                Scope.getCurrentScope().getLog(getClass()).fine("Error closing " + openedFileSystems.get(i) + ": " + e.getMessage(), e);
             }
         }
         openedFileSystems.clear();
-        if (failure != null) {
-            throw failure;
-        }
     }
 
     @Override

@@ -16,6 +16,10 @@ class ZipResourceAccessorTest extends Specification {
 
     }
 
+    def cleanup() {
+        simpleTestAccessor.close()
+    }
+
     @Unroll
     def "Cannot construct invalid values IllegalArgumentException"() {
         when:
