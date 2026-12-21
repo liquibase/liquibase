@@ -1,10 +1,13 @@
 package liquibase.resource
 
+import liquibase.util.StreamUtil
 import spock.lang.Specification
 
 import java.nio.file.ClosedFileSystemException
 import java.nio.file.FileSystemNotFoundException
 import java.nio.file.FileSystems
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import spock.lang.Unroll
 
 class ZipResourceAccessorTest extends Specification {
@@ -94,6 +97,34 @@ class ZipResourceAccessorTest extends Specification {
 
         then:
         thrown(ClosedFileSystemException)
+    }
+
+    def "close also closes the filesystems of embedded jars"() {
+        given:
+        def inner = new ByteArrayOutputStream()
+        new JarOutputStream(inner).withCloseable { out ->
+            out.putNextEntry(new JarEntry("inner.txt"))
+            out.write("Inner".bytes)
+            out.closeEntry()
+        }
+        def outer = File.createTempFile("zip-resource-accessor", ".jar")
+        outer.deleteOnExit()
+        new JarOutputStream(new FileOutputStream(outer)).withCloseable { out ->
+            out.putNextEntry(new JarEntry("lib/inner.jar"))
+            out.write(inner.toByteArray())
+            out.closeEntry()
+        }
+        def accessor = new ZipResourceAccessor(outer.toPath(), ["/lib/inner.jar"] as String[])
+
+        expect:
+        StreamUtil.readStreamAsString(accessor.get("inner.txt").openInputStream()) == "Inner"
+
+        when:
+        accessor.close()
+
+        then:
+        accessor.openedFileSystems.size() == 2
+        accessor.openedFileSystems.every { !it.isOpen() }
     }
 
     def describeLocations() {
