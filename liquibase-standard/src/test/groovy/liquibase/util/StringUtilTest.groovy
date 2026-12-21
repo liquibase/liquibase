@@ -663,6 +663,9 @@ class StringUtilTest extends Specification {
         "select * from -- a comment here" | "-- a comment here"
         "select * from -- a comment here\n--" | "--"
         "select * from -- a comment here\n--foobar\n--" | "--"
+        "    select * from x -- c"        | "-- c"
+        "\n\n    select * from x\n    --" | "--"
+        "select * from x -- c\n\n"       | "-- c\n\n"
     }
 
     @Unroll
@@ -678,6 +681,7 @@ class StringUtilTest extends Specification {
         "select * from -- a comment here"      | "select * from"
         "select * from /* a comment here */ x" | "select * from /* a comment here */ x"
         "select * from /* a comment here */"   | "select * from"
+        "\n    select * from x\n    -- end"   | "\n    select * from x"
 
     }
 

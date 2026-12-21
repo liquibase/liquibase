@@ -1000,7 +1000,10 @@ public class StringUtil {
         }
         boolean startOfNewLine = false;
         int idxOfDoubleDash = -1;
-        for (int i = 0; i < sqlString.trim().length() - 1; i++) {
+        // only trailing whitespace is ignored; trimming both ends would shorten the scanned range
+        // by the amount of leading whitespace and miss comments at the very end of the string
+        int scanEnd = trimRight(sqlString).length() - 1;
+        for (int i = 0; i < scanEnd; i++) {
             char c = sqlString.charAt(i);
             // we have not found the start of the line comment yet
             if (c == '-') {
