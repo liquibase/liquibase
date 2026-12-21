@@ -1,6 +1,11 @@
 package liquibase.util
 
+import liquibase.Scope
 import liquibase.change.core.CreateTableChange
+import liquibase.database.core.MSSQLDatabase
+import liquibase.database.core.MySQLDatabase
+import liquibase.database.core.OracleDatabase
+import liquibase.database.core.PostgresDatabase
 import org.hamcrest.Matchers
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -87,6 +92,67 @@ class StringUtilTest extends Specification {
         "nq"        | "slash"       | "\n/\n"   | "\n/"
         "q"         | "semicolon"   | ";\n"     | ";"
         "nq"        | "semicolon"   | ";\n"     | ";"
+    }
+
+    @Unroll
+    def "processMultiLineSQL treats backslash-quote as string close for #database.class.simpleName"() {
+        given: "a string literal ending in a backslash, as reported in issue #5854"
+        String sql = "insert into MY_TABLE(MY_COLUMN) values('\\\\D:\\');insert into MY_TABLE(MY_COLUMN) values('D:\\');"
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, database, {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then: "the backslash is an ordinary character, so the quote closes each literal and the statements split"
+        statements == ["insert into MY_TABLE(MY_COLUMN) values('\\\\D:\\')",
+                       "insert into MY_TABLE(MY_COLUMN) values('D:\\')"]
+
+        where:
+        database << [new OracleDatabase(), new MSSQLDatabase(), new PostgresDatabase()]
+    }
+
+    def "processMultiLineSQL treats backslash-quote as an escaped quote for MySQL"() {
+        given:
+        String sql = "SELECT 'a\\'b;\\nc'; SELECT 2;"
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, new MySQLDatabase(), {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then: "the escaped quote does not close the literal, so the inner semicolon does not split"
+        statements == ["SELECT 'a\\'b;\\nc'", "SELECT 2"]
+    }
+
+    def "processMultiLineSQL treats backslash-quote as an escaped quote in a Postgres E string"() {
+        given:
+        String sql = "SELECT E'a\\'b;\\nc'; SELECT 2;"
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, new PostgresDatabase(), {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then:
+        statements == ["SELECT E'a\\'b;\\nc'", "SELECT 2"]
+    }
+
+    def "processMultiLineSQL does not let a Postgres E string swallow the following statement"() {
+        given: "an E string whose escaped quote is followed by a closing quote, then a statement containing a semicolon in a literal"
+        String sql = "SELECT E'a\\''; SELECT 'b;c';"
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, new PostgresDatabase(), {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then: "the E string ends at its closing quote, so both statements stay intact"
+        statements == ["SELECT E'a\\''", "SELECT 'b;c'"]
     }
 
     @Unroll

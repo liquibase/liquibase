@@ -79,4 +79,29 @@ class SimpleSqlGrammarTest extends Specification {
         "SELECT \"a\\\"b;\nc\\\"d\";"                          | ["SELECT", " ", "\"a\\\"b;\nc\\\"d\"", ";"]
         "INSERT INTO t VALUES ('<div class=\\'test\\'>;\ndata</div>');" | ["INSERT", " ", "INTO", " ", "t", " ", "VALUES", " ", "(", "'<div class=\\'test\\'>;\ndata</div>'", ")", ";"]
     }
+
+    @Unroll
+    def "no-backslash-escapes state tokenizes #input"() {
+        when:
+        def tokenManager = new SimpleSqlGrammarTokenManager(new SimpleCharStream(new StringReader(input)))
+        tokenManager.SwitchTo(SimpleSqlGrammarConstants.NO_BACKSLASH_ESCAPES)
+        def grammar = new SimpleSqlGrammar(tokenManager)
+
+        def tokens = new ArrayList<String>()
+        Token token
+        while ((token = grammar.getNextToken()).kind != SimpleSqlGrammarConstants.EOF) {
+            tokens.add(token.toString())
+        }
+
+        then:
+        tokens == expected
+
+        where:
+        input                                                                 | expected
+        "insert into t values('\\\\D:\\');insert into t values('D:\\');" | ["insert", " ", "into", " ", "t", " ", "values", "(", "'\\\\D:\\'", ")", ";", "insert", " ", "into", " ", "t", " ", "values", "(", "'D:\\'", ")", ";"]
+        "select 'it''s; ok';"                                                | ["select", " ", "'it''s; ok'", ";"]
+        "select E'a\\'b;c';"                                                 | ["select", " ", "E'a\\'b;c'", ";"]
+        'select "foo\\"; select 2'                                           | ["select", " ", '"foo\\"', ";", " ", "select", " ", "2"]
+        "invalid ' sql"                                                      | ["invalid", " ", "'", " ", "sql"]
+    }
 }
