@@ -36,7 +36,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     }
 
     @Override
-    public List<String> describeLocations() {
+    public synchronized List<String> describeLocations() {
         init();
 
         return additionalResourceAccessors.describeLocations();
@@ -105,7 +105,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     }
 
     @Override
-    public List<Resource> search(String path, SearchOptions searchOptions) throws IOException {
+    public synchronized List<Resource> search(String path, SearchOptions searchOptions) throws IOException {
         init();
 
         final LinkedHashSet<Resource> returnList = new LinkedHashSet<>();
@@ -135,7 +135,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
         return new ArrayList<>(returnList);
     }
 
-    private synchronized ResourceAccessor getRootResourceAccessor(String rootUrl) throws IOException {
+    private ResourceAccessor getRootResourceAccessor(String rootUrl) throws IOException {
         ResourceAccessor resourceAccessor = rootResourceAccessors.get(rootUrl);
         if (resourceAccessor == null) {
             resourceAccessor = Scope.getCurrentScope().getSingleton(PathHandlerFactory.class).getResourceAccessor(rootUrl);
