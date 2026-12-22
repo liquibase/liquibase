@@ -2,6 +2,7 @@ package liquibase.resource
 
 import spock.lang.Specification
 
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -74,6 +75,10 @@ class PathResourceTest extends Specification {
         overwriteError.message.contains("read-only")
 
         cleanup:
+        // ZipResourceAccessor.close() deliberately leaves the shared zip
+        // file system open; this archive is unique to the test, so close
+        // its file system explicitly before deleting the file.
+        FileSystems.getFileSystem(URI.create("jar:" + zip.toURI())).close()
         zip.delete()
     }
 }
