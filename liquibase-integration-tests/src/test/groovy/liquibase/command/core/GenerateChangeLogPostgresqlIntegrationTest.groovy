@@ -69,7 +69,7 @@ COMMIT;
         outputFile.exists()
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST" ("afoo", "bfoo", "foo", "fool") VALUES ('AFOO', 'BFOO', 'FOO', 'FOOL');
+INSERT INTO "public"."TEST" ("afoo", "bfoo", "foo", "fool") OVERRIDING SYSTEM VALUE VALUES ('AFOO', 'BFOO', 'FOO', 'FOOL');
 """
         )
 
@@ -104,7 +104,7 @@ COMMIT;
         outputFile.exists()
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST2" ("afoo", "bfoo", "foo", "fool") VALUES ('AFOO', 'BFOO', 'FOO', 'FOOL');
+INSERT INTO "public"."TEST2" ("afoo", "bfoo", "foo", "fool") OVERRIDING SYSTEM VALUE VALUES ('AFOO', 'BFOO', 'FOO', 'FOOL');
 """
         )
 
@@ -135,7 +135,7 @@ COMMIT;
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST" ("afoo", "bfoo", "fool") VALUES ('AFOO', 'BFOO', 'FOOL');
+INSERT INTO "public"."TEST" ("afoo", "bfoo", "fool") OVERRIDING SYSTEM VALUE VALUES ('AFOO', 'BFOO', 'FOOL');
 """
         )
 
@@ -164,7 +164,7 @@ COMMIT;
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST" ("foo", "fool") VALUES ('FOO', 'FOOL');
+INSERT INTO "public"."TEST" ("foo", "fool") OVERRIDING SYSTEM VALUE VALUES ('FOO', 'FOOL');
 """
         )
 
@@ -193,7 +193,7 @@ COMMIT;
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST" ("foo", "fool") VALUES ('FOO', 'FOOL');
+INSERT INTO "public"."TEST" ("foo", "fool") OVERRIDING SYSTEM VALUE VALUES ('FOO', 'FOOL');
 """
         )
 
@@ -223,7 +223,7 @@ COMMIT;
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST" ("FOO", "FOOL") VALUES ('FOO', 'FOOL');
+INSERT INTO "public"."TEST" ("FOO", "FOOL") OVERRIDING SYSTEM VALUE VALUES ('FOO', 'FOOL');
 """
         )
 
@@ -275,7 +275,7 @@ COMMIT;
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."TEST" ("AFOO", "BFOO", "FOO", "FOOL") VALUES ('AFOO', 'BFOO', 'FOO', 'FOOL');
+INSERT INTO "public"."TEST" ("AFOO", "BFOO", "FOO", "FOOL") OVERRIDING SYSTEM VALUE VALUES ('AFOO', 'BFOO', 'FOO', 'FOOL');
 """
         )
 
@@ -295,8 +295,8 @@ INSERT INTO "public"."TEST" ("AFOO", "BFOO", "FOO", "FOOL") VALUES ('AFOO', 'BFO
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") VALUES ('John', 'Kennedy', 'DC');
-INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") VALUES ('Jacqueline', 'Kennedy', 'DC');
+INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") OVERRIDING SYSTEM VALUE VALUES ('John', 'Kennedy', 'DC');
+INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") OVERRIDING SYSTEM VALUE VALUES ('Jacqueline', 'Kennedy', 'DC');
 """
         )
 
@@ -316,8 +316,8 @@ INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") VALUES ('Jacque
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."PERSON" ("ID") VALUES (1);
-INSERT INTO "public"."PERSON" ("ID") VALUES (2);
+INSERT INTO "public"."PERSON" ("ID") OVERRIDING SYSTEM VALUE VALUES (1);
+INSERT INTO "public"."PERSON" ("ID") OVERRIDING SYSTEM VALUE VALUES (2);
 """
         )
 
@@ -337,8 +337,8 @@ INSERT INTO "public"."PERSON" ("ID") VALUES (2);
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") VALUES ('1600 Pennsylvania Avenue', 'United States', 'NA');
-INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") VALUES ('280 Mulberry Street', 'United States', 'NA');
+INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") OVERRIDING SYSTEM VALUE VALUES ('1600 Pennsylvania Avenue', 'United States', 'NA');
+INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") OVERRIDING SYSTEM VALUE VALUES ('280 Mulberry Street', 'United States', 'NA');
 """
         )
 
@@ -360,8 +360,8 @@ INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") VALUES ('280 M
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."SECONDARY" ("ID", "ADDRESS", "COUNTRY", "REGION") VALUES (1, '1600 Pennsylvania Avenue', 'United States', 'NA');
-INSERT INTO "public"."SECONDARY" ("ID", "ADDRESS", "COUNTRY", "REGION") VALUES (2, '280 Mulberry Street', 'United States', 'NA');
+INSERT INTO "public"."SECONDARY" ("ID", "ADDRESS", "COUNTRY", "REGION") OVERRIDING SYSTEM VALUE VALUES (1, '1600 Pennsylvania Avenue', 'United States', 'NA');
+INSERT INTO "public"."SECONDARY" ("ID", "ADDRESS", "COUNTRY", "REGION") OVERRIDING SYSTEM VALUE VALUES (2, '280 Mulberry Street', 'United States', 'NA');
 """
         )
 
@@ -383,13 +383,13 @@ INSERT INTO "public"."SECONDARY" ("ID", "ADDRESS", "COUNTRY", "REGION") VALUES (
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."PERSON" ("ID") VALUES (1);
-INSERT INTO "public"."PERSON" ("ID") VALUES (2);
+INSERT INTO "public"."PERSON" ("ID") OVERRIDING SYSTEM VALUE VALUES (1);
+INSERT INTO "public"."PERSON" ("ID") OVERRIDING SYSTEM VALUE VALUES (2);
 """
         )
         contents.contains("""
-INSERT INTO "public"."SECONDARY" ("ID") VALUES (1);
-INSERT INTO "public"."SECONDARY" ("ID") VALUES (2);
+INSERT INTO "public"."SECONDARY" ("ID") OVERRIDING SYSTEM VALUE VALUES (1);
+INSERT INTO "public"."SECONDARY" ("ID") OVERRIDING SYSTEM VALUE VALUES (2);
 """
         )
 
@@ -409,13 +409,13 @@ INSERT INTO "public"."SECONDARY" ("ID") VALUES (2);
         def outputFile = new File(outputFileName)
         def contents = FileUtil.getContents(outputFile)
         contents.contains("""
-INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") VALUES ('John', 'Kennedy', 'DC');
-INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") VALUES ('Jacqueline', 'Kennedy', 'DC');
+INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") OVERRIDING SYSTEM VALUE VALUES ('John', 'Kennedy', 'DC');
+INSERT INTO "public"."PERSON" ("FIRSTNAME", "LASTNAME", "STATE") OVERRIDING SYSTEM VALUE VALUES ('Jacqueline', 'Kennedy', 'DC');
 """
         )
         contents.contains("""
-INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") VALUES ('1600 Pennsylvania Avenue', 'United States', 'NA');
-INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") VALUES ('280 Mulberry Street', 'United States', 'NA');
+INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") OVERRIDING SYSTEM VALUE VALUES ('1600 Pennsylvania Avenue', 'United States', 'NA');
+INSERT INTO "public"."SECONDARY" ("ADDRESS", "COUNTRY", "REGION") OVERRIDING SYSTEM VALUE VALUES ('280 Mulberry Street', 'United States', 'NA');
 """
         )
 

@@ -4,6 +4,7 @@ package liquibase.statement;
 import liquibase.change.ColumnConfig;
 import liquibase.changelog.ChangeSet;
 import liquibase.database.Database;
+import liquibase.database.core.PostgresDatabase;
 import liquibase.resource.ResourceAccessor;
 
 import java.util.List;
@@ -50,6 +51,9 @@ public class InsertExecutablePreparedStatement extends ExecutablePreparedStateme
         params.deleteCharAt(params.lastIndexOf(","));
         params.append(")");
         sql.append(") ");
+        if (database instanceof PostgresDatabase && ((PostgresDatabase) database).supportsOverridingSystemValue()) {
+            sql.append("OVERRIDING SYSTEM VALUE ");
+        }
         sql.append(params);
         return sql.toString();
     }

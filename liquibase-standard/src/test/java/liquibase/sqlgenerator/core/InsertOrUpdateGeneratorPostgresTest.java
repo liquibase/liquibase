@@ -28,7 +28,7 @@ public class InsertOrUpdateGeneratorPostgresTest {
 
         Sql[] sql = generator.generateSql( statement, postgresDatabase,  null);
         String theSql = sql[0].toSql();
-        assertEquals(String.format("INSERT INTO %s.%s (col3) VALUES (nextval('%s.%s'))",SCHEMA_NAME,TABLE_NAME,SCHEMA_NAME,SEQUENCE_NAME)
+        assertEquals(String.format("INSERT INTO %s.%s (col3) OVERRIDING SYSTEM VALUE VALUES (nextval('%s.%s'))",SCHEMA_NAME,TABLE_NAME,SCHEMA_NAME,SEQUENCE_NAME)
                 ,theSql);
     }
 
@@ -44,7 +44,7 @@ public class InsertOrUpdateGeneratorPostgresTest {
 
         Sql[] sql = generator.generateSql( statement, postgresDatabase,  null);
         String theSql = sql[0].toSql();
-        assertEquals(String.format("INSERT INTO %s.%s (col3) VALUES (nextval('%s.%s'))",SCHEMA_NAME,TABLE_NAME,SCHEMA_NAME,SEQUENCE_NAME)
+        assertEquals(String.format("INSERT INTO %s.%s (col3) OVERRIDING SYSTEM VALUE VALUES (nextval('%s.%s'))",SCHEMA_NAME,TABLE_NAME,SCHEMA_NAME,SEQUENCE_NAME)
                 ,theSql);
     }
 
@@ -58,6 +58,6 @@ public class InsertOrUpdateGeneratorPostgresTest {
         Sql[] sql = generator.generateSql( statement, database,  null);
         String theSql = sql[0].toSql();
         assertTrue("missing update statement", theSql.contains("UPDATE myschema.mytable SET col2 = 'value2' WHERE pk_col1 = 'value1'"));
-        assertFalse("should not have had insert statement",theSql.contains("INSERT INTO myschema.mytable (pk_col1, col2) VALUES ('value1', 'value2');"));
+        assertFalse("should not have had insert statement",theSql.contains("INSERT INTO myschema.mytable (pk_col1, col2) OVERRIDING SYSTEM VALUE VALUES ('value1', 'value2');"));
     }
 }

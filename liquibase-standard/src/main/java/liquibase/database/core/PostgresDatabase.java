@@ -322,4 +322,20 @@ public class PostgresDatabase extends AbstractPostgresDatabase {
     public boolean supportsAdvisoryLocks() {
         return true;
     }
+
+    /**
+     * Whether INSERT statements can use the <code>OVERRIDING SYSTEM VALUE</code> clause, which is needed to store
+     * explicit values in <code>GENERATED ALWAYS AS IDENTITY</code> columns. The clause was added in PostgreSQL 10,
+     * together with identity columns, and has no effect on other columns.
+     *
+     * @return false if the version is older than 10 or reading it fails
+     */
+    public boolean supportsOverridingSystemValue() {
+        try {
+            return getDatabaseMajorVersion() >= 10;
+        } catch (DatabaseException e) {
+            Scope.getCurrentScope().getLog(getClass()).fine("Unable to determine the database server version", e);
+            return false;
+        }
+    }
 }
