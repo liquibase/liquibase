@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a29811-5c40-74f0-9416-c51045b5324e",
-  "CreatedAt": "2026-12-21T10:06:44.288325059Z",
+  "ReportID": "01a29d37-ade2-761b-9071-1fda33d5ba5d",
+  "CreatedAt": "2026-12-22T10:06:41.634403613Z",
   "ArtifactID": "sha256:e7e081a7e3694fb8b42307622ba7f47f327e178eeb8e4f00ab5da0b12bd0cfb3",
   "ArtifactName": "liquibase/liquibase:4.32.0",
   "ArtifactType": "container_image",
@@ -18738,10 +18738,15 @@
           "VendorSeverity": {
             "amazon": 3,
             "azure": 3,
+            "bitnami": 3,
             "oracle-oval": 3,
             "redhat": 3
           },
           "CVSS": {
+            "bitnami": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            },
             "redhat": {
               "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
               "V3Score": 7.5
@@ -18763,58 +18768,6 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-97044"
           ],
           "PublishedDate": "2026-12-10T22:21:08.41Z",
-          "LastModifiedDate": "2026-12-18T23:23:48.647Z"
-        },
-        {
-          "VulnerabilityID": "CVE-2026-97047",
-          "VendorIDs": [
-            "GO-2026-7052"
-          ],
-          "PkgID": "stdlib@v1.23.8",
-          "PkgName": "stdlib",
-          "PkgIdentifier": {
-            "PURL": "pkg:golang/stdlib@v1.23.8",
-            "UID": "af094e69e359ed3c"
-          },
-          "InstalledVersion": "v1.23.8",
-          "FixedVersion": "1.26.12, 1.27.5",
-          "Status": "fixed",
-          "Layer": {
-            "Digest": "sha256:9dc188453f0392ffaf7354ce0f976d9e32aadfbcf9aa08a4d5b8c071e8f61221",
-            "DiffID": "sha256:917067296a3044589d844057e6a7a75ecc4bd24f75811d248cc8abceefb5d741"
-          },
-          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97047",
-          "DataSource": {
-            "ID": "govulndb",
-            "Name": "The Go Vulnerability Database",
-            "URL": "https://pkg.go.dev/vuln/"
-          },
-          "Fingerprint": "sha256:bcc6d8a6eba5bea39447822859c8944a146ab1bba28dfac55eef67887cd74dd5",
-          "Title": "A malicious backend returning a very large number of trailers could ca ...",
-          "Description": "A malicious backend returning a very large number of trailers could cause excessive consumption in ReverseProxy, due to inefficient trailer deduplication in the net/http server. The server now handles deduplication of large numbers of trailers more efficiently.",
-          "Severity": "HIGH",
-          "CweIDs": [
-            "CWE-407"
-          ],
-          "VendorSeverity": {
-            "amazon": 3,
-            "azure": 2,
-            "oracle-oval": 3
-          },
-          "References": [
-            "https://advisory.echohq.com/cve/CVE-2026-97047",
-            "https://go.dev/cl/862201",
-            "https://go.dev/cl/868107",
-            "https://go.dev/cl/868481",
-            "https://go.dev/cl/868821",
-            "https://go.dev/issue/82948",
-            "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
-            "https://linux.oracle.com/cve/CVE-2026-97047.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
-            "https://nvd.nist.gov/vuln/detail/CVE-2026-97047",
-            "https://pkg.go.dev/vuln/GO-2026-7052"
-          ],
-          "PublishedDate": "2026-12-10T22:21:08.54Z",
           "LastModifiedDate": "2026-12-18T23:23:48.647Z"
         },
         {
@@ -18850,14 +18803,22 @@
           ],
           "VendorSeverity": {
             "amazon": 3,
+            "bitnami": 3,
             "oracle-oval": 3
+          },
+          "CVSS": {
+            "bitnami": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 7.5
+            }
           },
           "References": [
             "https://go.dev/cl/870223",
             "https://go.dev/issue/83243",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97048.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-97048",
             "https://pkg.go.dev/vuln/GO-2026-7037"
           ],
           "PublishedDate": "2026-12-10T22:21:08.653Z",
@@ -18896,14 +18857,22 @@
           ],
           "VendorSeverity": {
             "amazon": 3,
+            "bitnami": 2,
             "oracle-oval": 3
+          },
+          "CVSS": {
+            "bitnami": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+              "V3Score": 5.9
+            }
           },
           "References": [
             "https://go.dev/cl/870224",
             "https://go.dev/issue/83244",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97049.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-97049",
             "https://pkg.go.dev/vuln/GO-2026-7039"
           ],
           "PublishedDate": "2026-12-10T22:21:08.75Z",
@@ -18942,7 +18911,14 @@
           ],
           "VendorSeverity": {
             "amazon": 3,
+            "bitnami": 1,
             "oracle-oval": 3
+          },
+          "CVSS": {
+            "bitnami": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+              "V3Score": 3.7
+            }
           },
           "References": [
             "https://go.dev/cl/865664",
@@ -18951,7 +18927,8 @@
             "https://go.dev/issue/83349",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97053.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-97053",
             "https://pkg.go.dev/vuln/GO-2026-7049"
           ],
           "PublishedDate": "2026-12-10T22:21:08.98Z",
