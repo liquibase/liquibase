@@ -1566,4 +1566,68 @@ http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbch
         message.contains("NOT loaded")
     }
 
+    /**
+     * A changelog's logicalFilePath describes that changelog, not every changeset nested somewhere
+     * below it. Before the fix, a changeset two or more levels under a changelog with no logicalFilePath
+     * of its own would keep walking up the ancestor chain and inherit a distant ancestor's logicalFilePath
+     * instead of falling back to its own physical path -- and which ancestor counts as "distant" depends
+     * on how many intermediate changelogs happen to sit in between, so the same changeset could resolve
+     * to a different stored path depending on which changelog was used to reach it (#7455).
+     */
+    def "a changeset two levels below a changelog with a logicalFilePath does not inherit it"() {
+        when:
+        def leafXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <changeSet id="leaf-1" author="t"><createTable tableName="leaf_table"><column name="a" type="int"/></createTable></changeSet>
+            </databaseChangeLog>'''
+        def intermediateXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <include file="leaf.xml" relativeToChangelogFile="true"/>
+            </databaseChangeLog>'''
+
+        def resourceAccessor = new MockResourceAccessor([
+                "com/example/intermediate.xml": intermediateXml,
+                "com/example/leaf.xml": leafXml
+        ])
+
+        // The root changelog has its own logicalFilePath, but intermediate.xml (the immediate parent
+        // of leaf.xml) does not -- so leaf-1's changeset is two levels removed from any explicit value.
+        def rootChangeLog = new DatabaseChangeLog("com/example/root.xml")
+        rootChangeLog.setLogicalFilePath("root-logical-path")
+        rootChangeLog.include("com/example/intermediate.xml", false, true, resourceAccessor, new ContextExpression(), new Labels(), false, false)
+
+        def leafChangeSet = rootChangeLog.getChangeSets().find { it.getId() == "leaf-1" }
+
+        then:
+        leafChangeSet.getLogicalFilePath() == null
+        leafChangeSet.getFilePath() == "com/example/leaf.xml"
+    }
+
+    /**
+     * Inheriting from the immediate parent only (not the full ancestor chain) is preserved: a changelog
+     * directly included by one with a logicalFilePath still inherits it, matching the legacy (4.31.0+)
+     * behavior when liquibase.allowInheritLogicalFilePath is left at its default of true.
+     */
+    def "a changeset one level below a changelog with a logicalFilePath still inherits it"() {
+        when:
+        def childXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <changeSet id="child-1" author="t"><createTable tableName="child_table"><column name="a" type="int"/></createTable></changeSet>
+            </databaseChangeLog>'''
+
+        def resourceAccessor = new MockResourceAccessor(["com/example/child.xml": childXml])
+
+        def rootChangeLog = new DatabaseChangeLog("com/example/root.xml")
+        rootChangeLog.setLogicalFilePath("root-logical-path")
+        rootChangeLog.include("com/example/child.xml", false, true, resourceAccessor, new ContextExpression(), new Labels(), false, false)
+
+        def childChangeSet = rootChangeLog.getChangeSets().find { it.getId() == "child-1" }
+
+        then:
+        childChangeSet.getLogicalFilePath() == "root-logical-path"
+    }
+
 }
