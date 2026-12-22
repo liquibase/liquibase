@@ -125,6 +125,9 @@ class ZipResourceAccessorTest extends Specification {
         then:
         accessor.openedFileSystems.size() == 2
         accessor.openedFileSystems.every { !it.isOpen() }
+
+        cleanup:
+        accessor?.close()
     }
 
     def describeLocations() {
