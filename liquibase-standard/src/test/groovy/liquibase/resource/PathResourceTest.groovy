@@ -70,7 +70,8 @@ class PathResourceTest extends Specification {
         existing.openOutputStream(new OpenOptions())
 
         then:
-        thrown(IOException)
+        def overwriteError = thrown(IOException)
+        overwriteError.message.contains("read-only")
 
         cleanup:
         zip.delete()
