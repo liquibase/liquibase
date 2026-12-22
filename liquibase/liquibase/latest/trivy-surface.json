@@ -3,10 +3,10 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2976c-be01-7316-b35d-6d087f6ef1ab",
-  "CreatedAt": "2026-12-21T07:06:55.873203758Z",
+  "ReportID": "01a29c92-3167-7d45-abe3-00b51bbd0fc5",
+  "CreatedAt": "2026-12-22T07:05:56.327871469Z",
   "ArtifactID": "sha256:ef45f7123fd7ba699498e399dc020c71723ee6cfcd19e71484ebcbe9bd1a843c",
-  "ArtifactName": "ghcr.io/liquibase/liquibase/liquibase-liquibase:9bee59abe3ed12a38b8a953a232f33d47b4d7a98",
+  "ArtifactName": "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6",
   "ArtifactType": "container_image",
   "Metadata": {
     "Size": 325692928,
@@ -29,12 +29,12 @@
       "sha256:df11dcc29d5f6bdd3f530bb832804718eac80ae278246e788899030da75fee75"
     ],
     "RepoTags": [
-      "ghcr.io/liquibase/liquibase/liquibase-liquibase:9bee59abe3ed12a38b8a953a232f33d47b4d7a98"
+      "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6"
     ],
     "RepoDigests": [
-      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:ad5843ed68cb9505532ece53b6d89ed3c15b2043accca754c536be60273e2771"
+      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:3e45a8edbc9f2e01a2f3847d584cb4a07a1fbe8a57fb4e79fa818e801bb52563"
     ],
-    "Reference": "ghcr.io/liquibase/liquibase/liquibase-liquibase:9bee59abe3ed12a38b8a953a232f33d47b4d7a98",
+    "Reference": "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6",
     "ImageConfig": {
       "architecture": "amd64",
       "created": "2026-12-21T07:05:23.712996264Z",
@@ -340,7 +340,7 @@
   },
   "Results": [
     {
-      "Target": "ghcr.io/liquibase/liquibase/liquibase-liquibase:9bee59abe3ed12a38b8a953a232f33d47b4d7a98 (ubuntu 24.04)",
+      "Target": "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6 (ubuntu 24.04)",
       "Class": "os-pkgs",
       "Type": "ubuntu",
       "Packages": [
