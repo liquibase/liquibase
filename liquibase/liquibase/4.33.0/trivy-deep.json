@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a29d38-3964-7b50-83c7-6c5424f9c903",
-  "CreatedAt": "2026-12-22T10:07:17.348743572Z",
+  "ReportID": "01a2a25e-9164-7796-acff-24a00983dcdc",
+  "CreatedAt": "2026-12-23T10:07:16.324498374Z",
   "ArtifactName": "/tmp/extracted-deps",
   "ArtifactType": "filesystem",
   "Results": [
@@ -1148,6 +1148,65 @@
           ],
           "PublishedDate": "2025-10-14T17:16:07.24Z",
           "LastModifiedDate": "2026-06-17T09:45:48.78Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-86600",
+          "VendorIDs": [
+            "GHSA-q57w-g8rw-8595"
+          ],
+          "PkgName": "net.snowflake:snowflake-jdbc",
+          "PkgPath": "internal-jars/lib/snowflake-jdbc.jar",
+          "PkgIdentifier": {
+            "PURL": "pkg:maven/net.snowflake/snowflake-jdbc@3.24.2",
+            "UID": "6f3347441e3933b"
+          },
+          "InstalledVersion": "3.24.2",
+          "FixedVersion": "4.3.4",
+          "Status": "fixed",
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-86600",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Maven",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Amaven"
+          },
+          "Fingerprint": "sha256:457111d1a655ea61b9a52883dda38ec2cd5b015f780e01d799c965aa2748326e",
+          "Title": "Snowflake drivers: Workload identity attestation generated before login host validation",
+          "Description": "In affected Snowflake drivers, WORKLOAD_IDENTITY authentication requests a cloud workload-identity token and attaches it to the login request without verifying that the configured host is a Snowflake endpoint. An attacker who can modify the connection configuration can cause the driver to mint a fresh attestation and send it to a host they control. The captured token can be replayed to Snowflake for its remaining lifetime in accounts where that workload identity is already registered. On Azure, the token audience is also taken from connection configuration. Combined with an attacker-controlled host, the driver can request a Managed Identity access token scoped to a non-Snowflake Azure resource and deliver it to the attacker. That path is the only case in which impact extends beyond Snowflake; it is bounded by the token lifetime and the managed identity’s permissions. Successful exploitation requires WORKLOAD_IDENTITY authentication on a workload that already has an ambient cloud identity. Patched driver versions restrict this authenticator to recognized Snowflake hosts. Users must manually upgrade.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-441",
+            "CWE-522"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N",
+              "V3Score": 8.2
+            }
+          },
+          "References": [
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/dotnet-2026#version-610-september-3-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/golang-2026#version-220-sep-03-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/jdbc-2026#version-434-sep-03-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/nodejs-2026#version-330-september-3-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/odbc-2026#version-3200-sep-3-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/php-pdo-2026#version-420-sep-3-2026",
+            "https://github.com/snowflakedb/gosnowflake/releases/tag/v2.2.0",
+            "https://github.com/snowflakedb/libsnowflakeclient/releases/tag/v2.10.0",
+            "https://github.com/snowflakedb/pdo_snowflake/releases/tag/v4.2.0",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/commit/070d9fec38a4b08ece05a9b247e411a0c601d2a6",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/pull/1472",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/releases/tag/v3.3.0",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/security/advisories/GHSA-q57w-g8rw-8595",
+            "https://github.com/snowflakedb/snowflake-connector-python/releases/tag/v4.7.3",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-86600"
+          ],
+          "PublishedDate": "2026-09-08T16:18:29.943Z",
+          "LastModifiedDate": "2026-09-10T16:18:03.31Z"
         },
         {
           "VulnerabilityID": "CVE-2026-42198",

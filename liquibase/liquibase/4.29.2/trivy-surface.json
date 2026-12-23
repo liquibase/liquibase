@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a29d37-3501-7001-a816-e43c83d99434",
-  "CreatedAt": "2026-12-22T10:06:10.68900281Z",
+  "ReportID": "01a2a25d-8931-787e-a874-c3eb2cb0a338",
+  "CreatedAt": "2026-12-23T10:06:08.689558506Z",
   "ArtifactID": "sha256:fe59e17b8dd462f1d6802df374458762c85a3823a1fbd2353b56870492563c00",
   "ArtifactName": "liquibase/liquibase:4.29.2",
   "ArtifactType": "container_image",
@@ -10921,7 +10921,7 @@
             "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
             "https://linux.oracle.com/cve/CVE-2026-136270.html",
-            "https://linux.oracle.com/errata/ELSA-2026-110775.html",
+            "https://linux.oracle.com/errata/ELSA-2026-110819.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
@@ -10989,7 +10989,7 @@
             "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
             "https://linux.oracle.com/cve/CVE-2026-136270.html",
-            "https://linux.oracle.com/errata/ELSA-2026-110775.html",
+            "https://linux.oracle.com/errata/ELSA-2026-110819.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
@@ -11264,7 +11264,7 @@
             "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
             "https://linux.oracle.com/cve/CVE-2026-136270.html",
-            "https://linux.oracle.com/errata/ELSA-2026-110775.html",
+            "https://linux.oracle.com/errata/ELSA-2026-110819.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
@@ -16179,7 +16179,7 @@
             "https://go.dev/issue/82374",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97044.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97044",
             "https://pkg.go.dev/vuln/GO-2026-7051",
             "https://www.cve.org/CVERecord?id=CVE-2026-97044"
@@ -16234,7 +16234,7 @@
             "https://go.dev/issue/83243",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97048.html",
-            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97048",
             "https://pkg.go.dev/vuln/GO-2026-7037"
           ],
@@ -16288,7 +16288,7 @@
             "https://go.dev/issue/83244",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97049.html",
-            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97049",
             "https://pkg.go.dev/vuln/GO-2026-7039"
           ],
@@ -16344,7 +16344,7 @@
             "https://go.dev/issue/83349",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97053.html",
-            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97053",
             "https://pkg.go.dev/vuln/GO-2026-7049"
           ],

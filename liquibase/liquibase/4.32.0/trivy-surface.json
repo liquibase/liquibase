@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a29d37-ade2-761b-9071-1fda33d5ba5d",
-  "CreatedAt": "2026-12-22T10:06:41.634403613Z",
+  "ReportID": "01a2a25d-de07-7b8c-8055-db146ec6ef25",
+  "CreatedAt": "2026-12-23T10:06:30.407758267Z",
   "ArtifactID": "sha256:e7e081a7e3694fb8b42307622ba7f47f327e178eeb8e4f00ab5da0b12bd0cfb3",
   "ArtifactName": "liquibase/liquibase:4.32.0",
   "ArtifactType": "container_image",
@@ -12789,7 +12789,7 @@
             "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
             "https://linux.oracle.com/cve/CVE-2026-136270.html",
-            "https://linux.oracle.com/errata/ELSA-2026-110775.html",
+            "https://linux.oracle.com/errata/ELSA-2026-110819.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
@@ -12857,7 +12857,7 @@
             "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
             "https://linux.oracle.com/cve/CVE-2026-136270.html",
-            "https://linux.oracle.com/errata/ELSA-2026-110775.html",
+            "https://linux.oracle.com/errata/ELSA-2026-110819.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
@@ -13132,7 +13132,7 @@
             "https://errata.rockylinux.org/RLSA-2026:110819",
             "https://inbox.sourceware.org/libc-announce/14206363-8258-4547-8671-2bba7a6f0067@gotplt.org/T/#u",
             "https://linux.oracle.com/cve/CVE-2026-136270.html",
-            "https://linux.oracle.com/errata/ELSA-2026-110775.html",
+            "https://linux.oracle.com/errata/ELSA-2026-110819.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-136270",
             "https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=advisories/GLIBC-SA-2026-0033;hb=HEAD",
             "https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=360590d3b2339f1418e82806c334a3dffc7313e7",
@@ -14569,6 +14569,69 @@
           ],
           "PublishedDate": "2026-09-23T03:17:04.783Z",
           "LastModifiedDate": "2026-09-24T20:43:32.537Z"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-86600",
+          "VendorIDs": [
+            "GHSA-q57w-g8rw-8595"
+          ],
+          "PkgName": "net.snowflake:snowflake-jdbc",
+          "PkgPath": "liquibase/internal/lib/snowflake-jdbc.jar",
+          "PkgIdentifier": {
+            "PURL": "pkg:maven/net.snowflake/snowflake-jdbc@3.24.0",
+            "UID": "e17b6e2f3338831f"
+          },
+          "InstalledVersion": "3.24.0",
+          "FixedVersion": "4.3.4",
+          "Status": "fixed",
+          "Layer": {
+            "Digest": "sha256:a4c2009250c6d09b0f2e1421013d00bc3427f1d170fb58441e0dbac99ddd2696",
+            "DiffID": "sha256:2d5ca774b560ad9edc40ffcc83b82211e236e405951a7ca6e31ac8a8805447c5"
+          },
+          "SeveritySource": "ghsa",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-86600",
+          "DataSource": {
+            "ID": "ghsa",
+            "Name": "GitHub Security Advisory Maven",
+            "URL": "https://github.com/advisories?query=type%3Areviewed+ecosystem%3Amaven"
+          },
+          "Fingerprint": "sha256:d3b4ab18b7f82f49f29c3614352b41005cb7672c45c1197546f627c7716caf69",
+          "Title": "Snowflake drivers: Workload identity attestation generated before login host validation",
+          "Description": "In affected Snowflake drivers, WORKLOAD_IDENTITY authentication requests a cloud workload-identity token and attaches it to the login request without verifying that the configured host is a Snowflake endpoint. An attacker who can modify the connection configuration can cause the driver to mint a fresh attestation and send it to a host they control. The captured token can be replayed to Snowflake for its remaining lifetime in accounts where that workload identity is already registered. On Azure, the token audience is also taken from connection configuration. Combined with an attacker-controlled host, the driver can request a Managed Identity access token scoped to a non-Snowflake Azure resource and deliver it to the attacker. That path is the only case in which impact extends beyond Snowflake; it is bounded by the token lifetime and the managed identity’s permissions. Successful exploitation requires WORKLOAD_IDENTITY authentication on a workload that already has an ambient cloud identity. Patched driver versions restrict this authenticator to recognized Snowflake hosts. Users must manually upgrade.",
+          "Severity": "HIGH",
+          "CweIDs": [
+            "CWE-441",
+            "CWE-522"
+          ],
+          "VendorSeverity": {
+            "ghsa": 3
+          },
+          "CVSS": {
+            "ghsa": {
+              "V3Vector": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:H/I:H/A:N",
+              "V3Score": 8.2
+            }
+          },
+          "References": [
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/dotnet-2026#version-610-september-3-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/golang-2026#version-220-sep-03-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/jdbc-2026#version-434-sep-03-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/nodejs-2026#version-330-september-3-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/odbc-2026#version-3200-sep-3-2026",
+            "https://docs.snowflake.com/en/release-notes/clients-drivers/php-pdo-2026#version-420-sep-3-2026",
+            "https://github.com/snowflakedb/gosnowflake/releases/tag/v2.2.0",
+            "https://github.com/snowflakedb/libsnowflakeclient/releases/tag/v2.10.0",
+            "https://github.com/snowflakedb/pdo_snowflake/releases/tag/v4.2.0",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/commit/070d9fec38a4b08ece05a9b247e411a0c601d2a6",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/pull/1472",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/releases/tag/v3.3.0",
+            "https://github.com/snowflakedb/snowflake-connector-nodejs/security/advisories/GHSA-q57w-g8rw-8595",
+            "https://github.com/snowflakedb/snowflake-connector-python/releases/tag/v4.7.3",
+            "https://nvd.nist.gov/vuln/detail/CVE-2026-86600"
+          ],
+          "PublishedDate": "2026-09-08T16:18:29.943Z",
+          "LastModifiedDate": "2026-09-10T16:18:03.31Z"
         },
         {
           "VulnerabilityID": "CVE-2025-49146",
@@ -18762,7 +18825,7 @@
             "https://go.dev/issue/82374",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97044.html",
-            "https://linux.oracle.com/errata/ELSA-2026-115888.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97044",
             "https://pkg.go.dev/vuln/GO-2026-7051",
             "https://www.cve.org/CVERecord?id=CVE-2026-97044"
@@ -18817,7 +18880,7 @@
             "https://go.dev/issue/83243",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97048.html",
-            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97048",
             "https://pkg.go.dev/vuln/GO-2026-7037"
           ],
@@ -18871,7 +18934,7 @@
             "https://go.dev/issue/83244",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97049.html",
-            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97049",
             "https://pkg.go.dev/vuln/GO-2026-7039"
           ],
@@ -18927,7 +18990,7 @@
             "https://go.dev/issue/83349",
             "https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI",
             "https://linux.oracle.com/cve/CVE-2026-97053.html",
-            "https://linux.oracle.com/errata/ELSA-2026-119834.html",
+            "https://linux.oracle.com/errata/ELSA-2026-121178.html",
             "https://nvd.nist.gov/vuln/detail/CVE-2026-97053",
             "https://pkg.go.dev/vuln/GO-2026-7049"
           ],
