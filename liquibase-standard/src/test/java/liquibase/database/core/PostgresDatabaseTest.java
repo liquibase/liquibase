@@ -146,6 +146,15 @@ public class PostgresDatabaseTest extends AbstractJdbcDatabaseTest {
     }
 
     @Test
+    public void escapeObjectName_quotesNamesWithLineBreaks() {
+        assertEquals("mytable", database.escapeObjectName("mytable", Table.class));
+        assertEquals("\"my table\"", database.escapeObjectName("my table", Table.class));
+        assertEquals("\"my\ntable\"", database.escapeObjectName("my\ntable", Table.class));
+        assertEquals("\"my\ntable\nname\"", database.escapeObjectName("my\ntable\nname", Table.class));
+        assertEquals("\"my\r\ntable\r\nname\"", database.escapeObjectName("my\r\ntable\r\nname", Table.class));
+    }
+
+    @Test
     public void test_getConcatSql() {
         assertEquals("", database.getConcatSql());
         assertEquals("foo", database.getConcatSql("foo"));
