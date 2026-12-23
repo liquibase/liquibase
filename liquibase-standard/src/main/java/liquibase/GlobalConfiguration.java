@@ -172,7 +172,9 @@ public class GlobalConfiguration implements AutoloadedConfigurations {
                         "kill -9) does not leave a stale lock behind. Only supported databases honour this; others " +
                         "fall back to StandardLockService. Give Liquibase a dedicated, non-pooled connection when " +
                         "enabling this: closing a pooled connection only returns it to the pool and leaves the " +
-                        "database session alive, so the automatic release does not apply to it.")
+                        "database session alive, so the automatic release does not apply to it. All Liquibase " +
+                        "instances that update the same changelog tables must use the same setting: session locks " +
+                        "and the DATABASECHANGELOGLOCK table do not exclude each other.")
                 .setDefaultValue(false)
                 .build();
 
