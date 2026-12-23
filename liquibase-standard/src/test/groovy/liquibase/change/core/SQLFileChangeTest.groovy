@@ -274,42 +274,40 @@ class SQLFileChangeTest extends StandardChangeTest {
         !message.contains("NOT resolved")
     }
 
-    def "validate bypasses the gate when relativeToChangelogFile=true even with allowExternalChangelogPaths=false"() {
-        // The relativeToChangelogFile=true escape valve anchors the path to the parent
-        // changelog directory — it cannot escape the configured scope, so the gate does
-        // not fire even for paths that would otherwise look external.
-        //
-        // Note: this test deliberately doesn't set up a ChangeSet, so validate() will throw
-        // a downstream NPE when getResource() tries to call getChangeSet().getChangeLog().
-        // That's fine — the assertion is *negative*: prove the FLAG GATE didn't fire. A
-        // downstream NPE from the missing ChangeSet is acceptable evidence; a flag-rejection
-        // ValidationError would not be.
+    def "validate applies the gate to a detached relative path when external paths are disabled"() {
         given:
         def change = new SQLFileChange()
         change.setPath("/some/looks-absolute/path.sql")
         change.setRelativeToChangelogFile(true)
         def errors = null
-        Throwable thrown = null
 
         when:
         Scope.child(["liquibase.allowExternalChangelogPaths": "false"] as Map, {
-            try {
-                errors = change.validate(new MockDatabase())
-            } catch (Throwable t) {
-                thrown = t
-            }
+            errors = change.validate(new MockDatabase())
         } as Scope.ScopedRunner)
 
         then:
-        // The flag-driven configured-off message must NOT appear anywhere.
-        if (errors != null) {
-            def message = errors.getErrorMessages().join(" | ")
-            assert !message.contains("liquibase.allowExternalChangelogPaths=false")
-        }
-        if (thrown != null) {
-            def causeMessage = (thrown.getCause() != null ? thrown.getCause().getMessage() : "") ?: ""
-            assert !thrown.toString().contains("liquibase.allowExternalChangelogPaths=false")
-            assert !causeMessage.contains("liquibase.allowExternalChangelogPaths=false")
-        }
+        errors != null
+        errors.getErrorMessages().join(" | ").contains("liquibase.allowExternalChangelogPaths=false")
+    }
+
+    def "validate keeps the relative escape valve when a changelog anchor exists"() {
+        given:
+        def changelog = new DatabaseChangeLog("com/example/changelog.xml")
+        def changeSet = new ChangeSet("1", "auth", false, false, null, null, null, changelog)
+        def change = new SQLFileChange()
+        change.setPath("/some/looks-absolute/path.sql")
+        change.setRelativeToChangelogFile(true)
+        change.setChangeSet(changeSet)
+        def errors = null
+
+        when:
+        Scope.child(["liquibase.allowExternalChangelogPaths": "false"] as Map, {
+            errors = change.validate(new MockDatabase())
+        } as Scope.ScopedRunner)
+
+        then:
+        errors != null
+        !errors.getErrorMessages().join(" | ").contains("liquibase.allowExternalChangelogPaths=false")
     }
 }
