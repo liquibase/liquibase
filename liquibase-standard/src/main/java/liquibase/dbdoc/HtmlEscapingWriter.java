@@ -11,22 +11,41 @@ import java.io.Writer;
  */
 class HtmlEscapingWriter extends FilterWriter {
 
+    /** First half of a surrogate pair that ended a write, held until the second half arrives. */
+    private String pendingHighSurrogate = "";
+
     HtmlEscapingWriter(Writer out) {
         super(out);
     }
 
     @Override
     public void write(int c) throws IOException {
-        out.write(StringUtil.escapeHtml(String.valueOf((char) c)));
+        writeEscaped(String.valueOf((char) c));
     }
 
     @Override
     public void write(char[] cbuf, int off, int len) throws IOException {
-        out.write(StringUtil.escapeHtml(new String(cbuf, off, len)));
+        writeEscaped(new String(cbuf, off, len));
     }
 
     @Override
     public void write(String str, int off, int len) throws IOException {
-        out.write(StringUtil.escapeHtml(str.substring(off, off + len)));
+        writeEscaped(str.substring(off, off + len));
+    }
+
+    @Override
+    public void close() throws IOException {
+        writeEscaped("");
+        super.close();
+    }
+
+    private void writeEscaped(String text) throws IOException {
+        String toWrite = pendingHighSurrogate + text;
+        pendingHighSurrogate = "";
+        if (!text.isEmpty() && Character.isHighSurrogate(toWrite.charAt(toWrite.length() - 1))) {
+            pendingHighSurrogate = toWrite.substring(toWrite.length() - 1);
+            toWrite = toWrite.substring(0, toWrite.length() - 1);
+        }
+        out.write(StringUtil.escapeHtml(toWrite));
     }
 }
