@@ -93,7 +93,6 @@ See the [Liquibase Community 5.0.5 Release Notes](https://docs.liquibase.com/com
 
 **Full Changelog**: https://github.com/liquibase/liquibase/compare/v5.0.4...v5.0.5
 
-
 Changes in version 5.0.4 (2026.08.19)
 
 # Liquibase Community 5.0.4 is a minor patch release
