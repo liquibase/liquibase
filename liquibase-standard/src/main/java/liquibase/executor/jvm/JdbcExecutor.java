@@ -193,20 +193,14 @@ public class JdbcExecutor extends AbstractExecutor {
 
     private void setParameters(final PreparedStatement pstmt, final RawParameterizedSqlStatement sql) throws SQLException {
         final List<Object> parameters = sql.getParameters();
-        for (int i = 0; i < parameters.size(); i++) {
-            Object parameter = parameters.get(i);
-            if(parameter instanceof ArrayList){
-                int finalI = i;
-                ((ArrayList<?>) parameter).forEach(param -> {
-                    try {
-                        setParameter(pstmt, finalI, param);
-                    } catch (SQLException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-            }
-            else {
-                setParameter(pstmt, i, parameter);
+        int parameterIndex = 0;
+        for (Object parameter : parameters) {
+            if (parameter instanceof ArrayList) {
+                for (Object expandedParameter : (ArrayList<?>) parameter) {
+                    setParameter(pstmt, parameterIndex++, expandedParameter);
+                }
+            } else {
+                setParameter(pstmt, parameterIndex++, parameter);
             }
         }
     }
