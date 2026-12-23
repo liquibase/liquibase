@@ -208,11 +208,12 @@ public class TimestampType extends DateTimeType {
 
         // If we created a type with parameters for databases that don't need additional timezone info, return it
         // PostgreSQL needs "WITHOUT TIME ZONE" to be added by the parent class
-        // Firebird doesn't support TIMESTAMP(precision) syntax, so let it fall through to super
+        // Firebird and Derby don't support TIMESTAMP(precision) syntax, so let them fall through to super
         if (getParameters().length > 0
                 && !(database instanceof SybaseASADatabase)
                 && !(database instanceof AbstractPostgresDatabase)
-                && !(database instanceof FirebirdDatabase)) {
+                && !(database instanceof FirebirdDatabase)
+                && !(database instanceof DerbyDatabase)) {
             return type;
         }
 
