@@ -387,7 +387,9 @@ public class ObjectUtil {
                 return (T) new StringClauses().append(object.toString());
             } else if (targetClass.isAssignableFrom(Class.class)) {
                 try {
-                    return (T) Class.forName(object.toString());
+                    // Load without initializing: converting a name must not run the class's static code.
+                    // No class read from a changelog or snapshot has a Class-typed property, so file text does not reach here.
+                    return (T) Class.forName(object.toString(), false, ObjectUtil.class.getClassLoader());
                 } catch (ClassNotFoundException e) {
                     throw new IllegalArgumentException(e);
                 }

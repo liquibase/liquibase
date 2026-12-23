@@ -95,14 +95,15 @@ public class CreateViewGenerator extends AbstractSqlGenerator<CreateViewStatemen
                     //from http://stackoverflow.com/questions/163246/sql-server-equivalent-to-oracles-create-or-replace-view
                     CatalogAndSchema schema = new CatalogAndSchema(
                             statement.getCatalogName(), statement.getSchemaName()).customize(database);
-                    String schemaSpec = determineSchemaSpec(schema.getSchemaName());
+                    String schemaSpec = database.escapeStringForDatabase(determineSchemaSpec(schema.getSchemaName()));
+                    String viewName = database.escapeStringForDatabase(escapeBracketedName(statement.getViewName()));
                     sql.add(new UnparsedSql(
                             "IF NOT EXISTS (SELECT * FROM sys.views WHERE object_id = OBJECT_ID(N'"
                                     + schemaSpec
-                                    + "[" + statement.getViewName()
+                                    + "[" + viewName
                                     + "]'))\n"
                                     + "    EXEC sp_executesql N'CREATE VIEW " + schemaSpec + "["
-                                    + statement.getViewName()
+                                    + viewName
                                     + "] AS SELECT " +
                                     "''This is a code stub which will be replaced by an Alter Statement'' as [code_stub]'"));
                     viewDefinition.replace("CREATE", "ALTER");
@@ -130,7 +131,14 @@ public class CreateViewGenerator extends AbstractSqlGenerator<CreateViewStatemen
         if (StringUtils.isEmpty(schemaName)) {
             return "";
         }
-        return "[" + schemaName + "].";
+        return "[" + escapeBracketedName(schemaName) + "].";
+    }
+
+    /**
+     * Escapes a name for use inside a SQL Server bracket-quoted identifier.
+     */
+    private String escapeBracketedName(String name) {
+        return name == null ? null : name.replace("]", "]]");
     }
 
     //

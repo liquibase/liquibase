@@ -730,6 +730,23 @@ Global Options
                                trimLoadDataFileHeader', environment variable:
                                'LIQUIBASE_TRIM_LOAD_DATA_FILE_HEADER')
 
+      --trusted-value-classes=PARAM
+                             Comma-separated list of fully qualified class
+                               names (nested classes use \$, as in Outer\$Inner)
+                               that Liquibase may use to read values written as
+                               value!{class} in snapshot files and changelogs,
+                               added to the built-in set (JDK number, date,
+                               String and Boolean types, Liquibase database
+                               functions and Liquibase enums). Only enum, java.
+                               lang.Number and java.util.Date subclasses can be
+                               added; any other class stays rejected. Use it
+                               when a snapshot written with a third-party
+                               extension fails to load because it names a type
+                               that is not accepted.
+                             (defaults file: 'liquibase.trustedValueClasses',
+                               environment variable:
+                               'LIQUIBASE_TRUSTED_VALUE_CLASSES')
+
       --ui-service=PARAM     Changes the default UI Service Logger used by
                                Liquibase. Options are CONSOLE or LOGGER.
                              DEFAULT: CONSOLE

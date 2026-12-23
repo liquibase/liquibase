@@ -66,9 +66,10 @@ public class SetColumnRemarksGenerator extends AbstractSqlGenerator<SetColumnRem
             if (schemaName == null) {
                 schemaName = database.getDefaultSchemaName() != null ? database.getDefaultSchemaName() : "dbo";
             }
-            String tableName = statement.getTableName();
-            String qualifiedTableName = String.format("%s.%s", schemaName, statement.getTableName());
-            String columnName = statement.getColumnName();
+            schemaName = database.escapeStringForDatabase(schemaName);
+            String tableName = database.escapeStringForDatabase(statement.getTableName());
+            String qualifiedTableName = String.format("%s.%s", schemaName, tableName);
+            String columnName = database.escapeStringForDatabase(statement.getColumnName());
             String targetObject = "TABLE";
             if (statement.getColumnParentType() != null && statement.getColumnParentType() == ColumnParentType.VIEW) {
                 targetObject = "VIEW";

@@ -10,6 +10,7 @@ import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
+import liquibase.exception.UnsupportedSnapshotObjectTypeException;
 import liquibase.logging.Logger;
 import liquibase.parser.core.ParsedNode;
 import liquibase.parser.core.ParsedNodeException;
@@ -677,7 +678,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             return;
         }
         for (ParsedNode typeNode : node.getChildren()) {
-            Class<? extends DatabaseObject> objectType = (Class<? extends DatabaseObject>) Class.forName(typeNode.getName());
+            Class<? extends DatabaseObject> objectType = loadObjectType(typeNode.getName());
             for (ParsedNode objectNode : typeNode.getChildren()) {
                 DatabaseObject databaseObject = objectType.getConstructor().newInstance();
                 databaseObject.load(objectNode, resourceAccessor);
@@ -686,6 +687,31 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
                 allObjects.put(key, databaseObject);
             }
         }
+    }
+
+    /**
+     * Loads a snapshot object type without initializing it, so a name that is not a {@link DatabaseObject} runs none of its code.
+     * Every snapshot reader must load object types through this method.
+     *
+     * @throws UnsupportedSnapshotObjectTypeException if the class is not on the classpath or is not a {@link DatabaseObject}
+     */
+    @SuppressWarnings("unchecked")
+    public static Class<? extends DatabaseObject> loadObjectType(String typeName) {
+        Class<?> type;
+        try {
+            type = Class.forName(typeName, false, DatabaseSnapshot.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError e) {
+            // The cause is not chained, so the CLI reports this message and not the bare class name.
+            Scope.getCurrentScope().getLog(DatabaseSnapshot.class).fine("Cannot load " + typeName, e);
+            throw new UnsupportedSnapshotObjectTypeException("The snapshot names '" + typeName + "' as an object type, but that class is not on the classpath. "
+                    + "The snapshot was probably taken with an extension that is not installed here. Install the extension that provides "
+                    + typeName + " and run the command again, or regenerate the snapshot.");
+        }
+        if (!DatabaseObject.class.isAssignableFrom(type)) {
+            throw new UnsupportedSnapshotObjectTypeException("The snapshot names '" + typeName + "' as an object type, but it is not a Liquibase database object type. "
+                    + "Regenerate the snapshot, or remove the '" + typeName + "' entry from the snapshot.");
+        }
+        return (Class<? extends DatabaseObject>) type;
     }
 
     @Override

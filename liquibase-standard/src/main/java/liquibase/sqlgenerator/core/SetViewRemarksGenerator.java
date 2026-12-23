@@ -46,8 +46,9 @@ public class SetViewRemarksGenerator extends AbstractSqlGenerator<SetViewRemarks
             if (schemaName == null) {
                 schemaName = database.getDefaultSchemaName() != null ? database.getDefaultSchemaName() : "dbo";
             }
-            String viewName = statement.getViewName();
-            String qualifiedTableName = String.format("%s.%s", schemaName, statement.getViewName());
+            schemaName = database.escapeStringForDatabase(schemaName);
+            String viewName = database.escapeStringForDatabase(statement.getViewName());
+            String qualifiedTableName = String.format("%s.%s", schemaName, viewName);
 
             sql = "IF EXISTS( " +
                     " SELECT extended_properties.value" +
