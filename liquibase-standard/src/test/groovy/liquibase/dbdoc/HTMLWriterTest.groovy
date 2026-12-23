@@ -147,6 +147,35 @@ class HTMLWriterTest extends Specification {
         out.toString() == "a&#128512;b"
     }
 
+    def "escaping writer keeps a surrogate pair split around an empty write"() {
+        given:
+        def out = new StringWriter()
+        def writer = new HtmlEscapingWriter(out)
+
+        when:
+        writer.write("a\uD83D")
+        writer.write("")
+        writer.write(new char[0], 0, 0)
+        writer.write("\uDE00b")
+        writer.close()
+
+        then:
+        out.toString() == "a&#128512;b"
+    }
+
+    def "escaping writer writes an unpaired surrogate on close"() {
+        given:
+        def out = new StringWriter()
+        def writer = new HtmlEscapingWriter(out)
+
+        when:
+        writer.write("a\uD83D")
+        writer.close()
+
+        then:
+        out.toString() == "a&#55357;"
+    }
+
     def "pending sql page escapes the sql of the changesets"() {
         given:
         def h2 = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(

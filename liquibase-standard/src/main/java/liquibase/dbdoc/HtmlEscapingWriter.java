@@ -35,14 +35,18 @@ class HtmlEscapingWriter extends FilterWriter {
 
     @Override
     public void close() throws IOException {
-        writeEscaped("");
+        out.write(StringUtil.escapeHtml(pendingHighSurrogate));
+        pendingHighSurrogate = "";
         super.close();
     }
 
     private void writeEscaped(String text) throws IOException {
+        if (text.isEmpty()) {
+            return;
+        }
         String toWrite = pendingHighSurrogate + text;
         pendingHighSurrogate = "";
-        if (!text.isEmpty() && Character.isHighSurrogate(toWrite.charAt(toWrite.length() - 1))) {
+        if (Character.isHighSurrogate(toWrite.charAt(toWrite.length() - 1))) {
             pendingHighSurrogate = toWrite.substring(toWrite.length() - 1);
             toWrite = toWrite.substring(0, toWrite.length() - 1);
         }
