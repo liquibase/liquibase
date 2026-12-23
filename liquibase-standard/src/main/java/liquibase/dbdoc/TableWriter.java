@@ -8,6 +8,7 @@ import liquibase.exception.DatabaseHistoryException;
 import liquibase.resource.PathHandlerFactory;
 import liquibase.resource.Resource;
 import liquibase.structure.core.*;
+import liquibase.util.StringUtil;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -47,9 +48,10 @@ public class TableWriter extends HTMLWriter {
 
         for (Column column : table.getColumns()) {
             String remarks = column.getRemarks();
-            cells.add(Arrays.asList(column.getType().toString(),
+            String columnFile = (table.getSchema().getName() != null ? table.getSchema().getName().toLowerCase() + "." : "") + table.getName().toLowerCase() + "." + column.getName().toLowerCase() + ".html";
+            cells.add(Arrays.asList(StringUtil.escapeHtml(column.getType().toString()),
                     column.isNullable() ? "NULL" : "NOT NULL",
-                    "<A HREF=\"../columns/" + (table.getSchema().getName() != null ? table.getSchema().getName().toLowerCase() + "." : "") + table.getName().toLowerCase() + "." + column.getName().toLowerCase() + ".html" + "\">" + column.getName() + "</A>", (remarks != null) ? remarks : ""));
+                    "<A HREF=\"../columns/" + StringUtil.escapeHtml(columnFile) + "\">" + StringUtil.escapeHtml(column.getName()) + "</A>", (remarks != null) ? StringUtil.escapeHtml(remarks) : ""));
             //todo: add foreign key info to columns?
         }
 
@@ -61,7 +63,7 @@ public class TableWriter extends HTMLWriter {
         final String tableRemarks = table.getRemarks();
         if ((tableRemarks != null) && !tableRemarks.isEmpty()) {
         	final List<List<String>> cells = new ArrayList<>();
-        	cells.add(Collections.singletonList(tableRemarks));
+        	cells.add(Collections.singletonList(StringUtil.escapeHtml(tableRemarks)));
         	writeTable("Table Description", cells, fileWriter);
         }
     }
@@ -73,8 +75,8 @@ public class TableWriter extends HTMLWriter {
             for (Index index : table.getIndexes()) {
                 cells.add(Arrays.asList((primaryKey != null && primaryKey.getBackingIndex() == index ? "Primary Key " : index.isUnique() ? "Unique " : "Non-Unique ") +
                         (index.getClustered() == null ? "" : (index.getClustered() ? "Clustered" : "Non-Clustered")),
-                        index.getName(),
-                        index.getColumnNames().replace(index.getRelation().getName() + ".","")));
+                        StringUtil.escapeHtml(index.getName()),
+                        StringUtil.escapeHtml(index.getColumnNames().replace(index.getRelation().getName() + ".",""))));
             }
         writeTable("Current Table Indexes", cells, fileWriter);
         }
@@ -85,10 +87,10 @@ public class TableWriter extends HTMLWriter {
         if(!table.getOutgoingForeignKeys().isEmpty())
         {
             for (ForeignKey outgoingForeignKey : table.getOutgoingForeignKeys()) {
-                cells.add(Arrays.asList(outgoingForeignKey.getName(),
-                        outgoingForeignKey.getForeignKeyColumns().toString().replace(table.getName() + ".", "").replaceAll("[\\[\\]]", ""),
-                        outgoingForeignKey.getPrimaryKeyTable().toString(),
-                        outgoingForeignKey.getPrimaryKeyColumns().toString().replace(outgoingForeignKey.getPrimaryKeyTable().toString() + ".", "").replaceAll("[\\[\\]]", "")));
+                cells.add(Arrays.asList(StringUtil.escapeHtml(outgoingForeignKey.getName()),
+                        StringUtil.escapeHtml(outgoingForeignKey.getForeignKeyColumns().toString().replace(table.getName() + ".", "").replaceAll("[\\[\\]]", "")),
+                        StringUtil.escapeHtml(outgoingForeignKey.getPrimaryKeyTable().toString()),
+                        StringUtil.escapeHtml(outgoingForeignKey.getPrimaryKeyColumns().toString().replace(outgoingForeignKey.getPrimaryKeyTable().toString() + ".", "").replaceAll("[\\[\\]]", ""))));
             }
             writeTable("Current Table Foreign Keys", cells, fileWriter);
         }

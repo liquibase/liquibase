@@ -582,6 +582,10 @@ public class StringUtil {
         return CharUtils.isAscii(ch);
     }
 
+    /**
+     * Escapes the given text for use in HTML content or in a quoted attribute value:
+     * the markup characters and any non-ASCII character are replaced by entities.
+     */
     public static String escapeHtml(String str) {
         if (str == null) {
             return null;
@@ -589,14 +593,24 @@ public class StringUtil {
 
         StringBuilder out = new StringBuilder();
         int len = str.length();
-        for (int i = 0; i < len; i++) {
-            char c = str.charAt(i);
+        for (int i = 0; i < len; i += Character.charCount(str.codePointAt(i))) {
+            int c = str.codePointAt(i);
             if (c > 0x7F) {
                 out.append("&#");
                 out.append(Integer.toString(c, 10));
                 out.append(';');
+            } else if (c == '&') {
+                out.append("&amp;");
+            } else if (c == '<') {
+                out.append("&lt;");
+            } else if (c == '>') {
+                out.append("&gt;");
+            } else if (c == '"') {
+                out.append("&quot;");
+            } else if (c == '\'') {
+                out.append("&#39;");
             } else {
-                out.append(c);
+                out.append((char) c);
             }
         }
         return out.toString();
