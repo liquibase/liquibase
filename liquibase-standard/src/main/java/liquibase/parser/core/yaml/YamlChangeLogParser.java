@@ -34,21 +34,21 @@ public class YamlChangeLogParser extends YamlParser implements ChangeLogParser {
                 throw new ChangeLogParseException(physicalChangeLogLocation + " does not exist");
             }
 
-            Map parsedYaml;
+            Object parsedYaml;
             try (InputStream changeLogStream = changelog.openInputStream()) {
                 parsedYaml = parseYamlStream(physicalChangeLogLocation, yaml, changeLogStream);
             }
 
-            if ((parsedYaml == null) || parsedYaml.isEmpty()) {
+            if (parsedYaml == null || (parsedYaml instanceof Map && ((Map) parsedYaml).isEmpty())) {
                 throw new ChangeLogParseException("Empty file " + physicalChangeLogLocation);
             }
             DatabaseChangeLog changeLog = new DatabaseChangeLog(DatabaseChangeLog.normalizePath(physicalChangeLogLocation));
 
-            if (!parsedYaml.containsKey(DATABASE_CHANGE_LOG)) {
+            if (!(parsedYaml instanceof Map) || !((Map) parsedYaml).containsKey(DATABASE_CHANGE_LOG)) {
                 throw new ChangeLogParseException("Could not find databaseChangeLog node");
             }
 
-            Object rootList = parsedYaml.get(DATABASE_CHANGE_LOG);
+            Object rootList = ((Map) parsedYaml).get(DATABASE_CHANGE_LOG);
             if (rootList == null) {
                 changeLog.setChangeLogParameters(changeLogParameters);
                 return changeLog;
@@ -96,8 +96,8 @@ public class YamlChangeLogParser extends YamlParser implements ChangeLogParser {
         }
     }
 
-    private Map parseYamlStream(String physicalChangeLogLocation, Yaml yaml, InputStream changeLogStream) throws ChangeLogParseException {
-        Map parsedYaml;
+    private Object parseYamlStream(String physicalChangeLogLocation, Yaml yaml, InputStream changeLogStream) throws ChangeLogParseException {
+        Object parsedYaml;
         try {
             parsedYaml = yaml.load(changeLogStream);
         } catch (Exception e) {
