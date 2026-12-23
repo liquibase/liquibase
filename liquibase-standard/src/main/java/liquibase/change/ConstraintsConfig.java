@@ -178,7 +178,8 @@ public class ConstraintsConfig extends AbstractLiquibaseSerializable implements 
      * The standard addColumn and createTable change types do not support this attribute and warn when it is specified.
      * When liquibase.strict is true, specifying it causes a validation error instead.
      * Warnings use the configured logger: the CLI suppresses them at its default log level; use
-     * --log-level=warning (or a more verbose level) to see them on stderr. Maven displays them as [WARNING] by default.
+     * --log-level=warning (or a more verbose level) to see them on stderr, or in the configured log file.
+     * Maven displays them as [WARNING] by default.
      * Use the sql change type with database-specific CHECK constraint SQL, or the addCheckConstraint change type
      * in Liquibase Secure on supported databases.
      */
