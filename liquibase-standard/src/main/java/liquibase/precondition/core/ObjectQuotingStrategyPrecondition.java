@@ -31,7 +31,9 @@ public class ObjectQuotingStrategyPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        return new ValidationErrors();
+        ValidationErrors validationErrors = new ValidationErrors(this);
+        validationErrors.checkRequiredField("strategy", strategy);
+        return validationErrors;
     }
 
     @Override
