@@ -1,9 +1,14 @@
 package liquibase.resource
 
+import liquibase.Scope
 import liquibase.test.TestContext
 import liquibase.util.StreamUtil
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import java.nio.file.ClosedFileSystemException
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 
 class ClassLoaderResourceAccessorTest extends Specification {
 
@@ -18,6 +23,10 @@ class ClassLoaderResourceAccessorTest extends Specification {
             ] as URL[]
             )
     ))
+
+    def cleanup() {
+        testResourceAccessor.close()
+    }
 
     @Unroll
     def "getAll, checking content: #path"() {
@@ -119,5 +128,85 @@ class ClassLoaderResourceAccessorTest extends Specification {
                         ]
                 ]
         ]
+    }
+
+    def "resources found by search stay readable until the accessor is closed, and it can search again after"() {
+        given:
+        // With directory entries, search() reaches the jar through getResources() as well as through the accessors
+        // configured from the URLClassLoader's URLs, so searching again needs close() to reset both.
+        def jar = createJarWithDirectoryEntries()
+        def jarLoader = new URLClassLoader([jar.toURI().toURL()] as URL[], (ClassLoader) null)
+        def accessor = new ClassLoaderResourceAccessor(jarLoader)
+
+        when:
+        def resources = accessor.search("com/example", true)
+
+        then:
+        resources*.getPath() == ["com/example/searched.txt"]
+        StreamUtil.readStreamAsString(resources[0].openInputStream()) == "Searched"
+
+        when:
+        accessor.close()
+        resources[0].openInputStream()
+
+        then:
+        thrown(ClosedFileSystemException)
+
+        when:
+        def searchedAgain = accessor.search("com/example", true)
+
+        then:
+        StreamUtil.readStreamAsString(searchedAgain[0].openInputStream()) == "Searched"
+
+        cleanup:
+        accessor?.close()
+        jarLoader?.close()
+    }
+
+    def "search opens a jar once when the classloader lists it and also finds the path in it"() {
+        given:
+        def jar = createJarWithDirectoryEntries()
+        def openedRoots = []
+        def countingHandler = new ZipPathHandler() {
+            @Override
+            int getPriority(String root) {
+                return root?.contains(jar.name) ? PRIORITY_SPECIALIZED + 1 : PRIORITY_NOT_APPLICABLE
+            }
+
+            @Override
+            ResourceAccessor getResourceAccessor(String root) throws FileNotFoundException {
+                openedRoots.add(root)
+                return super.getResourceAccessor(root)
+            }
+        }
+        def pathHandlerFactory = Scope.getCurrentScope().getSingleton(PathHandlerFactory)
+        pathHandlerFactory.register(countingHandler)
+        def jarLoader = new URLClassLoader([jar.toURI().toURL()] as URL[], (ClassLoader) null)
+        def accessor = new ClassLoaderResourceAccessor(jarLoader)
+
+        when:
+        def resources = accessor.search("com/example", true)
+
+        then:
+        resources*.getPath() == ["com/example/searched.txt"]
+        openedRoots.size() == 1
+
+        cleanup:
+        accessor?.close()
+        jarLoader?.close()
+        pathHandlerFactory?.removeInstance(countingHandler)
+    }
+
+    private static File createJarWithDirectoryEntries() {
+        def jar = File.createTempFile("class-loader-resource-accessor", ".jar")
+        jar.deleteOnExit()
+        new JarOutputStream(new FileOutputStream(jar)).withCloseable { out ->
+            out.putNextEntry(new JarEntry("com/"))
+            out.putNextEntry(new JarEntry("com/example/"))
+            out.putNextEntry(new JarEntry("com/example/searched.txt"))
+            out.write("Searched".bytes)
+            out.closeEntry()
+        }
+        return jar
     }
 }

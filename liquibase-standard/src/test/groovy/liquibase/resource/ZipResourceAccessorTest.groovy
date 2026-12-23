@@ -1,6 +1,13 @@
 package liquibase.resource
 
+import liquibase.util.StreamUtil
 import spock.lang.Specification
+
+import java.nio.file.ClosedFileSystemException
+import java.nio.file.FileSystemNotFoundException
+import java.nio.file.FileSystems
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import spock.lang.Unroll
 
 class ZipResourceAccessorTest extends Specification {
@@ -10,6 +17,10 @@ class ZipResourceAccessorTest extends Specification {
     def setup() {
         simpleTestAccessor = new ZipResourceAccessor(new File(this.getClass().getClassLoader().getResource("simple-files.jar").toURI()))
 
+    }
+
+    def cleanup() {
+        simpleTestAccessor.close()
     }
 
     @Unroll
@@ -67,6 +78,56 @@ class ZipResourceAccessorTest extends Specification {
                                                 "com/example/everywhere/other-file-everywhere.txt",
                                                 "com/example/everywhere/file-everywhere.txt",
         ]
+    }
+
+    def "close closes the filesystem it opened, which no one else can find"() {
+        given:
+        def jar = new File(this.getClass().getClassLoader().getResource("simple-files.jar").toURI())
+        def resource = simpleTestAccessor.get("file-in-jar-root.txt")
+
+        when:
+        FileSystems.getFileSystem(URI.create("jar:" + jar.toURI()))
+
+        then:
+        thrown(FileSystemNotFoundException)
+
+        when:
+        simpleTestAccessor.close()
+        resource.openInputStream()
+
+        then:
+        thrown(ClosedFileSystemException)
+    }
+
+    def "close also closes the filesystems of embedded jars"() {
+        given:
+        def inner = new ByteArrayOutputStream()
+        new JarOutputStream(inner).withCloseable { out ->
+            out.putNextEntry(new JarEntry("inner.txt"))
+            out.write("Inner".bytes)
+            out.closeEntry()
+        }
+        def outer = File.createTempFile("zip-resource-accessor", ".jar")
+        outer.deleteOnExit()
+        new JarOutputStream(new FileOutputStream(outer)).withCloseable { out ->
+            out.putNextEntry(new JarEntry("lib/inner.jar"))
+            out.write(inner.toByteArray())
+            out.closeEntry()
+        }
+        def accessor = new ZipResourceAccessor(outer.toPath(), ["/lib/inner.jar"] as String[])
+
+        expect:
+        StreamUtil.readStreamAsString(accessor.get("inner.txt").openInputStream()) == "Inner"
+
+        when:
+        accessor.close()
+
+        then:
+        accessor.openedFileSystems.size() == 2
+        accessor.openedFileSystems.every { !it.isOpen() }
+
+        cleanup:
+        accessor?.close()
     }
 
     def describeLocations() {

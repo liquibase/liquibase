@@ -6,14 +6,19 @@ import java.lang.ClassLoader;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.net.URI;
 import java.nio.file.*;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 public class ZipResourceAccessor extends AbstractPathResourceAccessor {
 
     private FileSystem fileSystem;
+
+    /**
+     * The filesystems this accessor opened, outermost first. {@link #close()} closes them.
+     */
+    private final List<FileSystem> openedFileSystems = new ArrayList<>();
 
     /**
      * Creates a FileSystemResourceAccessor with the given directories/files as the roots.
@@ -42,18 +47,12 @@ public class ZipResourceAccessor extends AbstractPathResourceAccessor {
             throw new IllegalArgumentException("Not a jar or zip file: " + file.toAbsolutePath());
         }
 
-        URI finalUri = URI.create("jar:" + file.toUri());
-
         try {
-            try {
-                this.fileSystem = FileSystems.getFileSystem(finalUri);
-            } catch (FileSystemNotFoundException e) {
-                try {
-                    this.fileSystem = FileSystems.newFileSystem(finalUri, Collections.emptyMap(), Scope.getCurrentScope().getClassLoader());
-                } catch (FileSystemAlreadyExistsException ex) {
-                    this.fileSystem = FileSystems.getFileSystem(finalUri);
-                }
-            }
+            // Unlike FileSystems.newFileSystem(URI, ...), the Path overload doesn't register the filesystem with the zip
+            // provider, which would keep it and its index of every entry in the archive reachable until someone closed it.
+            // Nothing else can find this one, so close() can close it.
+            this.fileSystem = FileSystems.newFileSystem(file, Scope.getCurrentScope().getClassLoader());
+            openedFileSystems.add(this.fileSystem);
 
             for (String embeddedPath : embeddedPaths) {
                 Path innerPath = fileSystem.getPath(embeddedPath);
@@ -62,15 +61,30 @@ public class ZipResourceAccessor extends AbstractPathResourceAccessor {
                 } catch (FileSystemNotFoundException e) {
                     this.fileSystem = FileSystems.newFileSystem(innerPath, Scope.getCurrentScope().getClassLoader());
                 }
+                openedFileSystems.add(this.fileSystem);
             }
         } catch (Throwable e) {
+            closeFileSystems();
             throw new IllegalArgumentException(e.getMessage(), e);
         }
     }
 
+    /**
+     * Closes the filesystems this accessor opened. Resources found through it can't be read afterwards.
+     */
     @Override
     public void close() throws Exception {
-        //can't close the filesystem because they often get reused and/or are being used by other things
+        closeFileSystems();
+    }
+
+    private void closeFileSystems() {
+        for (int i = openedFileSystems.size() - 1; i >= 0; i--) {
+            try {
+                openedFileSystems.get(i).close();
+            } catch (Exception e) {
+                Scope.getCurrentScope().getLog(getClass()).fine("Error closing " + openedFileSystems.get(i) + ": " + e.getMessage(), e);
+            }
+        }
     }
 
     @Override
