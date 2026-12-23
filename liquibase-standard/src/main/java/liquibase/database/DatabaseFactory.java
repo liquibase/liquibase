@@ -196,6 +196,9 @@ public class DatabaseFactory implements SingletonObject {
                                              Properties driverProperties,
                                              ResourceAccessor resourceAccessor) throws DatabaseException {
 
+        if (url == null) {
+            throw new DatabaseException("Database URL is null");
+        }
         if (url.startsWith("offline:")) {
             OfflineConnection offlineConnection = new OfflineConnection(url, resourceAccessor);
             offlineConnection.setConnectionUserName(username);
