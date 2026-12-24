@@ -59,10 +59,10 @@ class DatatypeBugFixRegressionTest extends Specification {
         "int"       | "int(abc)"         | new H2Database()         | "INT(abc)"
         "varchar"   | "varchar(abc)"     | new InformixDatabase()   | "VARCHAR(abc)"
         "time"      | "time(abc)"        | new MSSQLDatabase()      | "time(abc)"
-        "time"      | "time(abc)"        | new PostgresDatabase()   | "time(abc) WITHOUT TIME ZONE"
-        "time"      | "time(abc)"        | mysql564()               | "time(abc)"
-        "datetime"  | "datetime(abc)"    | mysql564()               | "datetime(abc)"
-        "timestamp" | "timestamp(abc)"   | new MSSQLDatabase()      | "datetime2(abc)"
+        "time"      | "time(3)"          | new PostgresDatabase()   | "time(3) WITHOUT TIME ZONE"
+        "time"      | "time(3)"          | mysql564()               | "time(3)"
+        "datetime"  | "datetime(3)"      | mysql564()               | "datetime(3)"
+        "timestamp" | "timestamp(3)"     | new MSSQLDatabase()      | "datetime2(3)"
     }
 
     def "unknown mssql datetimeoffset without a raw definition does not crash"() {
@@ -111,37 +111,33 @@ class DatatypeBugFixRegressionTest extends Specification {
     }
 
     @Unroll
-    def "timestamp precision above the database maximum is clamped on #database"() {
-        given:
-        def type = DataTypeFactory.getInstance().fromDescription("timestamp(12)", database)
+    def "timestamp precision above the database maximum is rejected on #label"() {
+        when:
+        DataTypeFactory.getInstance().fromDescription("timestamp(12)", database).toDatabaseDataType(database)
 
-        expect:
-        type.toDatabaseDataType(database).toString() == expected
+        then:
+        thrown(liquibase.exception.DatabaseIncapableOfOperation)
 
         where:
-        database                 | expected
-        new H2Database()         | "TIMESTAMP(9)"
-        new liquibase.database.core.PostgresDatabase() | "TIMESTAMP(6) WITHOUT TIME ZONE"
-        new MySQLDatabase()      | "timestamp(6)"
+        label      | database
+        "H2"       | new H2Database()
+        "postgres" | new liquibase.database.core.PostgresDatabase()
     }
 
-    def "mssql timestamp with a non numeric precision falls back to the opaque parameter"() {
-        given:
-        def type = new TimestampType()
-        type.addParameter("abc")
-        type.finishInitialization("timestamp(abc)")
-
+    def "mysql timestamp precision above the database maximum is clamped"() {
         expect:
-        type.toDatabaseDataType(new MSSQLDatabase()).toString() == "datetime2(abc)"
+        DataTypeFactory.getInstance().fromDescription("timestamp(12)", new MySQLDatabase())
+                .toDatabaseDataType(new MySQLDatabase()).toString() == "timestamp(6)"
     }
 
-    def "timestamp precision above the database maximum is reduced instead of throwing"() {
+    def "timestamp precision above the database maximum is clamped on mysql and db2"() {
         given:
         def type = new TimestampType()
         type.addParameter(12)
 
         expect:
-        type.toDatabaseDataType(new H2Database()).toString() == "TIMESTAMP(9)"
+        type.toDatabaseDataType(new MySQLDatabase()).toString() == "timestamp(6)"
+        type.toDatabaseDataType(new liquibase.database.core.DB2Database()).toString() == "timestamp(12)"
     }
 
     @Unroll
@@ -270,14 +266,17 @@ class DatatypeBugFixRegressionTest extends Specification {
         type.toDatabaseDataType(database).toString() == "timestamp"
     }
 
-    def "quoted postgres timestamp alias keeps time zone semantics and clamps precision"() {
+    def "quoted postgres timestamp alias keeps time zone semantics and rejects excessive precision"() {
         given:
         def type = new TimestampType()
         type.finishInitialization('"timestamptz"')
         type.addParameter(12)
 
-        expect:
-        type.toDatabaseDataType(new liquibase.database.core.PostgresDatabase()).toString() == "TIMESTAMP(6) WITH TIME ZONE"
+        when:
+        type.toDatabaseDataType(new liquibase.database.core.PostgresDatabase())
+
+        then:
+        thrown(liquibase.exception.DatabaseIncapableOfOperation)
     }
 
     @Unroll

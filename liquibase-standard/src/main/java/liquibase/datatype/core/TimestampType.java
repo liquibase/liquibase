@@ -142,12 +142,13 @@ public class TimestampType extends DateTimeType {
             }
             int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
             if (maxFractionalDigits < fractionalDigits) {
-                Scope.getCurrentScope().getLog(getClass()).warning(String.format(
-                        "A timestamp datatype with %d fractional digits was requested, but the DBMS %s only supports " +
-                                "%d digits. Because of this, the number of digits was reduced to %d.",
-                        fractionalDigits, database.getDatabaseProductName(), maxFractionalDigits, maxFractionalDigits)
-                );
-                fractionalDigits = maxFractionalDigits;
+                // Databases with a dedicated branch above (MySQL, DB2, MSSQL) already clamped;
+                // everywhere else keep the historical error instead of silently lowering precision.
+                throw new liquibase.exception.DatabaseIncapableOfOperation(
+                        String.format("Using a TIMESTAMP data type with a fractional precision of %d", fractionalDigits),
+                        String.format("A timestamp datatype with %d fractional digits was requested, but %s only supports %d digits.",
+                                fractionalDigits, database.getDatabaseProductName(), maxFractionalDigits),
+                        database);
             }
             type = new DatabaseDataType("TIMESTAMP", fractionalDigits);
         } else {
