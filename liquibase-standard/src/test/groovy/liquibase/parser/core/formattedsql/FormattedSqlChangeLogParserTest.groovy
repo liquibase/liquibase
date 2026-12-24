@@ -1152,6 +1152,23 @@ create table test (id int);
         "the comment start is in a bracketed identifier"    | "create table [/*] (id int);"
         "the comment start is in a backtick identifier"     | "create table `/*` (id int);"
         "the comment start is in a single line comment"     | "-- matches /tmp/*"
+        "the single line comment has a Unicode separator"   | "-- matches\u2028/*"
+    }
+
+    @Unroll
+    def "parse finds the multi-line comment after #description"() {
+        when:
+        String changeLogWithMultiLineComment = "--liquibase formatted sql\n\n--changeset JohnDoe:12345 stripComments:false\n" + sql
+        DatabaseChangeLog changeLog = new MockFormattedSqlChangeLogParser(changeLogWithMultiLineComment).parse("asdf.sql", new ChangeLogParameters(), new JUnitResourceAccessor())
+
+        then:
+        ((RawSQLChange) changeLog.getChangeSets().get(0).getChanges().get(0)).getSql().contains("-- Comments : text")
+
+        where:
+        description                 | sql
+        "an array element"          | "SELECT ARRAY[1, /* ]\n-- Comments : text\n*/ 2];\n"
+        "a backslash-escaped quote" | "INSERT INTO notes VALUES ('it\\'s');\n/*\n-- Comments : text\n*/\n"
+        "a dollar-quoted string"    | 'SELECT $$it\'s$$;\n/*\n-- Comments : text\n*/\n'
     }
 
     def parse_withWithCommentOutsideChangeSet() {

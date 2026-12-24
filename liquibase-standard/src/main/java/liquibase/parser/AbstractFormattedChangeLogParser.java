@@ -201,7 +201,7 @@ public abstract class AbstractFormattedChangeLogParser implements ChangeLogParse
      * Matches the start of a multi-line comment, or a complete single line comment, string literal or quoted identifier.
      */
     private final Pattern commentStartOrQuotedTextPattern = Pattern.compile(
-            String.format("(?<start>%s)|%s.*|'[^']*'|\"[^\"]*\"|`[^`\\r\\n]*`|\\[[^\\]\\r\\n]*\\]",
+            String.format("(?<start>%s)|%s[^\\r\\n]*|'[^']*'|\"[^\"]*\"|`[^`\\r\\n]*`|\\[[^\\d,\\]\\r\\n][^\\]\\r\\n]*\\]",
                     getStartMultiLineCommentSequence(), getSingleLineCommentSequence()));
 
     private final Pattern multiLineCommentEndPattern = Pattern.compile(getEndMultiLineCommentSequence());
