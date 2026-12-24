@@ -104,7 +104,7 @@ public abstract class AbstractChangeGenerator implements ChangeGenerator {
         char[] chars = stringToDoctor.toCharArray();
         char[] output = new char[chars.length];
         for (int i=0;  i < chars.length; i++) {
-          if (chars[i] == '$' && chars[i+1] == '{') {
+          if (chars[i] == '$' && (i + 1 < chars.length) && chars[i+1] == '{') {
             startProp = true;
             output[pos] = '$';
             output[pos+1] = '{';

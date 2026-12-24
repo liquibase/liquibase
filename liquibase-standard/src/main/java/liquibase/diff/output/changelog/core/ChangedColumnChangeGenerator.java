@@ -272,6 +272,28 @@ public class ChangedColumnChangeGenerator extends AbstractChangeGenerator implem
                             } else {
                                 change.setDefaultValueComputed(((DatabaseFunction) value));
                             }
+                        } else if (value instanceof String) {
+                            String stringValue = value.toString();
+                            if ("true".equalsIgnoreCase(stringValue) || "1".equals(stringValue)) {
+                                change.setDefaultValueBoolean(true);
+                            } else if ("false".equalsIgnoreCase(stringValue) || "0".equals(stringValue)) {
+                                change.setDefaultValueBoolean(false);
+                            } else {
+                                change.setDefaultValue(stringValue);
+                            }
+                        } else if (value instanceof Number) {
+                            // a bit column with a numeric default must not become the string "1"/"0"
+                            int numeric = ((Number) value).intValue();
+                            if (numeric == 1) {
+                                change.setDefaultValueBoolean(true);
+                            } else if (numeric == 0) {
+                                change.setDefaultValueBoolean(false);
+                            } else {
+                                // other numbers do not validate on native-boolean databases; replay as a function
+                                change.setDefaultValueComputed(new DatabaseFunction(value.toString()));
+                            }
+                        } else {
+                            change.setDefaultValue(value.toString());
                         }
                     }
                 } else if (value instanceof Date) {
