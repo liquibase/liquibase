@@ -1149,6 +1149,8 @@ create table test (id int);
         "the multi-line comment is closed on another line"  | "/* first\nsecond */"
         "the comment start is in a string literal"          | "insert into files values ('/*');"
         "the comment start is in a quoted identifier"       | 'create table "/*" (id int);'
+        "the comment start is in a bracketed identifier"    | "create table [/*] (id int);"
+        "the comment start is in a backtick identifier"     | "create table `/*` (id int);"
         "the comment start is in a single line comment"     | "-- matches /tmp/*"
     }
 

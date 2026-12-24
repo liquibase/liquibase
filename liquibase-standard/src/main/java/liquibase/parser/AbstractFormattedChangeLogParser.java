@@ -198,11 +198,13 @@ public abstract class AbstractFormattedChangeLogParser implements ChangeLogParse
     public final Pattern ROLLBACK_MULTI_LINE_END_PATTERN = Pattern.compile(ROLLBACK_MULTI_LINE_END_REGEX, Pattern.CASE_INSENSITIVE);
 
     /**
-     * Matches a complete comment or quoted text. The "end" group is only set for a multi-line comment that is closed.
+     * Matches the start of a multi-line comment, or a complete single line comment, string literal or quoted identifier.
      */
-    private final Pattern commentOrQuotedTextPattern = Pattern.compile(
-            String.format("(?<start>%s)(?s:.*?)(?:(?<end>%s)|\\z)|%s.*|'[^']*'|\"[^\"]*\"",
-                    getStartMultiLineCommentSequence(), getEndMultiLineCommentSequence(), getSingleLineCommentSequence()));
+    private final Pattern commentStartOrQuotedTextPattern = Pattern.compile(
+            String.format("(?<start>%s)|%s.*|'[^']*'|\"[^\"]*\"|`[^`\\r\\n]*`|\\[[^\\]\\r\\n]*\\]",
+                    getStartMultiLineCommentSequence(), getSingleLineCommentSequence()));
+
+    private final Pattern multiLineCommentEndPattern = Pattern.compile(getEndMultiLineCommentSequence());
 
     public static final String WORD_RESULT_REGEX = "^(?:expectedResult:)?(\\w+) (.*)";
     public static final String SINGLE_QUOTE_RESULT_REGEX = "^(?:expectedResult:)?'([^']+)' (.*)";
@@ -744,10 +746,16 @@ public abstract class AbstractFormattedChangeLogParser implements ChangeLogParse
      * Comment sequences in quoted text or in single line comments are ignored.
      */
     private boolean isInsideMultiLineComment(CharSequence text) {
-        Matcher matcher = commentOrQuotedTextPattern.matcher(text);
-        while (matcher.find()) {
-            if (matcher.group("start") != null && matcher.group("end") == null) {
-                return true;
+        Matcher tokenMatcher = commentStartOrQuotedTextPattern.matcher(text);
+        Matcher commentEndMatcher = multiLineCommentEndPattern.matcher(text);
+        int position = 0;
+        while (tokenMatcher.find(position)) {
+            position = tokenMatcher.end();
+            if (tokenMatcher.group("start") != null) {
+                if (!commentEndMatcher.find(position)) {
+                    return true;
+                }
+                position = commentEndMatcher.end();
             }
         }
         return false;
