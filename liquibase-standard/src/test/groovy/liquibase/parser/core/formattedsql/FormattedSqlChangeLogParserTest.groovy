@@ -1093,6 +1093,65 @@ not ignoreLines here
         thrown(ChangeLogParseException)
     }
 
+    @Unroll
+    def "parse allows '#commentLine' inside a multi-line comment"() {
+        when:
+        String changeLogWithMultiLineComment = """--liquibase formatted sql
+
+--changeset views:VW_DIM stripComments:false runOnChange:true
+CREATE OR REPLACE VIEW VW_DIM
+/*******************************************************************
+-- View name: VW_DIM
+-- Purpose :
+${commentLine}
+-- Revision history :
+*******************************************************************/
+AS (SELECT 1 AS ID);
+"""
+        DatabaseChangeLog changeLog = new MockFormattedSqlChangeLogParser(changeLogWithMultiLineComment).parse("asdf.sql", new ChangeLogParameters(), new JUnitResourceAccessor())
+
+        then:
+        changeLog.getChangeSets().size() == 1
+        changeLog.getChangeSets().get(0).getComments() == null
+        String sql = ((RawSQLChange) changeLog.getChangeSets().get(0).getChanges().get(0)).getSql()
+        sql.contains(commentLine.trim())
+        sql.contains("AS (SELECT 1 AS ID)")
+
+        where:
+        commentLine << [
+                "-- Comments :",
+                "-- Comments on this view",
+                "--comments: initial version",
+                "- Comment: initial version",
+                "-- Comments : it's the last line */ /* and another one"
+        ]
+    }
+
+    @Unroll
+    def "parse still rejects '--comments' when #description"() {
+        when:
+        String changeLogWithPluralComment = """--liquibase formatted sql
+
+--changeset JohnDoe:12345
+${precedingSql}
+--comments: This is a test comment
+create table test (id int);
+"""
+        new MockFormattedSqlChangeLogParser(changeLogWithPluralComment).parse("asdf.sql", new ChangeLogParameters(), new JUnitResourceAccessor())
+
+        then:
+        def e = thrown(ChangeLogParseException)
+        e.getMessage().contains("--comment <comment>")
+
+        where:
+        description                                         | precedingSql
+        "the multi-line comment is closed on the same line" | "/* closed */"
+        "the multi-line comment is closed on another line"  | "/* first\nsecond */"
+        "the comment start is in a string literal"          | "insert into files values ('/*');"
+        "the comment start is in a quoted identifier"       | 'create table "/*" (id int);'
+        "the comment start is in a single line comment"     | "-- matches /tmp/*"
+    }
+
     def parse_withWithCommentOutsideChangeSet() {
         when:
         String changeLogWithComment = "--liquibase formatted sql\n\n" +
