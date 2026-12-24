@@ -78,6 +78,7 @@ public abstract class SqlUtil {
         if (!(val instanceof String)) {
             return val;
         }
+        String stringVal = (String) val;
 
         int typeId = Integer.MIN_VALUE;
         if (type.getDataTypeId() != null) {
@@ -86,7 +87,6 @@ public abstract class SqlUtil {
 
         LiquibaseDataType liquibaseDataType = DataTypeFactory.getInstance().from(type, database);
 
-        String stringVal = (String) val;
         if (stringVal.isEmpty()) {
             if (liquibaseDataType instanceof CharType) {
                 return "";

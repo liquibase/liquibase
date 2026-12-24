@@ -387,10 +387,10 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
         }
 
         if (database instanceof FirebirdDatabase) {
-            if ("BLOB SUB_TYPE 0".equals(columnTypeName)) {
+            if ("BLOB SUB_TYPE 0".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "BLOB";
             }
-            if ("BLOB SUB_TYPE 1".equals(columnTypeName)) {
+            if ("BLOB SUB_TYPE 1".equalsIgnoreCase(columnTypeName)) {
                 columnTypeName = "CLOB";
             }
         }
@@ -545,7 +545,7 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
             }
 
             Object columnDef = columnMetadataResultSet.get(COLUMN_DEF_COL);
-            if ("CHAR".equalsIgnoreCase(columnInfo.getType().getTypeName()) && (columnDef instanceof String) && !
+            if ((columnInfo.getType() != null) && "CHAR".equalsIgnoreCase(columnInfo.getType().getTypeName()) && (columnDef instanceof String) && !
                     ((String) columnDef).startsWith("'") && !((String) columnDef).endsWith("'")) {
                 return new DatabaseFunction((String) columnDef);
             }
@@ -588,7 +588,8 @@ public class ColumnSnapshotGenerator extends JdbcSnapshotGenerator {
         }
 
         if (database instanceof SybaseASADatabase) {
-            String defaultValue = (String) columnMetadataResultSet.get(COLUMN_DEF_COL);
+            Object defaultValueObject = columnMetadataResultSet.get(COLUMN_DEF_COL);
+            String defaultValue = defaultValueObject == null ? null : defaultValueObject.toString();
             if (defaultValue != null) {
                 // SQL Anywhere returns `CURRENT DATE` (without underscore), which no other RDBMS would understand
                defaultValue = defaultValue.replaceAll("(?i)\\bCURRENT\\s+DATE\\b", "{fn CURDATE()}");
