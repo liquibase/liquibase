@@ -31,6 +31,28 @@ public class TimestampType extends DateTimeType {
         String originalDefinition = StringUtil.trimToEmpty(getRawDefinition());
         // Quoted identifiers (e.g. "timestamptz" from a snapshot) must not hide aliases.
         String checkDefinition = originalDefinition.replaceFirst("^[\\[\"`']+", "").replaceFirst("[\\]\"`']+$", "");
+        // Databases with a dedicated clamp below (MySQL, DB2) keep it; all others keep the
+        // historical precision error.
+        if (getParameters().length > 0 && !(database instanceof MySQLDatabase) && !(database instanceof DB2Database)) {
+            Integer desiredLength = null;
+            try {
+                // A two-parameter PostgreSQL definition carries the precision in the second parameter
+                int precisionIndex = ((database instanceof AbstractPostgresDatabase) && (getParameters().length == 2)) ? 1 : 0;
+                desiredLength = Integer.parseInt(String.valueOf(getParameters()[precisionIndex]));
+            } catch (NumberFormatException e) {
+                // That is ok, we won't touch the parameter in this case.
+            }
+            if (desiredLength != null) {
+                int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
+                if (maxFractionalDigits < desiredLength) {
+                    throw new liquibase.exception.DatabaseIncapableOfOperation(
+                            String.format("Using a TIMESTAMP data type with a fractional precision of %d", desiredLength),
+                            String.format("A timestamp datatype with %d fractional digits was requested, but %s only supports %d digits.",
+                                    desiredLength, database.getDatabaseProductName(), maxFractionalDigits),
+                            database);
+                }
+            }
+        }
         if (database instanceof MySQLDatabase) {
             // MySQL uses plain TIMESTAMP which automatically converts to/from UTC
             // All timestamp types (with or without timezone) map to TIMESTAMP
@@ -54,6 +76,9 @@ public class TimestampType extends DateTimeType {
                     int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
                     int precision = Integer.parseInt(parameters[0].toString());
                     if (maxFractionalDigits == 0) {
+                        Scope.getCurrentScope().getLog(getClass()).warning(
+                                "MySQL does not support a timestamp precision of '" + precision
+                                        + "' - removing the precision");
                         parameters = new Object[0];
                     } else if (precision > maxFractionalDigits) {
                         Scope.getCurrentScope().getLog(getClass()).warning(
@@ -142,13 +167,12 @@ public class TimestampType extends DateTimeType {
             }
             int maxFractionalDigits = database.getMaxFractionalDigitsForTimestamp();
             if (maxFractionalDigits < fractionalDigits) {
-                // Databases with a dedicated branch above (MySQL, DB2, MSSQL) already clamped;
-                // everywhere else keep the historical error instead of silently lowering precision.
-                throw new liquibase.exception.DatabaseIncapableOfOperation(
-                        String.format("Using a TIMESTAMP data type with a fractional precision of %d", fractionalDigits),
-                        String.format("A timestamp datatype with %d fractional digits was requested, but %s only supports %d digits.",
-                                fractionalDigits, database.getDatabaseProductName(), maxFractionalDigits),
-                        database);
+                Scope.getCurrentScope().getLog(getClass()).warning(String.format(
+                        "A timestamp datatype with %d fractional digits was requested, but the DBMS %s only supports " +
+                                "%d digits. Because of this, the number of digits was reduced to %d.",
+                        fractionalDigits, database.getDatabaseProductName(), maxFractionalDigits, maxFractionalDigits)
+                );
+                fractionalDigits = maxFractionalDigits;
             }
             type = new DatabaseDataType("TIMESTAMP", fractionalDigits);
         } else {
@@ -234,6 +258,9 @@ public class TimestampType extends DateTimeType {
         if (precision <= maxFractionalDigits) {
             return definition;
         }
+        Scope.getCurrentScope().getLog(getClass()).warning(
+                "MySQL does not support a timestamp precision of '" + precision
+                        + "' - resetting to the maximum of '" + maxFractionalDigits + "'");
         String attributes = matcher.group(3);
 
         if (maxFractionalDigits == 0) {
