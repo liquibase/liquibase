@@ -16,7 +16,7 @@
     <properties>
         <deploy.repositoryId>liquibase</deploy.repositoryId>
         <deploy.url>https://maven.pkg.github.com/liquibase/liquibase</deploy.url>
-        <h2.version>2.5.252</h2.version>
+        <h2.version>2.6.260</h2.version>
         <assemblyConfigFile>src/main/assembly/assembly-bin.xml</assemblyConfigFile>
         <maven.deploy.skip>true</maven.deploy.skip>
         <maven.install.skip>true</maven.install.skip>
@@ -205,7 +205,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <version>3.4.0</version>
+                <version>3.5.0</version>
                 <configuration>
                     <!-- sources.jar from this module is the shaded sources of others -->
                     <skipSource>true</skipSource>
