@@ -329,6 +329,9 @@ public class CommandLineUtils {
             schemas, String snapshotTypes, String author, String context, String dataDir, DiffOutputControl
             diffOutputControl, boolean overwriteOutputFile, String runOnChangeTypes, String replaceIfExistsTypes) throws IOException, ParserConfigurationException,
             LiquibaseException {
+        if (schemas == null) {
+            schemas = new CatalogAndSchema[]{new CatalogAndSchema(originalDatabase.getDefaultCatalogName(), originalDatabase.getDefaultSchemaName())};
+        }
         CompareControl.SchemaComparison[] comparisons = new CompareControl.SchemaComparison[schemas.length];
         int i = 0;
         for (CatalogAndSchema schema : schemas) {
