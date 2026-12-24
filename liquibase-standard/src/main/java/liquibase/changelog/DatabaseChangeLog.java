@@ -192,7 +192,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
 
     public String getLogicalFilePath() {
         String returnPath = logicalFilePath;
-        if (StringUtils.isEmpty(logicalFilePath)) {
+        if (logicalFilePath == null) {
             returnPath = physicalFilePath;
         }
         if (returnPath == null) {
@@ -207,7 +207,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     }
 
     public String getFilePath() {
-        if (StringUtils.isEmpty(logicalFilePath)) {
+        if (logicalFilePath == null) {
             return physicalFilePath;
         } else {
             return getLogicalFilePath();
@@ -293,8 +293,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
             for (ChangeSet changeSet : this.changeSets) {
                 if (changeSet.getAuthor().equalsIgnoreCase(author) && changeSet.getId().equalsIgnoreCase(id) && isDbmsMatch(changeSet.getDbmsSet())) {
                     final String changesetNormalizedPath = normalizePath(changeSet.getFilePath());
-                    if ((changesetNormalizedPath != null && changesetNormalizedPath.equalsIgnoreCase(normalizedPath))
-                            || isEmptyStoredPathMatch(normalizedPath, changeSet)) {
+                    if (changesetNormalizedPath != null && changesetNormalizedPath.equalsIgnoreCase(normalizedPath)) {
                         changeSetsToReturn.add(changeSet);
                     }
                 }
@@ -1313,21 +1312,8 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
                 ranChangeSets.stream().filter(rc ->
                         rc.getId().equals(changeSet.getId()) &&
                                 rc.getAuthor().equals(changeSet.getAuthor()) &&
-                                (rc.getStoredChangeLog().equals(changeSet.getFilePath())
-                                        || isEmptyStoredPathMatch(rc.getStoredChangeLog(), changeSet))).findFirst();
+                                rc.getStoredChangeLog().equals(changeSet.getFilePath())).findFirst();
         return ranChangeSet.isPresent();
-    }
-
-    /**
-     * A changelog with an empty logicalFilePath stored its changesets under an empty path. Now that an
-     * empty logical path falls back to the physical path, keep matching those history rows so the
-     * changesets are not treated as pending again.
-     */
-    private boolean isEmptyStoredPathMatch(String storedPath, ChangeSet changeSet) {
-        return StringUtils.isEmpty(storedPath)
-                && (changeSet.getChangeLog() != null)
-                && "".equals(changeSet.getChangeLog().getRawLogicalFilePath())
-                && (changeSet.getLogicalFilePath() == null);
     }
 
     private void modifyChangeSets(ModifyChangeSets modifyChangeSets, ChangeSet changeSet) {
