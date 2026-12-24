@@ -82,6 +82,7 @@ class TableAndJdbcSnapshotBehaviorTest extends Specification {
         "postgres quoted"        | new PostgresDatabase() | '"name"' | "name"
         "postgres escaped quote" | new PostgresDatabase() | '"a""b"' | 'a"b'
         "postgres unquoted"      | new PostgresDatabase() | "name"   | "name"
+        "postgres expression keeps quotes" | new PostgresDatabase() | 'lower("First")' | 'lower("First")'
         "h2 plain"               | new H2Database()    | "name"      | "name"
     }
 
