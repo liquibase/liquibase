@@ -63,7 +63,9 @@ public class InsertGenerator extends AbstractSqlGenerator<InsertStatement> {
         }
 
         sql.append(") ");
-        if (database instanceof PostgresDatabase && ((PostgresDatabase) database).supportsOverridingSystemValue()) {
+        // Liquibase's own tables (DATABASECHANGELOG, DATABASECHANGELOGLOCK) have no identity columns
+        if (database instanceof PostgresDatabase && ((PostgresDatabase) database).supportsOverridingSystemValue()
+                && !database.isLiquibaseObject(getAffectedTable(statement))) {
             sql.append("OVERRIDING SYSTEM VALUE ");
         }
         sql.append("VALUES ");

@@ -6,7 +6,9 @@ import liquibase.database.core.CockroachDatabase
 import liquibase.database.core.H2Database
 import liquibase.database.core.PostgresDatabase
 import liquibase.exception.DatabaseException
+import liquibase.sqlgenerator.SqlGeneratorFactory
 import liquibase.statement.InsertExecutablePreparedStatement
+import liquibase.statement.core.InitializeDatabaseChangeLogLockTableStatement
 import liquibase.statement.core.InsertOrUpdateStatement
 import liquibase.statement.core.InsertSetStatement
 import liquibase.statement.core.InsertStatement
@@ -79,6 +81,38 @@ class InsertGeneratorPostgresTest extends Specification {
 
         where:
         database << [new CockroachDatabase(), new H2Database()]
+    }
+
+    @Unroll
+    def "insert into the #description table has no clause"() {
+        given:
+        def database = postgres(17)
+        customize(database)
+        def statement = new InsertStatement(database.getLiquibaseCatalogName(), database.getLiquibaseSchemaName(), tableName(database))
+                .addColumnValue("id", 1)
+
+        when:
+        def sql = new InsertGenerator().generateSql(statement, database, null)[0].toSql()
+
+        then:
+        sql.endsWith("(id) VALUES (1)")
+
+        where:
+        description                     | customize                                                | tableName
+        "change log"                    | { }                                                      | { it.getDatabaseChangeLogTableName() }
+        "change log lock"               | { }                                                      | { it.getDatabaseChangeLogLockTableName() }
+        "renamed change log"            | { it.setDatabaseChangeLogTableName("my_log") }           | { "my_log" }
+        "renamed change log lock"       | { it.setDatabaseChangeLogLockTableName("my_lock") }      | { "my_lock" }
+        "change log in its own schema"  | { it.setLiquibaseSchemaName("lb") }                      | { it.getDatabaseChangeLogTableName() }
+    }
+
+    def "lock table initialization has no clause"() {
+        when:
+        def sql = SqlGeneratorFactory.getInstance().generateSql(new InitializeDatabaseChangeLogLockTableStatement(), postgres(17))*.toSql()
+
+        then:
+        sql.any { it.startsWith("INSERT INTO databasechangeloglock") }
+        sql.every { !it.contains("OVERRIDING") }
     }
 
     def "a batch of inserts has the clause once, in the header"() {

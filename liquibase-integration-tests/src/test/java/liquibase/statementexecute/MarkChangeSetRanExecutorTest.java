@@ -99,14 +99,7 @@ public class MarkChangeSetRanExecutorTest extends AbstractExecutorTest {
                         "('a', 'b', 'c', now(), 1, " +
                         "'9:d41d8cd98f00b204e9800998ecf8427e', 'empty', '', 'executed', 'e', null, '" + version + "'," +
                         " '%s')", deploymentId),
-                H2Database.class, CockroachDatabase.class);
-        assertCorrect(String.format("insert into databasechangelog (id, author, filename, dateexecuted, orderexecuted, " +
-                        "md5sum, description, comments, exectype, contexts, labels, liquibase, deployment_id) " +
-                        "overriding system value values " +
-                        "('a', 'b', 'c', now(), 1, " +
-                        "'9:d41d8cd98f00b204e9800998ecf8427e', 'empty', '', 'executed', 'e', null, '" + version + "'," +
-                        " '%s')", deploymentId),
-                PostgresDatabase.class, EnterpriseDBDatabase.class);
+                PostgresDatabase.class, H2Database.class, CockroachDatabase.class, EnterpriseDBDatabase.class);
         assertCorrect(String.format("insert into databasechangelog (id, author, filename, dateexecuted, orderexecuted, " +
                         "md5sum, description, comments, exectype, contexts, labels, liquibase, deployment_id) values " +
                         "('a', 'b', 'c', date('now'), 1, " +
