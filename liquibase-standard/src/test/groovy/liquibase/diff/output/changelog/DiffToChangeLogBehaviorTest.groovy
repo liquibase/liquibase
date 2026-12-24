@@ -132,6 +132,8 @@ class DiffToChangeLogBehaviorTest extends Specification {
         def changes = changeTypes.collect { type ->
             if (type == "raw") {
                 return new RawSQLChange("SET X Y")
+            } else if (type == "ddl") {
+                return new RawSQLChange("CREATE TABLE T (id INT)")
             } else if (type == "insert") {
                 return new InsertDataChange()
             } else {
@@ -148,6 +150,7 @@ class DiffToChangeLogBehaviorTest extends Specification {
         "two ddl changes"    | ["raw", "raw"]        | false
         "data then ddl"      | ["insert", "raw"]     | false
         "two ddl+data"       | ["raw", "insert"]     | false
+        "two real ddl"       | ["ddl", "ddl"]        | true
     }
 
     def "sorting support depends on the database"() {

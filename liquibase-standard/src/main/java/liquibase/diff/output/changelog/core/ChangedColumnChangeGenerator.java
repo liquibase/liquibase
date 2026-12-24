@@ -281,6 +281,16 @@ public class ChangedColumnChangeGenerator extends AbstractChangeGenerator implem
                             } else {
                                 change.setDefaultValue(stringValue);
                             }
+                        } else if (value instanceof Number) {
+                            // a bit column with a numeric default must not become the string "1"/"0"
+                            int numeric = ((Number) value).intValue();
+                            if (numeric == 1) {
+                                change.setDefaultValueBoolean(true);
+                            } else if (numeric == 0) {
+                                change.setDefaultValueBoolean(false);
+                            } else {
+                                change.setDefaultValueNumeric(value.toString());
+                            }
                         } else {
                             change.setDefaultValue(value.toString());
                         }

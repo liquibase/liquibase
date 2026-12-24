@@ -170,6 +170,32 @@ class MissingObjectChangeGeneratorBehaviorTest extends Specification {
         !change.validate(new H2Database()).hasErrors()
     }
 
+    def "numeric #number default on a boolean column maps to boolean #expected"() {
+        given:
+        def table = new Table("catalog", "schema", "t")
+        def column = new Column("flag")
+        column.setRelation(table)
+        column.setType(new DataType("boolean"))
+        def differences = new ObjectDifferences(new CompareControl())
+        differences.addDifference("defaultValue", number, expected)
+        def changes = []
+
+        when:
+        new ChangedColumnChangeGenerator().handleDefaultValueDifferences(
+                column, differences, new DiffOutputControl(), changes, new MockDatabase(), new MockDatabase())
+
+        then:
+        changes.size() == 1
+        def change = (AddDefaultValueChange) changes[0]
+        change.defaultValueBoolean == expected
+        !change.validate(new H2Database()).hasErrors()
+
+        where:
+        number | expected
+        1      | true
+        0      | false
+    }
+
     // ---- merged from MissingTableCoverageTest.groovy ----
 
 
@@ -796,5 +822,52 @@ class MissingObjectChangeGeneratorBehaviorTest extends Specification {
         nullable | expected
         false    | true
         true     | false
+    }
+
+    def "fixMissing propagates partitionBy from postgres reference table"() {
+        given:
+        def table = new Table(null, "public", "test_tbl_part")
+        table.addColumn(new Column("test_date_int").setType(new DataType("int")))
+        table.setPartitionBy("RANGE (test_date_int)")
+
+        when:
+        def changes = new MissingTableChangeGenerator().fixMissing(
+                table, new DiffOutputControl(), new PostgresDatabase(), new PostgresDatabase(),
+                new ChangeGeneratorChain(null))
+
+        then:
+        changes.length == 1
+        ((CreateTableChange) changes[0]).getPartitionBy() == "RANGE (test_date_int)"
+    }
+
+    def "fixMissing leaves partitionBy null when reference table has no partition spec"() {
+        given:
+        def table = new Table(null, "public", "plain_tbl")
+        table.addColumn(new Column("id").setType(new DataType("int")))
+
+        when:
+        def changes = new MissingTableChangeGenerator().fixMissing(
+                table, new DiffOutputControl(), new PostgresDatabase(), new PostgresDatabase(),
+                new ChangeGeneratorChain(null))
+
+        then:
+        ((CreateTableChange) changes[0]).getPartitionBy() == null
+    }
+
+    def "fixMissing handles a table whose unique constraint collection is absent"() {
+        given:
+        def table = new Table(null, "public", "no_uq_tbl")
+        table.addColumn(new Column("id").setType(new DataType("int")))
+        table.setAttribute("uniqueConstraints", null)
+
+        when:
+        def changes = new MissingTableChangeGenerator().fixMissing(
+                table, new DiffOutputControl(), new PostgresDatabase(), new PostgresDatabase(),
+                new ChangeGeneratorChain(null))
+
+        then:
+        table.getUniqueConstraints() == null
+        changes.length == 1
+        ((CreateTableChange) changes[0]).getTableName() == "no_uq_tbl"
     }
 }
