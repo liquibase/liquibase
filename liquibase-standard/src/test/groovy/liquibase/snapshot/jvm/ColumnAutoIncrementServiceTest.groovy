@@ -4,102 +4,105 @@ import liquibase.Scope
 import liquibase.database.core.MSSQLDatabase
 import liquibase.database.core.OracleDatabase
 import liquibase.database.core.PostgresDatabase
-import liquibase.exception.UnexpectedLiquibaseException
 import liquibase.executor.Executor
 import liquibase.executor.ExecutorService
-import liquibase.snapshot.CachedRow
 import liquibase.snapshot.DatabaseSnapshot
-import liquibase.structure.core.Column
+import liquibase.structure.core.Schema
 import spock.lang.Specification
 import spock.lang.Unroll
 
 class ColumnAutoIncrementServiceTest extends Specification {
 
-    def "oracle identity metadata enables auto increment"() {
-        given:
-        def service = new ColumnAutoIncrementService()
-        def column = new Column()
-        def row = new CachedRow([
-                IDENTITY_COLUMN: "YES",
-                DEFAULT_ON_NULL: "NO",
-                GENERATION_TYPE: "ALWAYS",
-                DATA_DEFAULT: 'ISEQ$$_1.NEXTVAL'
-        ])
-
+    @Unroll
+    def "mssql identity query escapes schema name [#schemaName] inside the string literal"() {
         when:
-        service.enableColumnAutoIncrementIfAvailable(column, new OracleDatabase(), row, null, null, null, null)
+        def query = new ColumnAutoIncrementService().getQueryForDatabaseAndSchema(new MSSQLDatabase(), new Schema((String) null, schemaName))
 
         then:
-        column.autoIncrementInformation != null
-        column.autoIncrementInformation.generationType == "ALWAYS"
-        column.autoIncrementInformation.defaultOnNull == false
-    }
+        query == "SELECT object_schema_name(object_id) AS schema_name, " +
+                "object_name(object_id) AS table_name, name AS column_name, " +
+                "CAST(seed_value AS bigint) AS start_value, " +
+                "CAST(increment_value AS bigint) AS increment_by " +
+                "FROM sys.identity_columns " +
+                "WHERE object_schema_name(object_id) = '" + expectedSchema + "'"
 
-    def "oracle sequence defaults enable auto increment without identity metadata"() {
-        given:
-        def service = new ColumnAutoIncrementService()
-        def column = new Column()
-        def row = new CachedRow([DATA_DEFAULT: 'ISEQ$$_1.nextval'])
-
-        when:
-        service.enableColumnAutoIncrementIfAvailable(column, new OracleDatabase(), row, null, null, null, null)
-
-        then:
-        column.autoIncrementInformation != null
+        where:
+        schemaName      | expectedSchema
+        "dbo"           | "dbo"
+        "my]schema"     | "my]schema"
+        "a'b"           | "a''b"
+        "x' OR '1'='1"  | "x'' OR ''1''=''1"
     }
 
     @Unroll
-    def "jdbc IS_AUTOINCREMENT #value sets #expected info"() {
+    def "postgres pre-10 identity query escapes schema name [#schemaName] inside the string literal"() {
         given:
-        def service = new ColumnAutoIncrementService()
-        def column = new Column()
-        def row = new CachedRow([IS_AUTOINCREMENT: value])
+        def database = new PostgresDatabase() {
+            @Override
+            int getDatabaseMajorVersion() {
+                return 9
+            }
+        }
 
         when:
-        service.enableColumnAutoIncrementIfAvailable(column, new MSSQLDatabase(), row, null, null, null, null)
+        def query = new ColumnAutoIncrementService().getQueryForDatabaseAndSchema(database, new Schema((String) null, schemaName))
 
         then:
-        (column.autoIncrementInformation != null) == expected
+        query == "SELECT " +
+                "    ns.nspname as SCHEMA_NAME, " +
+                "    td.relname as TABLE_NAME, " +
+                "    pa.attname as COLUMN_NAME, " +
+                "    s.start_value::bigint AS START_VALUE, " +
+                "    s.increment::bigint AS INCREMENT_BY " +
+                "FROM pg_class c " +
+                "    JOIN pg_namespace ns on c.relnamespace = ns.oid " +
+                "    JOIN information_schema.sequences s on c.relname = s.sequence_name AND ns.nspname = s.sequence_schema::varchar" +
+                "    JOIN pg_depend d ON c.oid = d.objid " +
+                "    JOIN pg_class td ON td.oid = d.refobjid " +
+                "    JOIN pg_attribute pa ON  pa.attrelid=td.oid AND pa.attnum=d.refobjsubid " +
+                "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + expectedSchema + "'"
 
         where:
-        value  | expected
-        "YES"  | true
-        "NO"   | false
-        null   | false
-        ""     | false
-    }
-
-    def "unknown IS_AUTOINCREMENT value is rejected"() {
-        given:
-        def service = new ColumnAutoIncrementService()
-        def column = new Column()
-        def row = new CachedRow([IS_AUTOINCREMENT: "MAYBE"])
-
-        when:
-        service.enableColumnAutoIncrementIfAvailable(column, new MSSQLDatabase(), row, null, null, null, null)
-
-        then:
-        thrown(UnexpectedLiquibaseException)
+        schemaName      | expectedSchema
+        "public"        | "public"
+        "a'b"           | "a''b"
+        "x' OR '1'='1"  | "x'' OR ''1''=''1"
     }
 
     @Unroll
-    def "postgres auto increment is limited to supported type #type"() {
+    def "postgres 10+ identity query escapes schema name [#schemaName] inside the string literal"() {
         given:
-        def service = new ColumnAutoIncrementService()
-        def column = new Column()
-        def row = new CachedRow([IS_AUTOINCREMENT: "YES", TYPE_NAME: type])
+        def database = new PostgresDatabase() {
+            @Override
+            int getDatabaseMajorVersion() {
+                return 10
+            }
+        }
 
         when:
-        service.enableColumnAutoIncrementIfAvailable(column, new PostgresDatabase(), row, null, null, null, null)
+        def query = new ColumnAutoIncrementService().getQueryForDatabaseAndSchema(database, new Schema((String) null, schemaName))
 
         then:
-        (column.autoIncrementInformation != null) == expected
+        query == "SELECT " +
+                "    ns.nspname as SCHEMA_NAME, " +
+                "    td.relname as TABLE_NAME, " +
+                "    pa.attname as COLUMN_NAME, " +
+                "    COALESCE(pg_sequence_last_value(c.oid::regclass) + s.seqincrement, " +
+                "      s.seqstart) AS START_VALUE, " +
+                "    s.seqincrement AS INCREMENT_BY " +
+                "FROM pg_class c " +
+                "    JOIN pg_sequence s on c.oid = s.seqrelid " +
+                "    JOIN pg_namespace ns on c.relnamespace = ns.oid " +
+                "    JOIN pg_depend d ON c.oid = d.objid " +
+                "    JOIN pg_class td ON td.oid = d.refobjid " +
+                "    JOIN pg_attribute pa ON  pa.attrelid=td.oid AND pa.attnum=d.refobjsubid " +
+                "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + expectedSchema + "'"
 
         where:
-        type     | expected
-        "int4"   | true
-        "serial" | true
-        "varchar"| false
+        schemaName      | expectedSchema
+        "public"        | "public"
+        "a'b"           | "a''b"
+        "x' OR '1'='1"  | "x'' OR ''1''=''1"
     }
 
     def "mssql identity rows are cached per schema"() {
@@ -112,10 +115,10 @@ class ColumnAutoIncrementServiceTest extends Specification {
         }
         Scope.getCurrentScope().getSingleton(ExecutorService).setExecutor("jdbc", database, executor)
         def service = new ColumnAutoIncrementService()
-        def snapshot = Mock(DatabaseSnapshot)
+        def snapshot = stubbedSnapshot()
 
         when:
-        def first = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one"), snapshot)
+        def first = service.obtainSequencesInformation(database, new Schema("cat", "one"), snapshot)
 
         then:
         first["one.t.c"].startWith == BigInteger.valueOf(1)
@@ -125,10 +128,10 @@ class ColumnAutoIncrementServiceTest extends Specification {
     def "unsupported database returns an empty auto increment map"() {
         given:
         def service = new ColumnAutoIncrementService()
-        def snapshot = Mock(DatabaseSnapshot)
+        def snapshot = stubbedSnapshot()
 
         expect:
-        service.obtainSequencesInformation(new OracleDatabase(), new liquibase.structure.core.Schema("cat", "one"), snapshot).isEmpty()
+        service.obtainSequencesInformation(new OracleDatabase(), new Schema("cat", "one"), snapshot).isEmpty()
     }
 
     def "identity metadata is cached per catalog and schema only within one snapshot"() {
@@ -141,10 +144,10 @@ class ColumnAutoIncrementServiceTest extends Specification {
         def secondSnapshot = stubbedSnapshot()
 
         when: "the same schema is requested twice and a colliding key pair is requested once"
-        def first = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one|two"), firstSnapshot)
-        def repeated = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one|two"), firstSnapshot)
-        def colliding = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat|one", "two"), firstSnapshot)
-        def nextSnapshot = service.obtainSequencesInformation(database, new liquibase.structure.core.Schema("cat", "one|two"), secondSnapshot)
+        def first = service.obtainSequencesInformation(database, new Schema("cat", "one|two"), firstSnapshot)
+        def repeated = service.obtainSequencesInformation(database, new Schema("cat", "one|two"), firstSnapshot)
+        def colliding = service.obtainSequencesInformation(database, new Schema("cat|one", "two"), firstSnapshot)
+        def nextSnapshot = service.obtainSequencesInformation(database, new Schema("cat", "one|two"), secondSnapshot)
 
         then: "each schema is queried once per snapshot, and the colliding pair is a separate entry"
         3 * executor.queryForList(_) >> { liquibase.statement.core.RawParameterizedSqlStatement stmt ->

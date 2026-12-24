@@ -25,7 +25,7 @@ class SnapshotBugFixRegressionTest extends Specification {
         executorService.setExecutor("jdbc", firstDatabase, firstExecutor)
         executorService.setExecutor("jdbc", secondDatabase, secondExecutor)
         def service = new ColumnAutoIncrementService()
-        def snapshot = Mock(DatabaseSnapshot)
+        def snapshot = stubbedSnapshot()
 
         when:
         def first = service.obtainSequencesInformation(firstDatabase, new Schema("cat", "one"), snapshot)
@@ -53,7 +53,7 @@ class SnapshotBugFixRegressionTest extends Specification {
         def executorService = Scope.getCurrentScope().getSingleton(ExecutorService)
         executorService.setExecutor("jdbc", database, executor)
         def service = new ColumnAutoIncrementService()
-        def snapshot = Mock(DatabaseSnapshot)
+        def snapshot = stubbedSnapshot()
 
         when:
         def first = service.obtainSequencesInformation(database, new Schema("cat", "one"), snapshot)
@@ -62,5 +62,13 @@ class SnapshotBugFixRegressionTest extends Specification {
         then:
         first.keySet() == ["one.t.c"] as Set
         second.keySet() == ["two.t.c"] as Set
+    }
+
+    private DatabaseSnapshot stubbedSnapshot() {
+        def scratch = [:]
+        Stub(DatabaseSnapshot) {
+            getScratchData(_) >> { String key -> scratch[key] }
+            setScratchData(_, _) >> { String key, Object value -> scratch[key] = value }
+        }
     }
 }

@@ -49,9 +49,10 @@ public class ColumnAutoIncrementService {
     public Map<String, Column.AutoIncrementInformation> obtainSequencesInformation(Database database, Schema schema, DatabaseSnapshot snapshot) {
         // The cache lives in the snapshot scratch data, so it is discarded together with the snapshot
         // and never retains a closed database beyond its snapshot run.
-        Map<List<String>, Map<String, Column.AutoIncrementInformation>> schemaCache = getSchemaCache(snapshot);
-        // A value-based key keeps catalog and schema names separate even if they contain separators
-        List<String> cacheKey = Arrays.asList(String.valueOf(schema.getCatalogName()), String.valueOf(schema.getName()));
+        Map<List<Object>, Map<String, Column.AutoIncrementInformation>> schemaCache = getSchemaCache(snapshot);
+        // A value-based key keeps database identity, catalog and schema names separate even if they
+        // contain separators
+        List<Object> cacheKey = Arrays.<Object>asList(database, String.valueOf(schema.getCatalogName()), String.valueOf(schema.getName()));
         Map<String, Column.AutoIncrementInformation> cached = schemaCache.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -84,9 +85,9 @@ public class ColumnAutoIncrementService {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<List<String>, Map<String, Column.AutoIncrementInformation>> getSchemaCache(DatabaseSnapshot snapshot) {
-        Map<List<String>, Map<String, Column.AutoIncrementInformation>> cache =
-                (Map<List<String>, Map<String, Column.AutoIncrementInformation>>) snapshot.getScratchData(AUTO_INCREMENT_COLUMNS_SCRATCH_KEY);
+    private static Map<List<Object>, Map<String, Column.AutoIncrementInformation>> getSchemaCache(DatabaseSnapshot snapshot) {
+        Map<List<Object>, Map<String, Column.AutoIncrementInformation>> cache =
+                (Map<List<Object>, Map<String, Column.AutoIncrementInformation>>) snapshot.getScratchData(AUTO_INCREMENT_COLUMNS_SCRATCH_KEY);
         if (cache == null) {
             cache = new ConcurrentHashMap<>();
             snapshot.setScratchData(AUTO_INCREMENT_COLUMNS_SCRATCH_KEY, cache);
@@ -101,7 +102,7 @@ public class ColumnAutoIncrementService {
                     "CAST(seed_value AS bigint) AS start_value, " +
                     "CAST(increment_value AS bigint) AS increment_by " +
                     "FROM sys.identity_columns " +
-                    "WHERE object_schema_name(object_id) = '" + schema.getName() + "'";
+                    "WHERE object_schema_name(object_id) = '" + database.escapeStringForDatabase(schema.getName()) + "'";
         } else if (database instanceof PostgresDatabase) {
             int version = 9;
             try {
@@ -122,7 +123,7 @@ public class ColumnAutoIncrementService {
                         "    JOIN pg_depend d ON c.oid = d.objid " +
                         "    JOIN pg_class td ON td.oid = d.refobjid " +
                         "    JOIN pg_attribute pa ON  pa.attrelid=td.oid AND pa.attnum=d.refobjsubid " +
-                        "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + schema.getName() + "'";
+                        "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + database.escapeStringForDatabase(schema.getName()) + "'";
             } else {
                 return "SELECT " +
                         "    ns.nspname as SCHEMA_NAME, " +
@@ -137,7 +138,7 @@ public class ColumnAutoIncrementService {
                         "    JOIN pg_depend d ON c.oid = d.objid " +
                         "    JOIN pg_class td ON td.oid = d.refobjid " +
                         "    JOIN pg_attribute pa ON  pa.attrelid=td.oid AND pa.attnum=d.refobjsubid " +
-                        "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + schema.getName() + "'";
+                        "WHERE c.relkind = 'S' AND d.deptype = 'a' AND ns.nspname = '" + database.escapeStringForDatabase(schema.getName()) + "'";
             }
         }
 
