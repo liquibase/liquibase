@@ -244,7 +244,8 @@ public class ObjectUtil {
     }
 
     /**
-    * Converts the given object to the targetClass
+    * Parses an integral value, keeping leading-zero forms (e.g. "010") out of
+    * octal decoding by decoding them as decimal.
     */
     private static Long parseIntegral(String value) {
         int start = 0;
@@ -257,6 +258,9 @@ public class ObjectUtil {
         return Long.decode(value);
     }
 
+    /**
+    * Converts the given object to the targetClass
+    */
     public static <T> T convert(Object object, Class<T> targetClass) throws IllegalArgumentException {
         return convert(object, targetClass, null);
     }

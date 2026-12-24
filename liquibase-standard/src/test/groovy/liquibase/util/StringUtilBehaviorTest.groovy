@@ -149,6 +149,7 @@ class StringUtilWrapCoverageTest extends Specification {
         "abcdef"  | 5         | "ab..."
         "abcdef"  | 3         | "..."
         "abc"     | 3         | "abc"
+        "ab"      | 2         | "ab"
     }
 
     def "limitSize rejects a maxLength below the ellipsis width"() {

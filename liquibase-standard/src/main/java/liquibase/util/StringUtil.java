@@ -760,10 +760,10 @@ public class StringUtil {
         if (string == null) {
             return null;
         }
-        if (maxLength < 3) {
-            throw new IllegalArgumentException("maxLength must be at least 3: " + maxLength);
-        }
         if (string.length() > maxLength) {
+            if (maxLength < 3) {
+                throw new IllegalArgumentException("maxLength must be at least 3: " + maxLength);
+            }
             return string.substring(0, maxLength - 3) + "...";
         }
         return string;
