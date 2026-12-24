@@ -64,7 +64,7 @@ public class StringClauses {
         key = StringUtils.trimToNull(key);
         if (key == null) {
             generateOne = true;
-        } else if (clauses.containsKey(key.toLowerCase())) {
+        } else if (clauses.containsKey(key.toLowerCase(java.util.Locale.US))) {
             generateOne = true;
         }
 
@@ -81,7 +81,7 @@ public class StringClauses {
     public StringClauses append(String key, String clause) {
         Validate.notNull(StringUtils.trimToNull(key), "key must be a non-null, non-empty value");
 
-        key = StringUtils.trimToEmpty(key).toLowerCase();
+        key = StringUtils.trimToEmpty(key).toLowerCase(java.util.Locale.US);
         clause = StringUtils.trimToEmpty(clause);
 
         if (clauses.containsKey(key)) {
@@ -97,7 +97,7 @@ public class StringClauses {
     public StringClauses append(String key, StringClauses subclauses) {
         Validate.notNull(StringUtils.trimToNull(key), "key must be a non-null, non-empty value");
 
-        key = StringUtils.trimToEmpty(key).toLowerCase();
+        key = StringUtils.trimToEmpty(key).toLowerCase(java.util.Locale.US);
 
         if (clauses.containsKey(key)) {
             throw new IllegalArgumentException("Cannot add clause with key '" + key + "' because it is already defined");
@@ -131,7 +131,7 @@ public class StringClauses {
 
     public StringClauses append(LiteralClause literal) {
         if (literal != null) {
-            clauses.put(literal.getClass().getName().toLowerCase() + " #" + clauses.size(), literal);
+            clauses.put(literal.getClass().getName().toLowerCase(java.util.Locale.US) + " #" + clauses.size(), literal);
         }
         return this;
     }
@@ -139,7 +139,7 @@ public class StringClauses {
     public StringClauses prepend(LiteralClause literal) {
         if (literal != null) {
             LinkedHashMap<String, Object> newMap = new LinkedHashMap<>();
-            newMap.put(uniqueKey(literal.getClass().getName().toLowerCase()), literal);
+            newMap.put(uniqueKey(literal.getClass().getName().toLowerCase(java.util.Locale.US)), literal);
             newMap.putAll(this.clauses);
             this.clauses = newMap;
         }
@@ -188,7 +188,7 @@ public class StringClauses {
     private StringClauses prependImpl(String key, Object clause) throws IllegalArgumentException {
         Validate.notNull(StringUtils.trimToNull(key), "key must be a non-null, non-empty value");
 
-        key = StringUtils.trimToEmpty(key).toLowerCase();
+        key = StringUtils.trimToEmpty(key).toLowerCase(java.util.Locale.US);
 
         if (clauses.containsKey(key)) {
             throw new IllegalArgumentException("Cannot add clause with key '" + key + "' because it is already defined");
@@ -207,7 +207,7 @@ public class StringClauses {
      * Removes the clause with the given key. Removes case insensitively. If key doesn't exist, operation is a no-op.
      */
     public StringClauses remove(String key) {
-        clauses.remove(key.toLowerCase());
+        clauses.remove(key.toLowerCase(java.util.Locale.US));
         return this;
     }
 
@@ -227,7 +227,7 @@ public class StringClauses {
     }
 
     public boolean contains(String key) {
-        return clauses.containsKey(key.toLowerCase());
+        return clauses.containsKey(key.toLowerCase(java.util.Locale.US));
     }
 
     /**
@@ -253,7 +253,7 @@ public class StringClauses {
 
 
     private StringClauses replaceImpl(String key, Object newValue) {
-        key = StringUtils.trimToEmpty(key).toLowerCase();
+        key = StringUtils.trimToEmpty(key).toLowerCase(java.util.Locale.US);
         if (!clauses.containsKey(key)) {
             throw new IllegalArgumentException("Key '" + key + "' is not defined");
         }
@@ -309,8 +309,8 @@ public class StringClauses {
     private StringClauses insertBeforeImpl(String existingKey, String newKey, Object newValue) {
         Validate.notNull(StringUtils.trimToNull(newKey), "key must be a non-null, non-empty value");
 
-        existingKey = StringUtils.trimToEmpty(existingKey).toLowerCase();
-        newKey = StringUtils.trimToEmpty(newKey).toLowerCase();
+        existingKey = StringUtils.trimToEmpty(existingKey).toLowerCase(java.util.Locale.US);
+        newKey = StringUtils.trimToEmpty(newKey).toLowerCase(java.util.Locale.US);
 
         if (!clauses.containsKey(existingKey)) {
             throw new IllegalArgumentException("Existing key '" + existingKey + "' does not exist");
@@ -366,8 +366,8 @@ public class StringClauses {
     private StringClauses insertAfterImpl(String existingKey, String newKey, Object newValue) {
         Validate.notNull(StringUtils.trimToNull(existingKey), "key must be a non-null, non-empty value");
 
-        existingKey = StringUtils.trimToEmpty(existingKey).toLowerCase();
-        newKey = StringUtils.trimToEmpty(newKey).toLowerCase();
+        existingKey = StringUtils.trimToEmpty(existingKey).toLowerCase(java.util.Locale.US);
+        newKey = StringUtils.trimToEmpty(newKey).toLowerCase(java.util.Locale.US);
 
         if (!clauses.containsKey(existingKey)) {
             throw new IllegalArgumentException("Existing key '" + existingKey + "' does not exist");
@@ -394,7 +394,7 @@ public class StringClauses {
      * Will traverse sub-clauses to find the key.
      */
     public String get(String exitingKey) {
-        exitingKey = StringUtils.trimToEmpty(exitingKey).toLowerCase();
+        exitingKey = StringUtils.trimToEmpty(exitingKey).toLowerCase(java.util.Locale.US);
         Object clauses = getImpl(exitingKey);
         if (clauses == null) {
             return null;
@@ -428,7 +428,7 @@ public class StringClauses {
      * Retrieves the given key. Returns null if not set. If clause at key is a String, return a new StringClause version of it. Will traverse sub-clauses to find the key.
      */
     public StringClauses getSubclause(String exitingKey) {
-        exitingKey = StringUtils.trimToEmpty(exitingKey).toLowerCase();
+        exitingKey = StringUtils.trimToEmpty(exitingKey).toLowerCase(java.util.Locale.US);
         Object clauses = getImpl(exitingKey);
         if (clauses == null) {
             return null;
