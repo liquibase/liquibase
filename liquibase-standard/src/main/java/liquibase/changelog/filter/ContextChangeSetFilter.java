@@ -22,6 +22,9 @@ public class ContextChangeSetFilter implements ChangeSetFilter {
 
     @Override
     public ChangeSetFilterResult accepts(ChangeSet changeSet) {
+        if (contexts == null) {
+            contexts = new Contexts();
+        }
         List<SqlVisitor> visitorsToRemove = new ArrayList<>();
         for (SqlVisitor visitor : changeSet.getSqlVisitors()) {
             if ((visitor.getContextFilter() != null) && !visitor.getContextFilter().matches(contexts)) {
@@ -29,10 +32,6 @@ public class ContextChangeSetFilter implements ChangeSetFilter {
             }
         }
         changeSet.getSqlVisitors().removeAll(visitorsToRemove);
-
-        if (contexts == null) {
-            contexts = new Contexts();
-        }
 
         Collection<ContextExpression> inheritableContexts = changeSet.getInheritableContextFilter();
         ContextExpression providedContext = new ContextExpression(contexts.getContexts());

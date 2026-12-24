@@ -11,6 +11,8 @@ import liquibase.executor.Executor
 import liquibase.executor.ExecutorService
 import spock.lang.Specification
 
+import java.util.Date
+
 import static org.junit.Assert.assertFalse
 import static org.junit.Assert.assertTrue
 
@@ -31,6 +33,10 @@ class ShouldRunChangeSetFilterTest extends Specification {
         then:
         assertTrue(filter.accepts(new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, null)).isAccepted());
     }
+
+
+
+
 
     void accepts() throws DatabaseException {
         when:
