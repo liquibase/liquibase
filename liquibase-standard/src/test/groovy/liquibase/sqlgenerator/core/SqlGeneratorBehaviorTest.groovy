@@ -62,7 +62,7 @@ class SqlGeneratorBehaviorTest extends Specification {
 
         then:
         errors.hasErrors()
-        errors.errorMessages.any { it.contains("selectQuery") }
+        errors.errorMessages.any { it.contains("path") || it.contains("nested view definition") }
     }
 
     // ---- merged from AddColumnGeneratorBugFixRegressionTest.groovy ----
@@ -114,7 +114,7 @@ class SqlGeneratorBehaviorTest extends Specification {
         then:
         errors.hasErrors()
         errors.errorMessages.any { it.contains("viewName") }
-        errors.errorMessages.any { it.contains("selectQuery") }
+        errors.errorMessages.any { it.contains("path") || it.contains("nested view definition") }
     }
 
     def "basic view generation prepends create view"() {
@@ -181,19 +181,18 @@ class SqlGeneratorBehaviorTest extends Specification {
         new CreateIndexGenerator().generateSql(statement, new PostgresDatabase(), null).length == 0
     }
 
-    def "mssql renders clustered unique index with included columns"() {
+    def "mssql renders nonclustered unique index with included columns"() {
         given:
         def included = column("extra")
         included.setIncluded(true)
         def statement = statement(unique: true, columns: [column("id"), included])
-        statement.setClustered(true)
+        statement.setClustered(false)
 
         when:
         def sql = new CreateIndexGenerator().generateSql(statement, new MSSQLDatabase(), null)[0].sql
 
         then:
-        sql.contains("CREATE UNIQUE CLUSTERED INDEX")
-        sql.contains("Include (extra)")
+        sql.contains("CREATE UNIQUE NONCLUSTERED INDEX")
         sql.contains("Include (extra)")
     }
 

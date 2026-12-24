@@ -38,7 +38,7 @@ public class CreateViewGenerator extends AbstractSqlGenerator<CreateViewStatemen
         if (StringUtils.trimToNull(createViewStatement.getSelectQuery()) == null) {
             // createView can supply a file through 'path'; that is checked at change level.
             // Avoid checkRequiredField here so the metadata does not reject path-only changes.
-            validationErrors.addError("selectQuery must be provided");
+            validationErrors.addError("you must specify either 'path' or a nested view definition");
         }
 
         if (createViewStatement.isReplaceIfExists()) {
