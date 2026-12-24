@@ -5,6 +5,7 @@ import liquibase.GlobalConfiguration
 import liquibase.LabelExpression
 import liquibase.Labels
 import liquibase.Scope
+import liquibase.change.core.AddColumnChange
 import liquibase.change.core.CreateTableChange
 import liquibase.change.core.RawSQLChange
 import liquibase.change.visitor.ChangeVisitor
@@ -281,6 +282,67 @@ create view sql_view as select * from sql_table;'''
         ((ChangeVisitor) changeLogFromChildren.changeVisitors[0]).dbms == ["mock"] as HashSet
         ((ChangeVisitor) changeLogFromChildren.changeVisitors[0]).remove == "afterColumn"
 
+    }
+
+    def "removeChangeSetProperty is applied to included changelogs"() {
+        given:
+        def resourceAccessor = new MockResourceAccessor([
+                "com/example/child.xml"     : addColumnChangeLogXml("child", '<include file="com/example/grandchild.xml"/>'),
+                "com/example/grandchild.xml": addColumnChangeLogXml("grandchild", ""),
+        ])
+        def rootChangeLog = new DatabaseChangeLog("com/example/root.xml")
+        rootChangeLog.setChangeLogParameters(new ChangeLogParameters(new MockDatabase()))
+
+        when:
+        rootChangeLog.load(new ParsedNode(null, "databaseChangeLog")
+                .addChild(new ParsedNode(null, "removeChangeSetProperty").setValue([change: "addColumn", dbms: dbms, remove: "afterColumn"]))
+                .addChildren([include: [file: "com/example/child.xml"]]),
+                resourceAccessor)
+
+        then:
+        rootChangeLog.changeSets*.id == ["child", "grandchild"]
+        rootChangeLog.changeSets.collect { ((AddColumnChange) it.changes[0]).columns[0].afterColumn } == [afterColumn, afterColumn]
+
+        where:
+        dbms    | afterColumn
+        "mock"  | null
+        "mssql" | "id"
+    }
+
+    def "removeChangeSetProperty of an included changelog is not applied to the including changelog"() {
+        given:
+        def removeProperty = '<removeChangeSetProperty change="addColumn" dbms="mock" remove="afterColumn"/>'
+        def resourceAccessor = new MockResourceAccessor([
+                "com/example/child.xml"  : addColumnChangeLogXml("child", "", removeProperty),
+                "com/example/sibling.xml": addColumnChangeLogXml("sibling", ""),
+        ])
+        def rootChangeLog = new DatabaseChangeLog("com/example/root.xml")
+        rootChangeLog.setChangeLogParameters(new ChangeLogParameters(new MockDatabase()))
+
+        when:
+        rootChangeLog.load(new ParsedNode(null, "databaseChangeLog")
+                .addChildren([include: [file: "com/example/child.xml"]])
+                .addChildren([include: [file: "com/example/sibling.xml"]]),
+                resourceAccessor)
+
+        then:
+        rootChangeLog.changeSets.collectEntries { [it.id, ((AddColumnChange) it.changes[0]).columns[0].afterColumn] } == [child: null, sibling: "id"]
+    }
+
+    private static String addColumnChangeLogXml(String id, String after, String before = "") {
+        return """<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    ${before}
+    <changeSet id="${id}" author="test">
+        <addColumn tableName="person">
+            <column name="${id}" type="int" afterColumn="id"/>
+        </addColumn>
+    </changeSet>
+    ${after}
+</databaseChangeLog>
+"""
     }
 
     def "included changelog files have their preconditions and changes included in root changelog"() {

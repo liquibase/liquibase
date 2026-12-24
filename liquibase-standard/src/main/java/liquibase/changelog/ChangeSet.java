@@ -1801,8 +1801,15 @@ public class ChangeSet implements Conditional, ChangeLogChild {
         return result;
     }
 
+    /**
+     * @return the change visitors of the changelog that contains this changeset and of all changelogs that include it
+     */
     private List<ChangeVisitor> getChangeVisitors(){
-       return getChangeLog().getChangeVisitors();
+        List<ChangeVisitor> changeVisitors = new ArrayList<>();
+        for (DatabaseChangeLog current = getChangeLog(); current != null; current = current.getParentChangeLog()) {
+            changeVisitors.addAll(current.getChangeVisitors());
+        }
+        return changeVisitors;
     }
 
     public long getExecutionMilliseconds() {
