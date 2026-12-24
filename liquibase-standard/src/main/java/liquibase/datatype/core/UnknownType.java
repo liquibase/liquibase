@@ -75,7 +75,7 @@ public class UnknownType extends LiquibaseDataType {
         DatabaseDataType type;
         if (database instanceof MSSQLDatabase) {
             if ( (parameters.length >= 1) &&
-                (this.getRawDefinition().matches("(?i)\\[?datetimeoffset\\]?.*")) &&
+                (this.getRawDefinition() != null && this.getRawDefinition().matches("(?i)\\[?datetimeoffset\\]?.*")) &&
                 (Integer.parseInt(parameters[0].toString()) ==
                     (database.getDefaultScaleForNativeDataType("datetimeoffset"))) ) {
                 parameters = new Object[0];
@@ -93,9 +93,9 @@ public class UnknownType extends LiquibaseDataType {
     public String objectToSql(Object value, Database database) {
         if (value instanceof DatabaseFunction) {
             return super.objectToSql(value, database);
-        } else {
-            return "'"+super.objectToSql(value, database)+"'";
         }
+        Object converted = super.objectToSql(value, database);
+        return converted == null ? null : "'" + converted + "'";
     }
 
     @Override

@@ -122,7 +122,11 @@ public class CharType extends LiquibaseDataType {
         }
 
         if (getParameters()[0] instanceof String) {
-            return Integer.parseInt((String) getParameters()[0]);
+            try {
+                return Integer.parseInt((String) getParameters()[0]);
+            } catch (NumberFormatException e) {
+                return -1;
+            }
         }
 
         if (getParameters()[0] instanceof Number) {
