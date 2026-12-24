@@ -102,13 +102,30 @@ class DiffToChangeLogBehaviorTest extends Specification {
         return log
     }
 
-    def "author falls back to diff-generated when no user is available"() {
+    def "explicit author wins over the generated fallback"() {
         given:
         def log = changeLog()
         log.setChangeSetAuthor("custom")
 
         expect:
         log.getChangeSetAuthor() == "custom"
+    }
+
+    def "author falls back to diff-generated when no user name is set"() {
+        given:
+        def log = changeLog()
+        def original = System.getProperty("user.name")
+        System.setProperty("user.name", "")
+
+        expect:
+        log.getChangeSetAuthor() == "diff-generated"
+
+        cleanup:
+        if (original == null) {
+            System.clearProperty("user.name")
+        } else {
+            System.setProperty("user.name", original)
+        }
     }
 
     def "generated ids increment"() {

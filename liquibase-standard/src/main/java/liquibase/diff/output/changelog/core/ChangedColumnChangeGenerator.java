@@ -289,7 +289,8 @@ public class ChangedColumnChangeGenerator extends AbstractChangeGenerator implem
                             } else if (numeric == 0) {
                                 change.setDefaultValueBoolean(false);
                             } else {
-                                change.setDefaultValueNumeric(value.toString());
+                                // other numbers do not validate on native-boolean databases; replay as a function
+                                change.setDefaultValueComputed(new DatabaseFunction(value.toString()));
                             }
                         } else {
                             change.setDefaultValue(value.toString());

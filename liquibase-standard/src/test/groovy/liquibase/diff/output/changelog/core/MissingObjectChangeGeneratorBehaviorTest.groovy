@@ -196,6 +196,27 @@ class MissingObjectChangeGeneratorBehaviorTest extends Specification {
         0      | false
     }
 
+    def "numeric default other than 0 and 1 on a boolean column replays as a function"() {
+        given:
+        def table = new Table("catalog", "schema", "t")
+        def column = new Column("flag")
+        column.setRelation(table)
+        column.setType(new DataType("boolean"))
+        def differences = new ObjectDifferences(new CompareControl())
+        differences.addDifference("defaultValue", 5, 5)
+        def changes = []
+
+        when:
+        new ChangedColumnChangeGenerator().handleDefaultValueDifferences(
+                column, differences, new DiffOutputControl(), changes, new MockDatabase(), new MockDatabase())
+
+        then:
+        changes.size() == 1
+        def change = (AddDefaultValueChange) changes[0]
+        change.defaultValueComputed?.toString() == "5"
+        !change.validate(new H2Database()).hasErrors()
+    }
+
     // ---- merged from MissingTableCoverageTest.groovy ----
 
 
