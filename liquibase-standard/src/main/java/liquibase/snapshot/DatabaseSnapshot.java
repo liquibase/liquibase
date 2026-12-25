@@ -312,6 +312,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
 
         T existing = get(example);
         if (existing != null) {
+            copyIndexAssociation(example, existing);
             return existing;
         }
         if (isKnownNull(example)) {
@@ -340,6 +341,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             }
 
         } else {
+            copyIndexAssociation(example, object);
             addFound(object);
             if (snapshotControl.shouldSearchNestedObjects()) {
                 try {
@@ -355,6 +357,22 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         }
 
         return object;
+    }
+
+    /**
+     * A constraint-first index lookup may resolve an unnamed example to a named stored index.
+     * Keep the example's association markers so changelog generation still knows which
+     * constraint owns that index.
+     */
+    private void copyIndexAssociation(DatabaseObject example, DatabaseObject object) {
+        if (!(example instanceof Index) || !(object instanceof Index) || (example == object)) {
+            return;
+        }
+        for (String associatedWith : ((Index) example).getAssociatedWith()) {
+            if (associatedWith != null && !associatedWith.isEmpty()) {
+                ((Index) object).addAssociatedWith(associatedWith);
+            }
+        }
     }
 
     private void includeNestedObjects(DatabaseObject object) throws DatabaseException, InvalidExampleException, ReflectiveOperationException {
@@ -574,10 +592,52 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
      * same columns and the generic index comparator intentionally treats those as equal.
      */
     public <DatabaseObjectType extends DatabaseObject> DatabaseObjectType get(DatabaseObjectType example) {
-        if ((example instanceof Index) && (((Index) example).getName() != null)) {
-            return (DatabaseObjectType) getNamedIndex((Index) example);
+        if (example instanceof Index) {
+            Index index = (Index) example;
+            if (index.getName() != null) {
+                return (DatabaseObjectType) getNamedIndex(index);
+            }
+            Index unnamedIndex = getUnnamedUniqueIndex(index);
+            if (unnamedIndex != null) {
+                return (DatabaseObjectType) unnamedIndex;
+            }
         }
         return allFound.get(example, schemaComparisons);
+    }
+
+    /**
+     * An unnamed index example may describe a constraint-backed index that shares its columns
+     * with an explicitly named index. When the example knows its uniqueness (for example a
+     * primary key backing index), prefer a matching candidate with the same uniqueness instead
+     * of whichever same-column index happens to be encountered first.
+     */
+    private Index getUnnamedUniqueIndex(Index example) {
+        if ((example.isUnique() == null) || (example.getRelation() == null)) {
+            return null;
+        }
+        Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(example.getClass());
+        if (indexesByRelation == null) {
+            return null;
+        }
+        Set<Index> candidates = indexesByRelation.get(indexRelationKey(example));
+        if (candidates == null) {
+            return null;
+        }
+        Index match = null;
+        String matchKey = null;
+        for (Index existing : candidates) {
+            if (!Objects.equals(existing.isUnique(), example.isUnique())
+                    || !DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                            existing, example, schemaComparisons, database)) {
+                continue;
+            }
+            String key = existing.toString();
+            if ((match == null) || (key.compareTo(matchKey) < 0)) {
+                match = existing;
+                matchKey = key;
+            }
+        }
+        return match;
     }
 
     private void addFound(DatabaseObject object) {

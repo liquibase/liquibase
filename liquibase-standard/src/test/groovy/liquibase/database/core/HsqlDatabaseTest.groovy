@@ -50,6 +50,11 @@ public class HsqlDatabaseTest extends Specification {
         assertNull(database.getDefaultDriver("jdbc:oracle://localhost;databaseName=liquibase"));
     }
 
+    def "HSQLDB creates indexes for foreign keys"() {
+        expect:
+        new HsqlDatabase().createsIndexesForForeignKeys()
+    }
+
     public void testGetConcatSql() {
         Database database = new HsqlDatabase();
         String expectedResult = "CONCAT(str1, CONCAT(str2, CONCAT(str3, str4)))";

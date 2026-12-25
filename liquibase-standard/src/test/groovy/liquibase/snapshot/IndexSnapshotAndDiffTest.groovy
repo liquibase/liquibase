@@ -2,6 +2,7 @@ package liquibase.snapshot
 
 import liquibase.CatalogAndSchema
 import liquibase.change.Change
+import liquibase.change.core.AddPrimaryKeyChange
 import liquibase.change.core.AddUniqueConstraintChange
 import liquibase.change.core.CreateIndexChange
 import liquibase.change.core.DropIndexChange
@@ -25,6 +26,7 @@ import liquibase.exception.DatabaseException
 import liquibase.structure.DatabaseObject
 import liquibase.structure.core.Column
 import liquibase.structure.core.Index
+import liquibase.structure.core.PrimaryKey
 import liquibase.structure.core.Table
 import liquibase.structure.core.UniqueConstraint
 import spock.lang.Specification
@@ -578,6 +580,33 @@ class IndexSnapshotAndDiffTest extends Specification {
                 ["UQ_PERSON_FIRSTNAME"]
         changes.findAll { it instanceof DropIndexChange }*.indexName*.toUpperCase() ==
                 ["IDXNAME2"]
+    }
+
+    def "generate changelog creates the user index and not the primary key backing index on H2"() {
+        given:
+        def handle = h2(
+                "CREATE TABLE person (id INT NOT NULL, name VARCHAR(50), CONSTRAINT pk_person PRIMARY KEY (id))",
+                "CREATE INDEX idx_person_id ON person(id)")
+        def reference = snapshotH2(handle, PrimaryKey)
+        def comparison = new EmptyDatabaseSnapshot(handle.database,
+                new SnapshotControl(handle.database, false, Table, Column, Index, PrimaryKey))
+        def table = reference.get(Table).iterator().next()
+        def schemaComparison = new CompareControl.SchemaComparison(
+                table.getSchema().toCatalogAndSchema(), table.getSchema().toCatalogAndSchema())
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Table, Column, Index, PrimaryKey] as Set)
+        def result = new StandardDiffGenerator().compare(reference, comparison, compareControl)
+        def primaryKeyBackingIndex = reference.get(PrimaryKey).iterator().next().getBackingIndex()
+
+        when:
+        def changes = new DiffToChangeLog(result, new DiffOutputControl())
+                .generateChangeSets().collectMany { it.changes }
+
+        then:
+        primaryKeyBackingIndex.name.startsWith("PRIMARY_KEY_")
+        changes.findAll { it instanceof CreateIndexChange }*.indexName*.toUpperCase() == ["IDX_PERSON_ID"]
+        changes.findAll { it instanceof AddPrimaryKeyChange }.isEmpty()
     }
 
     def "snapshot lookup requires a name match for a named index"() {
