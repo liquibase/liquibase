@@ -3,41 +3,41 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2a6df-2aec-7704-8101-6a38412d580d",
-  "CreatedAt": "2026-12-24T07:06:13.100461361Z",
-  "ArtifactID": "sha256:172e1b19ccecbaf5c81662776ecfe60ad1ab9ff1bab6c717d456ddc037eba92a",
+  "ReportID": "01a2ac05-93f7-79bb-a89d-dd8006c80299",
+  "CreatedAt": "2026-12-25T07:06:16.439639535Z",
+  "ArtifactID": "sha256:9fa41e4f6516d3911b7e6621bb712e31bba1cd4a1c823828695bb57cdf416fee",
   "ArtifactName": "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6",
   "ArtifactType": "container_image",
   "Metadata": {
-    "Size": 327260672,
+    "Size": 364482048,
     "OS": {
       "Family": "ubuntu",
       "Name": "24.04"
     },
-    "ImageID": "sha256:31cff99585b2065cefdc4c56ef75142202ad46efe1de321f26a10bf9adfa349b",
+    "ImageID": "sha256:35e1fd0486763e0f4ccd6abb7824da7cb51e7172c8163d001e369b9bb5a493ae",
     "DiffIDs": [
       "sha256:855889d32447ce372fa8c98ee62f260af318983a1580b4470812cfb1e5a75124",
       "sha256:ae6b75b756ec9cb316953bf51fd04f42acd443bed5520748177f14e62e0f333a",
       "sha256:b159bf4e3be50b342694b18443fa11b6d3678bbe9d957f7ff6064ba5eafb4f31",
       "sha256:b2764b2996b3807481e461e2e0dc2fe1507648b030115c19c7acdf4b49e4cb68",
       "sha256:4ba9be543e05a4db804a4f219e9260a2123ddee8cb02f2dd90aebfea575c7245",
-      "sha256:7573616fe68f760255802ebc0bd6b475c50ea8ae501d6d9a67e6e162319a7743",
+      "sha256:25badda83f5ff05f01a9dc5c32af0826923639b8047b5176719d2fa51568f6ee",
       "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
-      "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6",
-      "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3",
-      "sha256:c5ea196655786a50bcd813af211f2bd2b89446062e303f667f896c9a8ac4223a",
-      "sha256:9bc51adc27f751ea1c9528ed4d25dd8388ddcc72b0a39359e3fcf792ca1256e8"
+      "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515",
+      "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d",
+      "sha256:6cc978ee4962f133c069cde33e1defff4a40cdee2c79b5422763b8d208ed430b",
+      "sha256:82b52aeb343eba4785434a276aab5d672cba3140a9af49e7590e34385b8c1899"
     ],
     "RepoTags": [
       "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6"
     ],
     "RepoDigests": [
-      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:e09dd2244d4fb9d7c676364eb2f14308e5344f9cdcc3e37138bd6d7043d198e7"
+      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:0e9a6f06a5ffc758f270c273b8ac7e096cc5c91a515c3aab3bcb4cd55e00b6b4"
     ],
     "Reference": "ghcr.io/liquibase/liquibase/liquibase-liquibase:977f2075679bbf9b89dc07f309a067f504118fd6",
     "ImageConfig": {
       "architecture": "amd64",
-      "created": "2026-12-23T07:04:50.365364216Z",
+      "created": "2026-12-25T07:04:57.384016068Z",
       "history": [
         {
           "created": "2026-12-14T21:28:33.603010795Z",
@@ -114,121 +114,121 @@
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:38.639546782Z",
+          "created": "2026-12-25T07:04:45.575117532Z",
           "created_by": "RUN /bin/sh -c groupadd --gid 1001 liquibase \u0026\u0026     useradd --uid 1001 --gid liquibase --create-home --home-dir /liquibase liquibase \u0026\u0026     chown liquibase:root /liquibase \u0026\u0026     chmod g+rx /liquibase # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-23T07:04:38.647846601Z",
+          "created": "2026-12-25T07:04:45.584799858Z",
           "created_by": "WORKDIR /liquibase",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "ARG LIQUIBASE_VERSION=5.0.5",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "ARG LB_SHA256=215cb40d13d7da1c03241efdb7fbb931d04eddbeeb4c02c538175cfe19607a60",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "RUN |2 LIQUIBASE_VERSION=5.0.5 LB_SHA256=215cb40d13d7da1c03241efdb7fbb931d04eddbeeb4c02c538175cfe19607a60 /bin/sh -c wget -q -O liquibase-${LIQUIBASE_VERSION}.tar.gz \"https://package.liquibase.com/downloads/dockerhub/official/liquibase-${LIQUIBASE_VERSION}.tar.gz\" \u0026\u0026     echo \"$LB_SHA256 *liquibase-${LIQUIBASE_VERSION}.tar.gz\" | sha256sum -c - \u0026\u0026     tar -xzf liquibase-${LIQUIBASE_VERSION}.tar.gz \u0026\u0026     rm liquibase-${LIQUIBASE_VERSION}.tar.gz \u0026\u0026     chown -R liquibase:liquibase /liquibase \u0026\u0026     chown liquibase:root /liquibase \u0026\u0026     ln -s /liquibase/liquibase /usr/local/bin/liquibase \u0026\u0026     ln -s /liquibase/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh \u0026\u0026     liquibase --version # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "ARG LPM_VERSION=0.3.9",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "ARG LPM_SHA256=591db15311bf3c906e2d7dd5eb4404b1c4651d7c96213bc77e891dd9e8501ecb",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "ARG LPM_SHA256_ARM=8769c898023568e48b3404599497bbe4e400ffb0ea2ae2cb89489fc08511bae5",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "LABEL org.opencontainers.image.description=Liquibase Container Image",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "LABEL org.opencontainers.image.licenses=FSL-1.1-ALv2",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "LABEL org.opencontainers.image.vendor=Liquibase",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "LABEL org.opencontainers.image.version=5.0.5",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:40.29675975Z",
+          "created": "2026-12-25T07:04:46.810853785Z",
           "created_by": "LABEL org.opencontainers.image.documentation=https://docs.liquibase.com",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:50.34160227Z",
+          "created": "2026-12-25T07:04:57.339057421Z",
           "created_by": "RUN |5 LIQUIBASE_VERSION=5.0.5 LB_SHA256=215cb40d13d7da1c03241efdb7fbb931d04eddbeeb4c02c538175cfe19607a60 LPM_VERSION=0.3.9 LPM_SHA256=591db15311bf3c906e2d7dd5eb4404b1c4651d7c96213bc77e891dd9e8501ecb LPM_SHA256_ARM=8769c898023568e48b3404599497bbe4e400ffb0ea2ae2cb89489fc08511bae5 /bin/sh -c apt-get update \u0026\u0026     DEBIAN_FRONTEND=noninteractive apt-get -yqq upgrade \u0026\u0026     apt-get -yqq install unzip --no-install-recommends \u0026\u0026     rm -rf /var/lib/apt/lists/* \u0026\u0026     mkdir /liquibase/bin \u0026\u0026     arch=\"$(dpkg --print-architecture)\" \u0026\u0026     case \"$arch\" in     amd64)  DOWNLOAD_ARCH=\"\"  ;;     arm64)  DOWNLOAD_ARCH=\"-arm64\" \u0026\u0026 LPM_SHA256=$LPM_SHA256_ARM ;;     *) echo \u003e\u00262 \"error: unsupported architecture '$arch'\" \u0026\u0026 exit 1 ;;     esac \u0026\u0026 wget -q -O lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip \"https://github.com/liquibase/liquibase-package-manager/releases/download/v${LPM_VERSION}/lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip\" \u0026\u0026     echo \"$LPM_SHA256 *lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip\" | sha256sum -c - \u0026\u0026     unzip lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip -d bin/ \u0026\u0026     rm lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip \u0026\u0026     apt-get purge -y --auto-remove unzip \u0026\u0026     ln -s /liquibase/bin/lpm /usr/local/bin/lpm \u0026\u0026     lpm --version # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-23T07:04:50.34160227Z",
+          "created": "2026-12-25T07:04:57.339057421Z",
           "created_by": "ENV LIQUIBASE_HOME=/liquibase",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:50.34160227Z",
+          "created": "2026-12-25T07:04:57.339057421Z",
           "created_by": "ENV DOCKER_LIQUIBASE=true",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:50.357683582Z",
+          "created": "2026-12-25T07:04:57.379107975Z",
           "created_by": "COPY docker-entrypoint.sh ./ # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-23T07:04:50.365364216Z",
+          "created": "2026-12-25T07:04:57.384016068Z",
           "created_by": "COPY liquibase.docker.properties ./ # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-23T07:04:50.365364216Z",
+          "created": "2026-12-25T07:04:57.384016068Z",
           "created_by": "USER liquibase:liquibase",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:50.365364216Z",
+          "created": "2026-12-25T07:04:57.384016068Z",
           "created_by": "ENTRYPOINT [\"/liquibase/docker-entrypoint.sh\"]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-23T07:04:50.365364216Z",
+          "created": "2026-12-25T07:04:57.384016068Z",
           "created_by": "CMD [\"--help\"]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
@@ -243,12 +243,12 @@
           "sha256:b159bf4e3be50b342694b18443fa11b6d3678bbe9d957f7ff6064ba5eafb4f31",
           "sha256:b2764b2996b3807481e461e2e0dc2fe1507648b030115c19c7acdf4b49e4cb68",
           "sha256:4ba9be543e05a4db804a4f219e9260a2123ddee8cb02f2dd90aebfea575c7245",
-          "sha256:7573616fe68f760255802ebc0bd6b475c50ea8ae501d6d9a67e6e162319a7743",
+          "sha256:25badda83f5ff05f01a9dc5c32af0826923639b8047b5176719d2fa51568f6ee",
           "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
-          "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6",
-          "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3",
-          "sha256:c5ea196655786a50bcd813af211f2bd2b89446062e303f667f896c9a8ac4223a",
-          "sha256:9bc51adc27f751ea1c9528ed4d25dd8388ddcc72b0a39359e3fcf792ca1256e8"
+          "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515",
+          "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d",
+          "sha256:6cc978ee4962f133c069cde33e1defff4a40cdee2c79b5422763b8d208ed430b",
+          "sha256:82b52aeb343eba4785434a276aab5d672cba3140a9af49e7590e34385b8c1899"
         ]
       },
       "config": {
@@ -308,8 +308,8 @@
       },
       {
         "Size": 23552,
-        "Digest": "sha256:dbe98ba0c0294d503f8f332cf69e4eb846e16a2310b7082d108674fb8a23cedf",
-        "DiffID": "sha256:7573616fe68f760255802ebc0bd6b475c50ea8ae501d6d9a67e6e162319a7743"
+        "Digest": "sha256:adc2728656a5b8386f8e5d969f302705cadcd5349cfde33d4248c796bd1f415d",
+        "DiffID": "sha256:25badda83f5ff05f01a9dc5c32af0826923639b8047b5176719d2fa51568f6ee"
       },
       {
         "Size": 1024,
@@ -318,23 +318,23 @@
       },
       {
         "Size": 10074112,
-        "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-        "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+        "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+        "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
       },
       {
-        "Size": 24870912,
-        "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-        "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+        "Size": 62092288,
+        "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+        "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
       },
       {
         "Size": 7168,
-        "Digest": "sha256:512797f72388d3a9323141f3bfb9c54efb3a2acfa130abf2d603d3a475a180b1",
-        "DiffID": "sha256:c5ea196655786a50bcd813af211f2bd2b89446062e303f667f896c9a8ac4223a"
+        "Digest": "sha256:e1d78b298c3aa513d4314c58faf85aaf4c5fb068b9025b283b5d9de8bbb8b4b1",
+        "DiffID": "sha256:6cc978ee4962f133c069cde33e1defff4a40cdee2c79b5422763b8d208ed430b"
       },
       {
         "Size": 2560,
-        "Digest": "sha256:92691970ca6d2b6f5c052586d12426b52884ef6317e7b8c7c7952c7d50a7cc95",
-        "DiffID": "sha256:9bc51adc27f751ea1c9528ed4d25dd8388ddcc72b0a39359e3fcf792ca1256e8"
+        "Digest": "sha256:94d1bd64e389f0604050ddb2e56543d3ae2484bd772bb39852dceab310032977",
+        "DiffID": "sha256:82b52aeb343eba4785434a276aab5d672cba3140a9af49e7590e34385b8c1899"
       }
     ]
   },
@@ -414,7 +414,7 @@
           "Name": "apt",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/apt@2.8.4ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c1774b6a797168ab"
+            "UID": "462e6e90f53a627a"
           },
           "Version": "2.8.4ubuntu0.1",
           "Arch": "amd64",
@@ -435,7 +435,7 @@
             "base-passwd@3.6.3build1",
             "gpgv@2.4.4-2ubuntu17.7",
             "libapt-pkg6.0t64@2.8.4ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcc-s1@14.2.0-4ubuntu2~24.04.2",
             "libgnutls30t64@3.8.3-1.1ubuntu3.6",
             "libseccomp2@2.5.5-1ubuntu3.1",
@@ -641,7 +641,7 @@
           "Name": "base-files",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/base-files@13ubuntu10.5?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "1aa3ff72bb1ada93"
+            "UID": "e229091ba6279feb"
           },
           "Version": "13ubuntu10.5",
           "Arch": "amd64",
@@ -655,7 +655,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcrypt1@1:4.4.36-4build1"
           ],
           "Layer": {
@@ -715,7 +715,7 @@
           "Name": "base-passwd",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/base-passwd@3.6.3build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "8e9f32bb5c253ac3"
+            "UID": "bf6bcf94782e8b39"
           },
           "Version": "3.6.3build1",
           "Arch": "amd64",
@@ -730,7 +730,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libdebconfclient0@0.271ubuntu3",
             "libselinux1@3.5-2ubuntu2.1"
           ],
@@ -1307,7 +1307,7 @@
           "Name": "curl",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.17?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c24813ee1bce9987"
+            "UID": "19c9201a2bee4e31"
           },
           "Version": "8.5.0",
           "Release": "2ubuntu10.17",
@@ -1333,13 +1333,13 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcurl4t64@8.5.0-2ubuntu10.17",
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/curl",
@@ -1714,7 +1714,7 @@
           "Name": "dirmngr",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/dirmngr@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "ccbebf2f1de0810"
+            "UID": "8c92184fe5db86b3"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -1747,7 +1747,7 @@
             "gpgconf@2.4.4-2ubuntu17.7",
             "init-system-helpers@1.66ubuntu1",
             "libassuan0@2.5.6-1build1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgnutls30t64@3.8.3-1.1ubuntu3.6",
             "libgpg-error0@1.47-3build2.1",
@@ -1802,8 +1802,8 @@
             "tar@1.35+dfsg-3ubuntu0.5"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/dpkg",
@@ -2120,7 +2120,7 @@
           "Name": "fontconfig",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/fontconfig@2.15.0-1.1ubuntu2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "e4504008e704aedc"
+            "UID": "317fea4279764028"
           },
           "Version": "2.15.0",
           "Release": "1.1ubuntu2",
@@ -2134,7 +2134,7 @@
           },
           "DependsOn": [
             "fontconfig-config@2.15.0-1.1ubuntu2",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libfontconfig1@2.15.0-1.1ubuntu2",
             "libfreetype6@2.13.2+dfsg-1ubuntu0.2"
           ],
@@ -2441,7 +2441,7 @@
           "Name": "gnupg-utils",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/gnupg-utils@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "b2fe9bcc6d8a3b95"
+            "UID": "971a927a82d68641"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -2471,7 +2471,7 @@
           },
           "DependsOn": [
             "libbz2-1.0@1.0.8-5.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libksba8@1.6.6-1build1",
@@ -2512,7 +2512,7 @@
           "Name": "gpg",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/gpg@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c7be90789b422b3a"
+            "UID": "f974c0b063baab79"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -2544,7 +2544,7 @@
             "gpgconf@2.4.4-2ubuntu17.7",
             "libassuan0@2.5.6-1build1",
             "libbz2-1.0@1.0.8-5.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libnpth0t64@1.6-3.1build1",
@@ -2568,7 +2568,7 @@
           "Name": "gpg-agent",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/gpg-agent@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "18328cf57d30540d"
+            "UID": "9ab00b01c61c2fd5"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -2600,7 +2600,7 @@
             "gpgconf@2.4.4-2ubuntu17.7",
             "init-system-helpers@1.66ubuntu1",
             "libassuan0@2.5.6-1build1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libnpth0t64@1.6-3.1build1",
@@ -2636,7 +2636,7 @@
           "Name": "gpgconf",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/gpgconf@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "bbcd196fde7f45e"
+            "UID": "c0e469c1a7110663"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -2666,7 +2666,7 @@
           },
           "DependsOn": [
             "libassuan0@2.5.6-1build1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libreadline8t64@8.2-4build1"
@@ -2693,7 +2693,7 @@
           "Name": "gpgsm",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/gpgsm@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "5587f18f39d9420a"
+            "UID": "80ac1456f738e3b8"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -2724,7 +2724,7 @@
           "DependsOn": [
             "gpgconf@2.4.4-2ubuntu17.7",
             "libassuan0@2.5.6-1build1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libksba8@1.6.6-1build1",
@@ -2747,7 +2747,7 @@
           "Name": "gpgv",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/gpgv@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "cea48bee9cede411"
+            "UID": "4afd26183a388d8d"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -2778,7 +2778,7 @@
           "DependsOn": [
             "libassuan0@2.5.6-1build1",
             "libbz2-1.0@1.0.8-5.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libnpth0t64@1.6-3.1build1",
@@ -2981,7 +2981,7 @@
           "Name": "keyboxd",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/keyboxd@2.4.4-2ubuntu17.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "750e00ec7e24976c"
+            "UID": "33caaa61a3b190b8"
           },
           "Version": "2.4.4",
           "Release": "2ubuntu17.7",
@@ -3013,7 +3013,7 @@
             "gpgconf@2.4.4-2ubuntu17.7",
             "init-system-helpers@1.66ubuntu1",
             "libassuan0@2.5.6-1build1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "libgpg-error0@1.47-3build2.1",
             "libksba8@1.6.6-1build1",
@@ -3039,7 +3039,7 @@
           "Name": "libacl1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libacl1@2.3.2-1build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "9b32055a411ffe14"
+            "UID": "18cfad64426fe5b2"
           },
           "Version": "2.3.2",
           "Release": "1build1.1",
@@ -3058,7 +3058,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3077,7 +3077,7 @@
           "Name": "libapt-pkg6.0t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libapt-pkg6.0t64@2.8.4ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "7cc933ec495c9603"
+            "UID": "b3dfbea6d27ca667"
           },
           "Version": "2.8.4ubuntu0.1",
           "Arch": "amd64",
@@ -3095,7 +3095,7 @@
           },
           "DependsOn": [
             "libbz2-1.0@1.0.8-5.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcc-s1@14.2.0-4ubuntu2~24.04.2",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "liblz4-1@1.9.4-1build1.1",
@@ -3168,7 +3168,7 @@
           "Name": "libassuan0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libassuan0@2.5.6-1build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "dafbd4560e3f402f"
+            "UID": "2378a1718f71e7e3"
           },
           "Version": "2.5.6",
           "Release": "1build1",
@@ -3194,7 +3194,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgpg-error0@1.47-3build2.1"
           ],
           "Layer": {
@@ -3213,7 +3213,7 @@
           "Name": "libattr1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libattr1@2.5.2-1ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
-            "UID": "6e2ee8f5bad6cb6"
+            "UID": "dfc2d50ba3031ee7"
           },
           "Version": "2.5.2",
           "Release": "1ubuntu0.1",
@@ -3234,7 +3234,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3288,7 +3288,7 @@
           "Name": "libaudit1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libaudit1@3.1.2-2.1ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
-            "UID": "4495d2c2375a54b6"
+            "UID": "af8b93024ba5be4c"
           },
           "Version": "3.1.2",
           "Release": "2.1ubuntu0.1",
@@ -3309,7 +3309,7 @@
           },
           "DependsOn": [
             "libaudit-common@1:3.1.2-2.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcap-ng0@0.8.4-2build2"
           ],
           "Layer": {
@@ -3328,7 +3328,7 @@
           "Name": "libblkid1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libblkid1@2.39.3-9ubuntu6.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "92614ff6a02823c9"
+            "UID": "18a3b022c3f4324a"
           },
           "Version": "2.39.3",
           "Release": "9ubuntu6.7",
@@ -3358,7 +3358,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3377,7 +3377,7 @@
           "Name": "libbrotli1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libbrotli1@1.1.0-2ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "b58c4efaa9a40fa3"
+            "UID": "a1f88e3618eba5f2"
           },
           "Version": "1.1.0",
           "Release": "2ubuntu0.1",
@@ -3393,7 +3393,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:b204ec8ef2a86076cfb3b8a5b2c5ca9011d1d931056baa8fa50b512e5c8337dc",
@@ -3414,7 +3414,7 @@
           "Name": "libbz2-1.0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libbz2-1.0@1.0.8-5.1ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "97fb5a4d7e0c8eef"
+            "UID": "5689cdd710885a45"
           },
           "Version": "1.0.8",
           "Release": "5.1ubuntu0.1",
@@ -3431,7 +3431,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3445,18 +3445,18 @@
           "AnalyzedBy": "dpkg"
         },
         {
-          "ID": "libc-bin@2.39-0ubuntu8.13",
+          "ID": "libc-bin@2.39-0ubuntu8.14",
           "Name": "libc-bin",
           "Identifier": {
-            "PURL": "pkg:deb/ubuntu/libc-bin@2.39-0ubuntu8.13?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "ec5084b32a0b298d"
+            "PURL": "pkg:deb/ubuntu/libc-bin@2.39-0ubuntu8.14?arch=amd64\u0026distro=ubuntu-24.04",
+            "UID": "b77808bca4caacd1"
           },
           "Version": "2.39",
-          "Release": "0ubuntu8.13",
+          "Release": "0ubuntu8.14",
           "Arch": "amd64",
           "SrcName": "glibc",
           "SrcVersion": "2.39",
-          "SrcRelease": "0ubuntu8.13",
+          "SrcRelease": "0ubuntu8.14",
           "Licenses": [
             "LGPL-2.1-only",
             "GPL-2.0-only",
@@ -3467,11 +3467,11 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
-            "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
-            "DiffID": "sha256:855889d32447ce372fa8c98ee62f260af318983a1580b4470812cfb1e5a75124"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/getconf",
@@ -3508,18 +3508,18 @@
           "AnalyzedBy": "dpkg"
         },
         {
-          "ID": "libc6@2.39-0ubuntu8.13",
+          "ID": "libc6@2.39-0ubuntu8.14",
           "Name": "libc6",
           "Identifier": {
-            "PURL": "pkg:deb/ubuntu/libc6@2.39-0ubuntu8.13?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "75bf63f15cbf028a"
+            "PURL": "pkg:deb/ubuntu/libc6@2.39-0ubuntu8.14?arch=amd64\u0026distro=ubuntu-24.04",
+            "UID": "73ce7b67965421b3"
           },
           "Version": "2.39",
-          "Release": "0ubuntu8.13",
+          "Release": "0ubuntu8.14",
           "Arch": "amd64",
           "SrcName": "glibc",
           "SrcVersion": "2.39",
-          "SrcRelease": "0ubuntu8.13",
+          "SrcRelease": "0ubuntu8.14",
           "Licenses": [
             "LGPL-2.1-only",
             "GPL-2.0-only",
@@ -3533,8 +3533,8 @@
             "libgcc-s1@14.2.0-4ubuntu2~24.04.2"
           ],
           "Layer": {
-            "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
-            "DiffID": "sha256:855889d32447ce372fa8c98ee62f260af318983a1580b4470812cfb1e5a75124"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/gconv/ANSI_X3.110.so",
@@ -3828,7 +3828,7 @@
           "Name": "libcap-ng0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libcap-ng0@0.8.4-2build2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c40d4be32ba455bf"
+            "UID": "3629eb55a848b7e4"
           },
           "Version": "0.8.4",
           "Release": "2build2",
@@ -3848,7 +3848,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3867,7 +3867,7 @@
           "Name": "libcap2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libcap2@2.66-5ubuntu2.4?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
-            "UID": "b89f52a41a8e0df6"
+            "UID": "60435e4c502b2dae"
           },
           "Version": "2.66",
           "Release": "5ubuntu2.4",
@@ -3887,7 +3887,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3906,7 +3906,7 @@
           "Name": "libcom-err2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libcom-err2@1.47.0-2.4~exp1ubuntu4.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "f5504f7c6c8a2a29"
+            "UID": "18cab5832d446a4c"
           },
           "Version": "1.47.0",
           "Release": "2.4~exp1ubuntu4.1",
@@ -3931,7 +3931,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3949,7 +3949,7 @@
           "Name": "libcrypt1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libcrypt1@4.4.36-4build1?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
-            "UID": "5840f3230c587b69"
+            "UID": "221b25e79db6498b"
           },
           "Version": "4.4.36",
           "Release": "4build1",
@@ -3964,7 +3964,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -3982,7 +3982,7 @@
           "Name": "libcurl4t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.17?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "2470d4960fd18c48"
+            "UID": "b2ca62b1e70a8691"
           },
           "Version": "8.5.0",
           "Release": "2ubuntu10.17",
@@ -4009,7 +4009,7 @@
           },
           "DependsOn": [
             "libbrotli1@1.1.0-2ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgssapi-krb5-2@1.20.1-6ubuntu2.13",
             "libidn2-0@2.3.7-2build1.1",
             "libldap2@2.6.10+dfsg-0ubuntu0.24.04.1",
@@ -4022,8 +4022,8 @@
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/libcurl.so.4.8.0",
@@ -4038,7 +4038,7 @@
           "Name": "libdb5.3t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libdb5.3t64@5.3.28%2Bdfsg2-7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "82569745bdadef2d"
+            "UID": "86e338a5c8bd4964"
           },
           "Version": "5.3.28+dfsg2",
           "Release": "7",
@@ -4064,7 +4064,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4084,7 +4084,7 @@
           "Name": "libdebconfclient0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libdebconfclient0@0.271ubuntu3?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "cf124dfda640947d"
+            "UID": "c3bee70314450300"
           },
           "Version": "0.271ubuntu3",
           "Arch": "amd64",
@@ -4100,7 +4100,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4114,18 +4114,18 @@
           "AnalyzedBy": "dpkg"
         },
         {
-          "ID": "libexpat1@2.6.1-2ubuntu0.9",
+          "ID": "libexpat1@2.6.1-2ubuntu0.10",
           "Name": "libexpat1",
           "Identifier": {
-            "PURL": "pkg:deb/ubuntu/libexpat1@2.6.1-2ubuntu0.9?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "7941885514cdd23c"
+            "PURL": "pkg:deb/ubuntu/libexpat1@2.6.1-2ubuntu0.10?arch=amd64\u0026distro=ubuntu-24.04",
+            "UID": "487425f15c4b2219"
           },
           "Version": "2.6.1",
-          "Release": "2ubuntu0.9",
+          "Release": "2ubuntu0.10",
           "Arch": "amd64",
           "SrcName": "expat",
           "SrcVersion": "2.6.1",
-          "SrcRelease": "2ubuntu0.9",
+          "SrcRelease": "2ubuntu0.10",
           "Licenses": [
             "MIT"
           ],
@@ -4134,11 +4134,11 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
-            "Digest": "sha256:b204ec8ef2a86076cfb3b8a5b2c5ca9011d1d931056baa8fa50b512e5c8337dc",
-            "DiffID": "sha256:ae6b75b756ec9cb316953bf51fd04f42acd443bed5520748177f14e62e0f333a"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/libexpat.so.1.9.1",
@@ -4154,7 +4154,7 @@
           "Name": "libext2fs2t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libext2fs2t64@1.47.0-2.4~exp1ubuntu4.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "f340bb38b15b6659"
+            "UID": "4096c3c619762523"
           },
           "Version": "1.47.0",
           "Release": "2.4~exp1ubuntu4.1",
@@ -4179,7 +4179,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4199,7 +4199,7 @@
           "Name": "libffi8",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libffi8@3.4.6-1build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c53de3cef910fbe4"
+            "UID": "22d8069c8cbaa6b2"
           },
           "Version": "3.4.6",
           "Release": "1build1",
@@ -4221,7 +4221,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4239,7 +4239,7 @@
           "Name": "libfontconfig1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libfontconfig1@2.15.0-1.1ubuntu2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "cdf97ae0d2d79540"
+            "UID": "9e769800832ea68"
           },
           "Version": "2.15.0",
           "Release": "1.1ubuntu2",
@@ -4253,8 +4253,8 @@
           },
           "DependsOn": [
             "fontconfig-config@2.15.0-1.1ubuntu2",
-            "libc6@2.39-0ubuntu8.13",
-            "libexpat1@2.6.1-2ubuntu0.9",
+            "libc6@2.39-0ubuntu8.14",
+            "libexpat1@2.6.1-2ubuntu0.10",
             "libfreetype6@2.13.2+dfsg-1ubuntu0.2"
           ],
           "Layer": {
@@ -4272,7 +4272,7 @@
           "Name": "libfreetype6",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libfreetype6@2.13.2%2Bdfsg-1ubuntu0.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "5e3644cf89b02128"
+            "UID": "3b048550f1da7433"
           },
           "Version": "2.13.2+dfsg",
           "Release": "1ubuntu0.2",
@@ -4303,7 +4303,7 @@
           "DependsOn": [
             "libbrotli1@1.1.0-2ubuntu0.1",
             "libbz2-1.0@1.0.8-5.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libpng16-16t64@1.6.43-5ubuntu0.7",
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
           ],
@@ -4324,7 +4324,7 @@
           "Name": "libgcc-s1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libgcc-s1@14.2.0-4ubuntu2~24.04.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "5e1d561539ca2b02"
+            "UID": "9d15451cda4bc0c2"
           },
           "Version": "14.2.0",
           "Release": "4ubuntu2~24.04.2",
@@ -4338,7 +4338,7 @@
           },
           "DependsOn": [
             "gcc-14-base@14.2.0-4ubuntu2~24.04.2",
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4355,7 +4355,7 @@
           "Name": "libgcrypt20",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libgcrypt20@1.10.3-2ubuntu0.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "766db557a800fcd"
+            "UID": "34fe1b2efe2ec5c0"
           },
           "Version": "1.10.3",
           "Release": "2ubuntu0.2",
@@ -4372,7 +4372,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgpg-error0@1.47-3build2.1"
           ],
           "Layer": {
@@ -4396,7 +4396,7 @@
           "Name": "libgmp10",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libgmp10@6.3.0%2Bdfsg-2ubuntu6.1?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=2",
-            "UID": "3c3202fe33ba9406"
+            "UID": "709396377ec1678b"
           },
           "Version": "6.3.0+dfsg",
           "Release": "2ubuntu6.1",
@@ -4420,7 +4420,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4439,7 +4439,7 @@
           "Name": "libgnutls30t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libgnutls30t64@3.8.3-1.1ubuntu3.6?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "2f458238bea67bdc"
+            "UID": "f668ac58214868d6"
           },
           "Version": "3.8.3",
           "Release": "1.1ubuntu3.6",
@@ -4467,7 +4467,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgmp10@2:6.3.0+dfsg-2ubuntu6.1",
             "libhogweed6t64@3.9.1-2.2build1.1",
             "libidn2-0@2.3.7-2build1.1",
@@ -4497,7 +4497,7 @@
           "Name": "libgpg-error0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libgpg-error0@1.47-3build2.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "dabb8e25139f60f1"
+            "UID": "87ab39e96fcb092"
           },
           "Version": "1.47",
           "Release": "3build2.1",
@@ -4518,7 +4518,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4537,7 +4537,7 @@
           "Name": "libgssapi-krb5-2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libgssapi-krb5-2@1.20.1-6ubuntu2.13?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "cfc7f9973c8f3180"
+            "UID": "8508881126a81908"
           },
           "Version": "1.20.1",
           "Release": "6ubuntu2.13",
@@ -4553,15 +4553,15 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcom-err2@1.47.0-2.4~exp1ubuntu4.1",
             "libk5crypto3@1.20.1-6ubuntu2.13",
             "libkrb5-3@1.20.1-6ubuntu2.13",
             "libkrb5support0@1.20.1-6ubuntu2.13"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2",
@@ -4575,7 +4575,7 @@
           "Name": "libhogweed6t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libhogweed6t64@3.9.1-2.2build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "9e1dcbf98ed17751"
+            "UID": "f6e12ebb7d8735f3"
           },
           "Version": "3.9.1",
           "Release": "2.2build1.1",
@@ -4599,7 +4599,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgmp10@2:6.3.0+dfsg-2ubuntu6.1",
             "libnettle8t64@3.9.1-2.2build1.1"
           ],
@@ -4619,7 +4619,7 @@
           "Name": "libidn2-0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libidn2-0@2.3.7-2build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "da5ef5a7047ec2fb"
+            "UID": "d6a39c96a1cf1dd2"
           },
           "Version": "2.3.7",
           "Release": "2build1.1",
@@ -4641,7 +4641,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libunistring5@1.1-2build1.1"
           ],
           "Layer": {
@@ -4664,7 +4664,7 @@
           "Name": "libk5crypto3",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libk5crypto3@1.20.1-6ubuntu2.13?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "3b36fcdb25dcac75"
+            "UID": "69dad2aa99d3433a"
           },
           "Version": "1.20.1",
           "Release": "6ubuntu2.13",
@@ -4680,12 +4680,12 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libkrb5support0@1.20.1-6ubuntu2.13"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1",
@@ -4698,7 +4698,7 @@
           "Name": "libkeyutils1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libkeyutils1@1.6.3-3build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "81dda552732d8707"
+            "UID": "814851f0787ef480"
           },
           "Version": "1.6.3",
           "Release": "3build1",
@@ -4717,7 +4717,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:b204ec8ef2a86076cfb3b8a5b2c5ca9011d1d931056baa8fa50b512e5c8337dc",
@@ -4735,7 +4735,7 @@
           "Name": "libkrb5-3",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libkrb5-3@1.20.1-6ubuntu2.13?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "a1bb26cd82bfec73"
+            "UID": "649d52c4fef9ee4"
           },
           "Version": "1.20.1",
           "Release": "6ubuntu2.13",
@@ -4751,7 +4751,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcom-err2@1.47.0-2.4~exp1ubuntu4.1",
             "libk5crypto3@1.20.1-6ubuntu2.13",
             "libkeyutils1@1.6.3-3build1",
@@ -4759,8 +4759,8 @@
             "libssl3t64@3.0.13-0ubuntu3.18"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/krb5/plugins/preauth/spake.so",
@@ -4777,7 +4777,7 @@
           "Name": "libkrb5support0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libkrb5support0@1.20.1-6ubuntu2.13?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "ec7dd8b11a9147c3"
+            "UID": "61a04808e45ceaff"
           },
           "Version": "1.20.1",
           "Release": "6ubuntu2.13",
@@ -4793,11 +4793,11 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1",
@@ -4812,7 +4812,7 @@
           "Name": "libksba8",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libksba8@1.6.6-1build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "76f09c5bea9a2a4"
+            "UID": "63fbf251263ab109"
           },
           "Version": "1.6.6",
           "Release": "1build1",
@@ -4830,7 +4830,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgpg-error0@1.47-3build2.1"
           ],
           "Layer": {
@@ -4852,7 +4852,7 @@
           "Name": "libldap2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libldap2@2.6.10%2Bdfsg-0ubuntu0.24.04.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "1799a06cca3a9b5f"
+            "UID": "ddf839c45dcaf05"
           },
           "Version": "2.6.10+dfsg",
           "Release": "0ubuntu0.24.04.1",
@@ -4891,7 +4891,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgnutls30t64@3.8.3-1.1ubuntu3.6",
             "libsasl2-2@2.1.28+dfsg1-5ubuntu3.2"
           ],
@@ -4913,7 +4913,7 @@
           "Name": "liblz4-1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/liblz4-1@1.9.4-1build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "feb8d66585102af8"
+            "UID": "2ce4eb2037bbbb25"
           },
           "Version": "1.9.4",
           "Release": "1build1.1",
@@ -4931,7 +4931,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -4949,7 +4949,7 @@
           "Name": "liblzma5",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/liblzma5@5.6.1%2Breally5.4.5-1ubuntu0.4?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "8cf8adc9b873ef98"
+            "UID": "809cec4105771284"
           },
           "Version": "5.6.1+really5.4.5",
           "Release": "1ubuntu0.4",
@@ -4979,7 +4979,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -5000,7 +5000,7 @@
           "Name": "libmd0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libmd0@1.1.0-2build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "f6f54cfce385d16"
+            "UID": "d9987e185da7a444"
           },
           "Version": "1.1.0",
           "Release": "2build1.1",
@@ -5024,7 +5024,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -5042,7 +5042,7 @@
           "Name": "libmount1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libmount1@2.39.3-9ubuntu6.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "f8fd89458038f3c3"
+            "UID": "8f63954a0dfac375"
           },
           "Version": "2.39.3",
           "Release": "9ubuntu6.7",
@@ -5073,7 +5073,7 @@
           },
           "DependsOn": [
             "libblkid1@2.39.3-9ubuntu6.7",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libselinux1@3.5-2ubuntu2.1"
           ],
           "Layer": {
@@ -5092,7 +5092,7 @@
           "Name": "libncursesw6",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libncursesw6@6.4%2B20240113-1ubuntu2.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "fbcfb20b8882edfe"
+            "UID": "45e06c1f0d6a21b3"
           },
           "Version": "6.4+20240113",
           "Release": "1ubuntu2.2",
@@ -5105,7 +5105,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libtinfo6@6.4+20240113-1ubuntu2.2"
           ],
           "Layer": {
@@ -5125,7 +5125,7 @@
           "Name": "libnettle8t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libnettle8t64@3.9.1-2.2build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "7bb65b4dbb24d2fc"
+            "UID": "252fee521e21cb6"
           },
           "Version": "3.9.1",
           "Release": "2.2build1.1",
@@ -5149,7 +5149,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -5170,7 +5170,7 @@
           "Name": "libnghttp2-14",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libnghttp2-14@1.59.0-1ubuntu0.5?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "6fd8519b4b3a1e2d"
+            "UID": "efddcadb059ee12"
           },
           "Version": "1.59.0",
           "Release": "1ubuntu0.5",
@@ -5190,7 +5190,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:b204ec8ef2a86076cfb3b8a5b2c5ca9011d1d931056baa8fa50b512e5c8337dc",
@@ -5210,7 +5210,7 @@
           "Name": "libnpth0t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libnpth0t64@1.6-3.1build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "2730506d0bb9eb21"
+            "UID": "58930c09b50e4aee"
           },
           "Version": "1.6",
           "Release": "3.1build1",
@@ -5227,7 +5227,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -5246,7 +5246,7 @@
           "Name": "libp11-kit0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libp11-kit0@0.25.3-4ubuntu2.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "4e31fe903a0893ad"
+            "UID": "ac26a3143ab92434"
           },
           "Version": "0.25.3",
           "Release": "4ubuntu2.2",
@@ -5273,7 +5273,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libffi8@3.4.6-1build1"
           ],
           "Layer": {
@@ -5432,7 +5432,7 @@
           "Name": "libpam-modules-bin",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libpam-modules-bin@1.5.3-5ubuntu5.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "95f323fd9ddfa07d"
+            "UID": "9020b00fa55df6a4"
           },
           "Version": "1.5.3",
           "Release": "5ubuntu5.7",
@@ -5458,7 +5458,7 @@
           },
           "DependsOn": [
             "libaudit1@1:3.1.2-2.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcrypt1@1:4.4.36-4build1",
             "libpam0g@1.5.3-5ubuntu5.7",
             "libselinux1@3.5-2ubuntu2.1",
@@ -5557,7 +5557,7 @@
           "Name": "libpam0g",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libpam0g@1.5.3-5ubuntu5.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "65ea7bee25bbf8a7"
+            "UID": "72d2afe33534ab9f"
           },
           "Version": "1.5.3",
           "Release": "5ubuntu5.7",
@@ -5584,7 +5584,7 @@
           "DependsOn": [
             "debconf@1.5.86ubuntu1",
             "libaudit1@1:3.1.2-2.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -5609,7 +5609,7 @@
           "Name": "libpcre2-8-0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libpcre2-8-0@10.42-4ubuntu2.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "6048fb8cc29a72f8"
+            "UID": "22bcadaee6fbddd2"
           },
           "Version": "10.42",
           "Release": "4ubuntu2.2",
@@ -5629,7 +5629,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -5648,7 +5648,7 @@
           "Name": "libpng16-16t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libpng16-16t64@1.6.43-5ubuntu0.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "df43e80a0a4ceefd"
+            "UID": "886b57c42d12f9c3"
           },
           "Version": "1.6.43",
           "Release": "5ubuntu0.7",
@@ -5671,7 +5671,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
           ],
           "Layer": {
@@ -5696,7 +5696,7 @@
           "Name": "libproc2-0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libproc2-0@4.0.4-4ubuntu3.3?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=2",
-            "UID": "7a5d9514c7f87b56"
+            "UID": "f1111c817b658f19"
           },
           "Version": "4.0.4",
           "Release": "4ubuntu3.3",
@@ -5719,7 +5719,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libsystemd0@255.4-1ubuntu8.19"
           ],
           "Layer": {
@@ -5739,7 +5739,7 @@
           "Name": "libpsl5t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libpsl5t64@0.21.2-1.1build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "477828799eabf550"
+            "UID": "a06d54063195a272"
           },
           "Version": "0.21.2",
           "Release": "1.1build1",
@@ -5757,7 +5757,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libidn2-0@2.3.7-2build1.1",
             "libunistring5@1.1-2build1.1"
           ],
@@ -5778,7 +5778,7 @@
           "Name": "libreadline8t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libreadline8t64@8.2-4build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "eb2197aa844300a8"
+            "UID": "50298278c719bf39"
           },
           "Version": "8.2",
           "Release": "4build1",
@@ -5800,7 +5800,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libtinfo6@6.4+20240113-1ubuntu2.2",
             "readline-common@8.2-4build1"
           ],
@@ -5825,7 +5825,7 @@
           "Name": "librtmp1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/librtmp1@2.4%2B20151223.gitfa8646d.1-2build7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c87a6d5a11e8ae61"
+            "UID": "d5354ad2ffcabcf9"
           },
           "Version": "2.4+20151223.gitfa8646d.1",
           "Release": "2build7",
@@ -5842,7 +5842,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgmp10@2:6.3.0+dfsg-2ubuntu6.1",
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
           ],
@@ -5862,7 +5862,7 @@
           "Name": "libsasl2-2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsasl2-2@2.1.28%2Bdfsg1-5ubuntu3.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "2aa9bb4095bd98ae"
+            "UID": "25a62d40d2be61df"
           },
           "Version": "2.1.28+dfsg1",
           "Release": "5ubuntu3.2",
@@ -5894,7 +5894,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libsasl2-modules-db@2.1.28+dfsg1-5ubuntu3.2",
             "libssl3t64@3.0.13-0ubuntu3.18"
           ],
@@ -5915,7 +5915,7 @@
           "Name": "libsasl2-modules-db",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsasl2-modules-db@2.1.28%2Bdfsg1-5ubuntu3.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "942a66d6162824fe"
+            "UID": "5c6ea1198ff0f805"
           },
           "Version": "2.1.28+dfsg1",
           "Release": "5ubuntu3.2",
@@ -5947,7 +5947,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libdb5.3t64@5.3.28+dfsg2-7"
           ],
           "Layer": {
@@ -5966,7 +5966,7 @@
           "Name": "libseccomp2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libseccomp2@2.5.5-1ubuntu3.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "ffa5a184b2cd29fd"
+            "UID": "d4369a141f0620a6"
           },
           "Version": "2.5.5",
           "Release": "1ubuntu3.1",
@@ -5982,7 +5982,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6000,7 +6000,7 @@
           "Name": "libselinux1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libselinux1@3.5-2ubuntu2.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "22d31530f55a9251"
+            "UID": "9576cfb1734c4d8f"
           },
           "Version": "3.5",
           "Release": "2ubuntu2.1",
@@ -6017,7 +6017,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libpcre2-8-0@10.42-4ubuntu2.2"
           ],
           "Layer": {
@@ -6071,7 +6071,7 @@
           "Name": "libsemanage2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsemanage2@3.5-1build5?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "507a93817a8dc5cd"
+            "UID": "42e352707fc3fb93"
           },
           "Version": "3.5",
           "Release": "1build5",
@@ -6091,7 +6091,7 @@
           "DependsOn": [
             "libaudit1@1:3.1.2-2.1ubuntu0.1",
             "libbz2-1.0@1.0.8-5.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libselinux1@3.5-2ubuntu2.1",
             "libsemanage-common@3.5-1build5",
             "libsepol2@3.5-2build1"
@@ -6112,7 +6112,7 @@
           "Name": "libsepol2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsepol2@3.5-2build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "e16b4396db60a4a1"
+            "UID": "10b75842585048c5"
           },
           "Version": "3.5",
           "Release": "2build1",
@@ -6132,7 +6132,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6150,7 +6150,7 @@
           "Name": "libsmartcols1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsmartcols1@2.39.3-9ubuntu6.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "b247f0eee27981b7"
+            "UID": "ebdf438e8fe4090"
           },
           "Version": "2.39.3",
           "Release": "9ubuntu6.7",
@@ -6180,7 +6180,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6199,7 +6199,7 @@
           "Name": "libsqlite3-0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.12?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "9dc3f8eda379dcc2"
+            "UID": "f19198982a83cb72"
           },
           "Version": "3.45.1",
           "Release": "1ubuntu2.12",
@@ -6217,7 +6217,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:b204ec8ef2a86076cfb3b8a5b2c5ca9011d1d931056baa8fa50b512e5c8337dc",
@@ -6236,7 +6236,7 @@
           "Name": "libss2",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libss2@1.47.0-2.4~exp1ubuntu4.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "4ecfc0d7889ff0a4"
+            "UID": "a8f0b8f6d925a2c3"
           },
           "Version": "1.47.0",
           "Release": "2.4~exp1ubuntu4.1",
@@ -6261,7 +6261,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcom-err2@1.47.0-2.4~exp1ubuntu4.1"
           ],
           "Layer": {
@@ -6279,7 +6279,7 @@
           "Name": "libssh-4",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libssh-4@0.10.6-2ubuntu0.6?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "f9f517da4453823"
+            "UID": "75480d4863528764"
           },
           "Version": "0.10.6",
           "Release": "2ubuntu0.6",
@@ -6299,7 +6299,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgssapi-krb5-2@1.20.1-6ubuntu2.13",
             "libssl3t64@3.0.13-0ubuntu3.18",
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
@@ -6322,7 +6322,7 @@
           "Name": "libssl3t64",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libssl3t64@3.0.13-0ubuntu3.18?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "302675ad82dfce79"
+            "UID": "1a69e81607b15c3e"
           },
           "Version": "3.0.13",
           "Release": "0ubuntu3.18",
@@ -6341,7 +6341,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6365,7 +6365,7 @@
           "Name": "libstdc++6",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libstdc%2B%2B6@14.2.0-4ubuntu2~24.04.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "bc65da1ce562b022"
+            "UID": "bf1b540fdb360b48"
           },
           "Version": "14.2.0",
           "Release": "4ubuntu2~24.04.2",
@@ -6379,7 +6379,7 @@
           },
           "DependsOn": [
             "gcc-14-base@14.2.0-4ubuntu2~24.04.2",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgcc-s1@14.2.0-4ubuntu2~24.04.2"
           ],
           "Layer": {
@@ -6401,7 +6401,7 @@
           "Name": "libsystemd0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libsystemd0@255.4-1ubuntu8.19?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "da27adb911f54f10"
+            "UID": "b1ae347b0057012c"
           },
           "Version": "255.4",
           "Release": "1ubuntu8.19",
@@ -6424,7 +6424,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcap2@1:2.66-5ubuntu2.4",
             "libgcrypt20@1.10.3-2ubuntu0.2",
             "liblz4-1@1.9.4-1build1.1",
@@ -6448,7 +6448,7 @@
           "Name": "libtasn1-6",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libtasn1-6@4.19.0-3ubuntu0.24.04.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "47e291d62657bc17"
+            "UID": "8d631bbd38c8b27f"
           },
           "Version": "4.19.0",
           "Release": "3ubuntu0.24.04.2",
@@ -6467,7 +6467,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6488,7 +6488,7 @@
           "Name": "libtinfo6",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libtinfo6@6.4%2B20240113-1ubuntu2.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "610b3b4137da4eed"
+            "UID": "f3043432d8375871"
           },
           "Version": "6.4+20240113",
           "Release": "1ubuntu2.2",
@@ -6506,7 +6506,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6525,7 +6525,7 @@
           "Name": "libudev1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libudev1@255.4-1ubuntu8.19?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "11ed4873117ab243"
+            "UID": "c2ce222bd6c188c8"
           },
           "Version": "255.4",
           "Release": "1ubuntu8.19",
@@ -6548,7 +6548,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcap2@1:2.66-5ubuntu2.4"
           ],
           "Layer": {
@@ -6568,7 +6568,7 @@
           "Name": "libunistring5",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libunistring5@1.1-2build1.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "9c577e066c75fb3e"
+            "UID": "1887b193611d44ac"
           },
           "Version": "1.1",
           "Release": "2build1.1",
@@ -6595,7 +6595,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6613,7 +6613,7 @@
           "Name": "libuuid1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libuuid1@2.39.3-9ubuntu6.7?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "3c037671c3e45b3a"
+            "UID": "e516227675eb9d5"
           },
           "Version": "2.39.3",
           "Release": "9ubuntu6.7",
@@ -6643,7 +6643,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6661,7 +6661,7 @@
           "Name": "libxxhash0",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libxxhash0@0.8.2-2build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "7291a40257072bc2"
+            "UID": "70c216253672d1b2"
           },
           "Version": "0.8.2",
           "Release": "2build1",
@@ -6679,7 +6679,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6697,7 +6697,7 @@
           "Name": "libzstd1",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/libzstd1@1.5.5%2Bdfsg2-2ubuntu0.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "e75cd832f44f3fcd"
+            "UID": "f49f562d237e44e"
           },
           "Version": "1.5.5+dfsg2",
           "Release": "2ubuntu0.1",
@@ -6716,7 +6716,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -6730,18 +6730,18 @@
           "AnalyzedBy": "dpkg"
         },
         {
-          "ID": "locales@2.39-0ubuntu8.13",
+          "ID": "locales@2.39-0ubuntu8.14",
           "Name": "locales",
           "Identifier": {
-            "PURL": "pkg:deb/ubuntu/locales@2.39-0ubuntu8.13?arch=all\u0026distro=ubuntu-24.04",
-            "UID": "317edbce6105bd7f"
+            "PURL": "pkg:deb/ubuntu/locales@2.39-0ubuntu8.14?arch=all\u0026distro=ubuntu-24.04",
+            "UID": "d4c06018d75f12e3"
           },
           "Version": "2.39",
-          "Release": "0ubuntu8.13",
+          "Release": "0ubuntu8.14",
           "Arch": "all",
           "SrcName": "glibc",
           "SrcVersion": "2.39",
-          "SrcRelease": "0ubuntu8.13",
+          "SrcRelease": "0ubuntu8.14",
           "Licenses": [
             "LGPL-2.1-only",
             "GPL-2.0-only",
@@ -6753,11 +6753,11 @@
           },
           "DependsOn": [
             "debconf@1.5.86ubuntu1",
-            "libc-bin@2.39-0ubuntu8.13"
+            "libc-bin@2.39-0ubuntu8.14"
           ],
           "Layer": {
-            "Digest": "sha256:b204ec8ef2a86076cfb3b8a5b2c5ca9011d1d931056baa8fa50b512e5c8337dc",
-            "DiffID": "sha256:ae6b75b756ec9cb316953bf51fd04f42acd443bed5520748177f14e62e0f333a"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/sbin/locale-gen",
@@ -7412,8 +7412,8 @@
             "Class": "official"
           },
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/faillog",
@@ -7521,7 +7521,7 @@
           "Name": "logsave",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/logsave@1.47.0-2.4~exp1ubuntu4.1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "2b6521cc1273114f"
+            "UID": "b134f9bda78382dc"
           },
           "Version": "1.47.0",
           "Release": "2.4~exp1ubuntu4.1",
@@ -7546,7 +7546,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -7565,7 +7565,7 @@
           "Name": "mawk",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/mawk@1.3.4.20240123-1build1?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "eed607f96440aa43"
+            "UID": "3eeec156929095a0"
           },
           "Version": "1.3.4.20240123",
           "Release": "1build1",
@@ -7583,7 +7583,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -7811,7 +7811,7 @@
           "Name": "openssl",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/openssl@3.0.13-0ubuntu3.18?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "33c1d3cedf613587"
+            "UID": "c0413561c2782a44"
           },
           "Version": "3.0.13",
           "Release": "0ubuntu3.18",
@@ -7824,7 +7824,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libssl3t64@3.0.13-0ubuntu3.18"
           ],
           "Layer": {
@@ -8043,7 +8043,7 @@
           "Name": "p11-kit",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/p11-kit@0.25.3-4ubuntu2.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "2112fed7feb6db13"
+            "UID": "81c4d407b407ac6d"
           },
           "Version": "0.25.3",
           "Release": "4ubuntu2.2",
@@ -8070,7 +8070,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libp11-kit0@0.25.3-4ubuntu2.2",
             "libtasn1-6@4.19.0-3ubuntu0.24.04.2",
             "p11-kit-modules@0.25.3-4ubuntu2.2"
@@ -8098,7 +8098,7 @@
           "Name": "p11-kit-modules",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/p11-kit-modules@0.25.3-4ubuntu2.2?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "3f1aa693c1364324"
+            "UID": "b8b95a9b8990876a"
           },
           "Version": "0.25.3",
           "Release": "4ubuntu2.2",
@@ -8111,7 +8111,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libffi8@3.4.6-1build1",
             "libp11-kit0@0.25.3-4ubuntu2.2",
             "libtasn1-6@4.19.0-3ubuntu0.24.04.2"
@@ -8131,7 +8131,7 @@
           "Name": "passwd",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/passwd@4.13%2Bdfsg1-4ubuntu3.4?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
-            "UID": "e047bbcbb91fee5b"
+            "UID": "50d3cd19ab9b03e2"
           },
           "Version": "4.13+dfsg1",
           "Release": "4ubuntu3.4",
@@ -8154,7 +8154,7 @@
           },
           "DependsOn": [
             "libaudit1@1:3.1.2-2.1ubuntu0.1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libcrypt1@1:4.4.36-4build1",
             "libpam-modules@1.5.3-5ubuntu5.7",
             "libpam0g@1.5.3-5ubuntu5.7",
@@ -8162,8 +8162,8 @@
             "libsemanage2@3.5-1build5"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/chage",
@@ -8509,8 +8509,8 @@
             "Class": "official"
           },
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/perl",
@@ -9144,7 +9144,7 @@
           "Name": "pinentry-curses",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/pinentry-curses@1.2.1-3ubuntu5?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "bd3e652e20dd91d5"
+            "UID": "d2b1cf9ffc3ed1a0"
           },
           "Version": "1.2.1",
           "Release": "3ubuntu5",
@@ -9165,7 +9165,7 @@
           },
           "DependsOn": [
             "libassuan0@2.5.6-1build1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libgpg-error0@1.47-3build2.1",
             "libncursesw6@6.4+20240113-1ubuntu2.2",
             "libtinfo6@6.4+20240113-1ubuntu2.2"
@@ -9190,7 +9190,7 @@
           "Name": "procps",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/procps@4.0.4-4ubuntu3.3?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=2",
-            "UID": "9abd6841a265fa3c"
+            "UID": "e4ad30ac44b286e0"
           },
           "Version": "4.0.4",
           "Release": "4ubuntu3.3",
@@ -9214,7 +9214,7 @@
           },
           "DependsOn": [
             "init-system-helpers@1.66ubuntu1",
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libncursesw6@6.4+20240113-1ubuntu2.2",
             "libproc2-0@2:4.0.4-4ubuntu3.3",
             "libsystemd0@255.4-1ubuntu8.19",
@@ -9533,7 +9533,7 @@
           "Name": "sysvinit-utils",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/sysvinit-utils@3.08-6ubuntu3?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "aae794c42f99b79b"
+            "UID": "eb64cd925f0061ba"
           },
           "Version": "3.08",
           "Release": "6ubuntu3",
@@ -9553,7 +9553,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -10510,7 +10510,7 @@
           "Name": "wget",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/wget@1.21.4-1ubuntu4.6?arch=amd64\u0026distro=ubuntu-24.04",
-            "UID": "c2042238bba7b179"
+            "UID": "1d8dc870043447fb"
           },
           "Version": "1.21.4",
           "Release": "1ubuntu4.6",
@@ -10527,7 +10527,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13",
+            "libc6@2.39-0ubuntu8.14",
             "libidn2-0@2.3.7-2build1.1",
             "libpcre2-8-0@10.42-4ubuntu2.2",
             "libpsl5t64@0.21.2-1.1build1",
@@ -10536,8 +10536,8 @@
             "zlib1g@1:1.3.dfsg-3.1ubuntu2.3"
           ],
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "InstalledFiles": [
             "/usr/bin/wget",
@@ -10557,7 +10557,7 @@
           "Name": "zlib1g",
           "Identifier": {
             "PURL": "pkg:deb/ubuntu/zlib1g@1.3.dfsg-3.1ubuntu2.3?arch=amd64\u0026distro=ubuntu-24.04\u0026epoch=1",
-            "UID": "e12979f1c7535299"
+            "UID": "71478c10072f4e1"
           },
           "Version": "1.3.dfsg",
           "Release": "3.1ubuntu2.3",
@@ -10575,7 +10575,7 @@
             "Class": "official"
           },
           "DependsOn": [
-            "libc6@2.39-0ubuntu8.13"
+            "libc6@2.39-0ubuntu8.14"
           ],
           "Layer": {
             "Digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
@@ -10603,8 +10603,8 @@
           },
           "Version": "2.5.252",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/h2.jar",
           "AnalyzedBy": "jar"
@@ -10617,8 +10617,8 @@
           },
           "Version": "5.12.0",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/opencsv.jar",
           "AnalyzedBy": "jar"
@@ -10631,8 +10631,8 @@
           },
           "Version": "2.22.0",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/commons-io.jar",
           "AnalyzedBy": "jar"
@@ -10645,8 +10645,8 @@
           },
           "Version": "4.7.7",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/picocli.jar",
           "AnalyzedBy": "jar"
@@ -10659,8 +10659,8 @@
           },
           "Version": "4.6.0",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/commons-collections4.jar",
           "AnalyzedBy": "jar"
@@ -10673,8 +10673,8 @@
           },
           "Version": "3.22.0",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/commons-lang3.jar",
           "AnalyzedBy": "jar"
@@ -10687,8 +10687,8 @@
           },
           "Version": "1.15.0",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/commons-text.jar",
           "AnalyzedBy": "jar"
@@ -10701,8 +10701,8 @@
           },
           "Version": "5.0.5",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/liquibase-core.jar",
           "AnalyzedBy": "jar"
@@ -10715,8 +10715,8 @@
           },
           "Version": "2.7",
           "Layer": {
-            "Digest": "sha256:46bd8cc99def5d609c2c9c8b05067b88839d6a7b0dc7aa2266b142ff1f214141",
-            "DiffID": "sha256:cf7326ea9da023f790949f84efc15f7094e7b5580f708152f574a86715db65a6"
+            "Digest": "sha256:4fcd282e9b831ee4c089d0012d1de1cecc4d1df551cf5874ac06ea7ff7226ee5",
+            "DiffID": "sha256:e547100dae1cae452e55fc714fa46939045fbd6f2bfa8b95ce1dd0ba36fef515"
           },
           "FilePath": "liquibase/internal/lib/snakeyaml.jar",
           "AnalyzedBy": "jar"
@@ -10738,8 +10738,8 @@
           "Version": "v1.26.11",
           "Relationship": "direct",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -10752,8 +10752,8 @@
           },
           "Version": "v1.9.0",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -10766,8 +10766,8 @@
           },
           "Version": "v1.10.2",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -10780,8 +10780,8 @@
           },
           "Version": "v1.0.9",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "AnalyzedBy": "gobinary"
         },
@@ -10793,8 +10793,8 @@
             "UID": "13ea817821fe4afd"
           },
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "AnalyzedBy": "gobinary"
         }
@@ -10815,8 +10815,8 @@
           "FixedVersion": "1.26.12, 1.27.5",
           "Status": "fixed",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97044",
           "DataSource": {
@@ -10824,7 +10824,7 @@
             "Name": "The Go Vulnerability Database",
             "URL": "https://pkg.go.dev/vuln/"
           },
-          "Fingerprint": "sha256:7b90783289bb11f8a528b0f6230a82598eef5846b0fb4d4147196737b9b30578",
+          "Fingerprint": "sha256:ec79d47f9fbeae30c5c3cd9bdde249ab82e1d0dc13223cbd301fed29287472be",
           "Title": "net/http: golang: golang: Denial of Service via unrestricted DNS label length in Unicode hostname conversion",
           "Description": "Conversion of Unicode hostnames to ASCII did not limit the maximum size of DNS labels, resulting in potential excessive CPU consumption while processing a long, invalid hostname. IDNA processing now checks the length of labels for validity before conversion.",
           "Severity": "HIGH",
@@ -10881,8 +10881,8 @@
           "FixedVersion": "1.26.12, 1.27.5",
           "Status": "fixed",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97048",
           "DataSource": {
@@ -10890,7 +10890,7 @@
             "Name": "The Go Vulnerability Database",
             "URL": "https://pkg.go.dev/vuln/"
           },
-          "Fingerprint": "sha256:a083ea7634051c161197ee463965ff3f0705dd6d87785ab28d6a650176623da3",
+          "Fingerprint": "sha256:1cb1d2a78fd4fbda8b6da5612da868a26356d2d63e75f06b58ea79847305f11a",
           "Title": "A maliciously-crafted Content-Type or Content-Disposition header could ...",
           "Description": "A maliciously-crafted Content-Type or Content-Disposition header could cause excessive allocations in parsing, by including large numbers of unused RFC 2231 continuation parameters. This affects net/http.Request form parsing, net/http/httputil.ReverseProxy, and mime/multipart.Reader.",
           "Severity": "HIGH",
@@ -10935,8 +10935,8 @@
           "FixedVersion": "1.26.12, 1.27.5",
           "Status": "fixed",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97049",
           "DataSource": {
@@ -10944,7 +10944,7 @@
             "Name": "The Go Vulnerability Database",
             "URL": "https://pkg.go.dev/vuln/"
           },
-          "Fingerprint": "sha256:b1b4daba5107e8f29b1a494699d614ec8ec46df5d1fa105b9867160bcf22c248",
+          "Fingerprint": "sha256:0fce2f649f5af6e553bd48cd752cf7b6a106ad73f8b62d63ea117c0d9fb83065",
           "Title": "A Content-Disposition header containing a small field and/or file name ...",
           "Description": "A Content-Disposition header containing a small field and/or file name in a long header value (filled with spaces or other parameters) pinned the entire header in memory while only counting the field and file name against parsing limits.",
           "Severity": "HIGH",
@@ -10989,8 +10989,8 @@
           "FixedVersion": "1.26.12, 1.27.5",
           "Status": "fixed",
           "Layer": {
-            "Digest": "sha256:7e618d90cac184f2e832d14a4a3cb06dbb3780599876073d359681f1636e3fb1",
-            "DiffID": "sha256:763a17b9bbfcd0a513588112cc9c131760765a21ca066999627f4f5629bc53a3"
+            "Digest": "sha256:306e9a631c6f705a352bf6e10b91231cd110d61a087a1ff3d84d1e309900a68d",
+            "DiffID": "sha256:956d631653aa4eba1cfe107a20dedc07a080559f338e113a4c736a29ee69955d"
           },
           "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2026-97053",
           "DataSource": {
@@ -10998,7 +10998,7 @@
             "Name": "The Go Vulnerability Database",
             "URL": "https://pkg.go.dev/vuln/"
           },
-          "Fingerprint": "sha256:a7e4a66def228392b4b63bfda7077837a7be1db56e938106c3a575ba69c5478a",
+          "Fingerprint": "sha256:2eef15f3d18413e55911e57ff5d79016f3661027a7a15c451b373b0c31824d22",
           "Title": "Under certain circumstances, an HTTPS proxy could observe the content  ...",
           "Description": "Under certain circumstances, an HTTPS proxy could observe the content of HTTPS requests sent by a net/http client. If the client is configured to use an https:// proxy, and the client sends an unencrypted HTTP request to some target host via the proxy, the encrypted connection to the proxy was improperly placed in the client connection pool under the address of the target host. A subsequent encrypted HTTPS request to that target would then be sent directly to the proxy.",
           "Severity": "HIGH",
