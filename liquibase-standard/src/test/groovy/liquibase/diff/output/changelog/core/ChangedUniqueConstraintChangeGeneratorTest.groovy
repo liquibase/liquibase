@@ -208,4 +208,57 @@ class ChangedUniqueConstraintChangeGeneratorTest extends Specification {
         ((DropUniqueConstraintChange) changes[0]).getConstraintName() == "UC_TARGET"
         ((AddUniqueConstraintChange) changes[1]).getConstraintName() == "UC_REF"
     }
+
+    def "fixChanged does not delegate a separately named user Index to the unchanged UniqueConstraint generator"() {
+        given: "Reference UniqueConstraint backed by U_PERSON(c1) and a separate index IDX_PERSON(c1)"
+        def referenceTable = new Table(null, "public", "test_table")
+        def refCol1 = new Column("c1")
+        def refCol2 = new Column("c2")
+        def ucBackingIndex = new Index()
+        ucBackingIndex.setName("U_PERSON")
+        ucBackingIndex.setRelation(referenceTable)
+        ucBackingIndex.setColumns([refCol1])
+        ucBackingIndex.setUnique(true)
+        def referenceUc = new UniqueConstraint()
+        referenceUc.setName("UC_REF")
+        referenceUc.setRelation(referenceTable)
+        referenceUc.setColumns([refCol1])
+        referenceUc.setBackingIndex(ucBackingIndex)
+        referenceTable.getUniqueConstraints().add(referenceUc)
+        def referenceUserIndex = new Index()
+        referenceUserIndex.setName("IDX_PERSON")
+        referenceUserIndex.setRelation(referenceTable)
+        referenceUserIndex.setColumns([refCol1])
+
+        and: "Comparison keeps the unique constraint (backed by U_PERSON(c1)) but the user index now covers c2"
+        def comparisonTable = new Table(null, "public", "test_table")
+        def compCol1 = new Column("c1")
+        def compCol2 = new Column("c2")
+        def comparisonUcBackingIndex = new Index()
+        comparisonUcBackingIndex.setName("U_PERSON")
+        comparisonUcBackingIndex.setRelation(comparisonTable)
+        comparisonUcBackingIndex.setColumns([compCol1])
+        comparisonUcBackingIndex.setUnique(true)
+        def comparisonUc = new UniqueConstraint()
+        comparisonUc.setName("UC_TARGET")
+        comparisonUc.setRelation(comparisonTable)
+        comparisonUc.setColumns([compCol1])
+        comparisonUc.setBackingIndex(comparisonUcBackingIndex)
+        comparisonTable.getUniqueConstraints().add(comparisonUc)
+        def comparisonUserIndex = new Index()
+        comparisonUserIndex.setName("IDX_PERSON")
+        comparisonUserIndex.setRelation(comparisonTable)
+        comparisonUserIndex.setColumns([compCol2])
+
+        and: "ObjectDifferences describing only the user index change, as name-first pairing would narrow it"
+        def differences = new ObjectDifferences(new CompareControl(), referenceUserIndex, comparisonUserIndex)
+        differences.addDifference("columns", [refCol1], [compCol2])
+
+        when: "fixChanged runs on the user index whose columns changed"
+        def changes = new ChangedIndexChangeGenerator().fixChanged(referenceUserIndex, differences, new DiffOutputControl(), new H2Database(), new H2Database(), null)
+
+        then: "Only the user index is dropped and recreated; the unchanged unique constraint is not replaced"
+        noExceptionThrown()
+        changes*.class*.simpleName == ["DropIndexChange", "CreateIndexChange"]
+    }
 }
