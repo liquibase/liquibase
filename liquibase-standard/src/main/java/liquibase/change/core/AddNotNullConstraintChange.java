@@ -21,6 +21,7 @@ import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static liquibase.statement.SqlStatement.EMPTY_SQL_STATEMENT;
 
@@ -134,7 +135,7 @@ public class AddNotNullConstraintChange extends AbstractChange {
                         finalDefaultNullValue = 1;
                     }
 
-                    if (columnDataType.toLowerCase().contains("bit")) {
+                    if (columnDataType.toLowerCase(Locale.US).contains("bit")) {
                         if (BooleanUtil.parseBoolean(finalDefaultNullValue.toString())) {
                             finalDefaultNullValue = 1;
                         } else {
