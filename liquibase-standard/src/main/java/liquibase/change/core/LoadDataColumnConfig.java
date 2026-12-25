@@ -1,5 +1,7 @@
 package liquibase.change.core;
 
+import java.util.Locale;
+
 import liquibase.change.ColumnConfig;
 import liquibase.parser.core.ParsedNode;
 import liquibase.parser.core.ParsedNodeException;
@@ -67,7 +69,7 @@ public class LoadDataColumnConfig extends ColumnConfig {
         }
         if (this.loadType == null) {
             try {
-                this.loadType = LoadDataChange.LOAD_DATA_TYPE.valueOf(type.toUpperCase());
+                this.loadType = LoadDataChange.LOAD_DATA_TYPE.valueOf(type.toUpperCase(Locale.US));
             } catch (IllegalArgumentException e) {
                 return LoadDataChange.LOAD_DATA_TYPE.UNKNOWN;
             }
