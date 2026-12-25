@@ -274,4 +274,126 @@ class ChangedIndexChangeGeneratorTest extends Specification {
         ((DropIndexChange) changes[0]).getIndexName() == "IDX_PERSON"
         ((CreateIndexChange) changes[1]).getIndexName() == "IDX_PERSON"
     }
+
+    def "fixChanged does not delegate a named user Index to an unnamed PK backing example"() {
+        given: "Reference PK with an unnamed backing example, stored PRIMARY(c1), and a user index on c1"
+        def referenceTable = new Table(null, "public", "test_table")
+        def refCol1 = new Column("c1")
+        def refCol2 = new Column("c2")
+        def storedPkIndex = new Index()
+        storedPkIndex.setName("PRIMARY")
+        storedPkIndex.setRelation(referenceTable)
+        storedPkIndex.setColumns([refCol1])
+        storedPkIndex.setUnique(true)
+        referenceTable.getIndexes().add(storedPkIndex)
+        def unnamedBacking = new Index()
+        unnamedBacking.setRelation(referenceTable)
+        unnamedBacking.setColumns([refCol1])
+        unnamedBacking.setUnique(true)
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(referenceTable)
+        referencePk.addColumn(0, refCol1)
+        referencePk.setBackingIndex(unnamedBacking)
+        referenceTable.setPrimaryKey(referencePk)
+        def referenceUserIndex = new Index()
+        referenceUserIndex.setName("IDX_PERSON")
+        referenceUserIndex.setRelation(referenceTable)
+        referenceUserIndex.setColumns([refCol1])
+        referenceTable.getIndexes().add(referenceUserIndex)
+
+        and: "Comparison keeps PRIMARY(c1) but the user index now covers c2"
+        def comparisonTable = new Table(null, "public", "test_table")
+        def compCol1 = new Column("c1")
+        def compCol2 = new Column("c2")
+        def comparisonPkIndex = new Index()
+        comparisonPkIndex.setName("PRIMARY")
+        comparisonPkIndex.setRelation(comparisonTable)
+        comparisonPkIndex.setColumns([compCol1])
+        comparisonPkIndex.setUnique(true)
+        comparisonTable.getIndexes().add(comparisonPkIndex)
+        def comparisonPk = new PrimaryKey()
+        comparisonPk.setName("PK_TARGET")
+        comparisonPk.setTable(comparisonTable)
+        comparisonPk.addColumn(0, compCol1)
+        comparisonPk.setBackingIndex(comparisonPkIndex)
+        comparisonTable.setPrimaryKey(comparisonPk)
+        def comparisonUserIndex = new Index()
+        comparisonUserIndex.setName("IDX_PERSON")
+        comparisonUserIndex.setRelation(comparisonTable)
+        comparisonUserIndex.setColumns([compCol2])
+        comparisonTable.getIndexes().add(comparisonUserIndex)
+
+        and: "ObjectDifferences describing only the user index change"
+        def differences = new ObjectDifferences(new CompareControl(), referenceUserIndex, comparisonUserIndex)
+        differences.addDifference("columns", [refCol1], [compCol2])
+
+        when: "fixChanged runs on the user index whose columns changed"
+        def changes = new ChangedIndexChangeGenerator().fixChanged(referenceUserIndex, differences, new DiffOutputControl(), new H2Database(), new H2Database(), null)
+
+        then: "Only the user index is dropped and recreated; the unchanged PK is not replaced"
+        noExceptionThrown()
+        changes.length == 2
+        changes[0] instanceof DropIndexChange
+        changes[1] instanceof CreateIndexChange
+        ((DropIndexChange) changes[0]).getIndexName() == "IDX_PERSON"
+        ((CreateIndexChange) changes[1]).getIndexName() == "IDX_PERSON"
+    }
+
+    def "fixChanged delegates the stored PK backing Index despite an unnamed backing example"() {
+        given: "Reference PK with an unnamed backing example and a stored PRIMARY index"
+        def referenceTable = new Table(null, "public", "test_table")
+        def refCol1 = new Column("a")
+        def refCol2 = new Column("b")
+        def referenceIndex = new Index()
+        referenceIndex.setName("PRIMARY")
+        referenceIndex.setRelation(referenceTable)
+        referenceIndex.setColumns([refCol1, refCol2])
+        referenceIndex.setUnique(true)
+        referenceTable.getIndexes().add(referenceIndex)
+        def unnamedBacking = new Index()
+        unnamedBacking.setRelation(referenceTable)
+        unnamedBacking.setColumns([refCol1, refCol2])
+        unnamedBacking.setUnique(true)
+        def referencePk = new PrimaryKey()
+        referencePk.setName("PK_REF")
+        referencePk.setTable(referenceTable)
+        referencePk.addColumn(0, refCol1)
+        referencePk.addColumn(1, refCol2)
+        referencePk.setBackingIndex(unnamedBacking)
+        referenceTable.setPrimaryKey(referencePk)
+
+        and: "Comparison PRIMARY index with columns swapped"
+        def comparisonTable = new Table(null, "public", "test_table")
+        def compCol1 = new Column("a")
+        def compCol2 = new Column("b")
+        def comparisonIndex = new Index()
+        comparisonIndex.setName("PRIMARY")
+        comparisonIndex.setRelation(comparisonTable)
+        comparisonIndex.setColumns([compCol2, compCol1])
+        comparisonIndex.setUnique(true)
+        comparisonTable.getIndexes().add(comparisonIndex)
+        def comparisonPk = new PrimaryKey()
+        comparisonPk.setName("PK_TARGET")
+        comparisonPk.setTable(comparisonTable)
+        comparisonPk.addColumn(0, compCol2)
+        comparisonPk.addColumn(1, compCol1)
+        comparisonPk.setBackingIndex(comparisonIndex)
+        comparisonTable.setPrimaryKey(comparisonPk)
+
+        def differences = new ObjectDifferences(new CompareControl(), referenceIndex, comparisonIndex)
+        differences.addDifference("columns", [refCol1, refCol2], [compCol2, compCol1])
+
+        when: "fixChanged runs on the actual PRIMARY backing index"
+        def changes = new ChangedIndexChangeGenerator().fixChanged(referenceIndex, differences, new DiffOutputControl(), new H2Database(), new H2Database(), null)
+
+        then: "Delegation to the PK generator is preserved"
+        noExceptionThrown()
+        changes.length == 2
+        changes[0] instanceof DropPrimaryKeyChange
+        changes[1] instanceof AddPrimaryKeyChange
+        ((DropPrimaryKeyChange) changes[0]).getConstraintName() == "PK_TARGET"
+        ((AddPrimaryKeyChange) changes[1]).getConstraintName() == "PK_REF"
+    }
+
 }
