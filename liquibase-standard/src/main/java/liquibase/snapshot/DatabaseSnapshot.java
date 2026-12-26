@@ -8,6 +8,7 @@ import liquibase.database.DatabaseConnection;
 import liquibase.database.OfflineConnection;
 import liquibase.diff.compare.CompareControl;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.exception.UnsupportedSnapshotObjectTypeException;
@@ -43,6 +44,8 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
     private final Database database;
     private final DatabaseObjectCollection allFound;
     private final DatabaseObjectCollection referencedObjects;
+    private final Map<String, Set<Index>> namedIndexes = new ConcurrentHashMap<>();
+    private final Map<Class<?>, Map<String, Set<Index>>> indexesByClassAndRelation = new ConcurrentHashMap<>();
     private final Map<Class<? extends DatabaseObject>, Set<DatabaseObject>> knownNull = new ConcurrentHashMap<>();
 
     private final Map<String, Object> snapshotScratchPad = new ConcurrentHashMap<>();
@@ -144,20 +147,20 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
                             if (object.getSchema() == null) {
                                 if (object instanceof Catalog) {
                                     if (DatabaseObjectComparatorFactory.getInstance().isSameObject(object, ((Schema) example).getCatalog(), null, database)) {
-                                        returnSnapshot.allFound.add(object);
+                                        returnSnapshot.addFound(object);
                                     }
                                 } else {
-                                    returnSnapshot.allFound.add(object);
+                                    returnSnapshot.addFound(object);
                                 }
                             } else {
                                 if (DatabaseObjectComparatorFactory.getInstance().isSameObject(object.getSchema(), example, null, database)) {
-                                    returnSnapshot.allFound.add(object);
+                                    returnSnapshot.addFound(object);
                                 } else {
                                     if (object.getClass().getName().contains("Synonym")
                                             && !object.getAttribute("private", false)) {
                                         Schema objectSchema = object.getAttribute("objectSchema", Schema.class);
                                         if (DatabaseObjectComparatorFactory.getInstance().isSameObject(objectSchema, example, null, database)) {
-                                            returnSnapshot.allFound.add(object);
+                                            returnSnapshot.addFound(object);
                                         }
                                     }
                                 }
@@ -165,7 +168,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
                         }
                     }
                 } else {
-                    returnSnapshot.allFound.add(existingObject);
+                    returnSnapshot.addFound(existingObject);
                 }
             }
 
@@ -191,7 +194,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         Map<Class<? extends DatabaseObject>, Set<? extends DatabaseObject>> referencedObjectsMap = snapshotToMerge.referencedObjects.toMap();
         for (Set<? extends DatabaseObject> setOfDatabaseObject : allFoundMap.values()) {
             for (DatabaseObject dbObject : setOfDatabaseObject) {
-                returnSnapshot.allFound.add(dbObject);
+                returnSnapshot.addFound(dbObject);
             }
         }
         for (Set<? extends DatabaseObject> setOfDatabaseObject : referencedObjectsMap.values()) {
@@ -309,6 +312,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
 
         T existing = get(example);
         if (existing != null) {
+            copyIndexAssociation(example, existing);
             return existing;
         }
         if (isKnownNull(example)) {
@@ -337,7 +341,8 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             }
 
         } else {
-            allFound.add(object);
+            copyIndexAssociation(example, object);
+            addFound(object);
             if (snapshotControl.shouldSearchNestedObjects()) {
                 try {
                     includeNestedObjects(object);
@@ -352,6 +357,22 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         }
 
         return object;
+    }
+
+    /**
+     * A constraint-first index lookup may resolve an unnamed example to a named stored index.
+     * Keep the example's association markers so changelog generation still knows which
+     * constraint owns that index.
+     */
+    private void copyIndexAssociation(DatabaseObject example, DatabaseObject object) {
+        if (!(example instanceof Index) || !(object instanceof Index) || (example == object)) {
+            return;
+        }
+        for (String associatedWith : ((Index) example).getAssociatedWith()) {
+            if (associatedWith != null && !associatedWith.isEmpty()) {
+                ((Index) object).addAssociatedWith(associatedWith);
+            }
+        }
     }
 
     private void includeNestedObjects(DatabaseObject object) throws DatabaseException, InvalidExampleException, ReflectiveOperationException {
@@ -567,9 +588,98 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
 
     /**
      * Returns the object described by the passed example if it is already included in this snapshot.
+     * Named indexes are matched by name as well, because separately named indexes may cover the
+     * same columns and the generic index comparator intentionally treats those as equal.
      */
     public <DatabaseObjectType extends DatabaseObject> DatabaseObjectType get(DatabaseObjectType example) {
+        if (example instanceof Index) {
+            Index index = (Index) example;
+            if (index.getName() != null) {
+                return (DatabaseObjectType) getNamedIndex(index);
+            }
+            Index unnamedIndex = getUnnamedUniqueIndex(index);
+            if (unnamedIndex != null) {
+                return (DatabaseObjectType) unnamedIndex;
+            }
+        }
         return allFound.get(example, schemaComparisons);
+    }
+
+    /**
+     * An unnamed index example may describe a constraint-backed index that shares its columns
+     * with an explicitly named index. When the example knows its uniqueness (for example a
+     * primary key backing index), prefer a matching candidate with the same uniqueness instead
+     * of whichever same-column index happens to be encountered first.
+     */
+    private Index getUnnamedUniqueIndex(Index example) {
+        if ((example.isUnique() == null) || (example.getRelation() == null)) {
+            return null;
+        }
+        Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(example.getClass());
+        if (indexesByRelation == null) {
+            return null;
+        }
+        Set<Index> candidates = indexesByRelation.get(indexRelationKey(example));
+        if (candidates == null) {
+            return null;
+        }
+        Index match = null;
+        String matchKey = null;
+        for (Index existing : candidates) {
+            if (!Objects.equals(existing.isUnique(), example.isUnique())
+                    || !DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                            existing, example, schemaComparisons, database)) {
+                continue;
+            }
+            String key = existing.toString();
+            if ((match == null) || (key.compareTo(matchKey) < 0)) {
+                match = existing;
+                matchKey = key;
+            }
+        }
+        return match;
+    }
+
+    private void addFound(DatabaseObject object) {
+        allFound.add(object);
+        if (object instanceof Index) {
+            Index index = (Index) object;
+            if (index.getName() != null) {
+                String key = indexNameKey(index);
+                if (key != null) {
+                    namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(index);
+                }
+            }
+            indexesByClassAndRelation
+                    .computeIfAbsent(index.getClass(), k -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(indexRelationKey(index), k -> ConcurrentHashMap.newKeySet())
+                    .add(index);
+        }
+    }
+
+    private String indexNameKey(Index index) {
+        String name = index.getName();
+        if (name == null) {
+            return null;
+        }
+        String correctedName = database.correctObjectName(name, index.getClass());
+        if (correctedName == null) {
+            return null;
+        }
+        return database.isCaseSensitive() ? correctedName : DefaultDatabaseObjectComparator.foldCase(correctedName);
+    }
+
+    private String indexRelationKey(Index index) {
+        Relation relation = index.getRelation();
+        if (relation == null) {
+            return "";
+        }
+        String name = relation.getName();
+        String correctedName = database.correctObjectName(name, relation.getClass());
+        if (correctedName == null) {
+            return "";
+        }
+        return database.isCaseSensitive() ? correctedName : DefaultDatabaseObjectComparator.foldCase(correctedName);
     }
 
     /**
@@ -595,11 +705,88 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             return false;
         }
         for (DatabaseObject obj : databaseObjects) {
+            if ((example instanceof Index) && (((Index) example).getName() != null)
+                    && (!(obj instanceof Index)
+                            || !DefaultDatabaseObjectComparator.nameMatches(obj, example, database))) {
+                continue;
+            }
             if (DatabaseObjectComparatorFactory.getInstance().isSameObject(obj, example, schemaComparisons, database)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Returns the already included index with the same name as the example. Two separately named
+     * indexes may cover the same columns, so the generic comparator-based lookup must not merge them.
+     * Candidates are indexed by name to avoid scanning every index in the snapshot; lookups also
+     * check the current name of the stored index in case it was renamed after being added.
+     */
+    private Index getNamedIndex(Index example) {
+        String key = indexNameKey(example);
+        Set<Index> candidates = (key != null) ? namedIndexes.get(key) : null;
+        if (candidates != null) {
+            Index match = findNamedIndex(candidates, example);
+            if (match != null) {
+                return match;
+            }
+        }
+
+        // An index may have been renamed after it was added, leaving its original bucket key stale.
+        // Recovery is restricted to indexes of the same class, and to the example's relation when it
+        // has one, instead of scanning every stored index for each new index.
+        Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(example.getClass());
+        if (indexesByRelation != null) {
+            Index match;
+            if (example.getRelation() == null) {
+                match = findNamedIndexAcrossRelations(indexesByRelation, example);
+            } else {
+                Set<Index> relationCandidates = indexesByRelation.get(indexRelationKey(example));
+                match = (relationCandidates != null) ? findNamedIndex(relationCandidates, example) : null;
+            }
+            if (match != null) {
+                if (key != null) {
+                    namedIndexes.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(match);
+                }
+                return match;
+            }
+        }
+        return null;
+    }
+
+    private Index findNamedIndexAcrossRelations(Map<String, Set<Index>> indexesByRelation, Index example) {
+        Index match = null;
+        String matchKey = null;
+        for (Set<Index> candidates : indexesByRelation.values()) {
+            Index candidate = findNamedIndex(candidates, example);
+            if (candidate != null) {
+                String candidateKey = candidate.toString();
+                if ((match == null) || (candidateKey.compareTo(matchKey) < 0)) {
+                    match = candidate;
+                    matchKey = candidateKey;
+                }
+            }
+        }
+        return match;
+    }
+
+    private Index findNamedIndex(Set<Index> candidates, Index example) {
+        Index match = null;
+        String matchKey = null;
+        for (Index existing : candidates) {
+            if ((existing.getClass() != example.getClass())
+                    || !DefaultDatabaseObjectComparator.nameMatches(existing, example, database)
+                    || !DatabaseObjectComparatorFactory.getInstance().isSameObject(existing, example, schemaComparisons, database)) {
+                continue;
+            }
+            String key = existing.toString();
+            if ((match == null) || (key.compareTo(matchKey) < 0)) {
+                match = existing;
+                matchKey = key;
+            }
+        }
+        return match;
     }
 
     @Override
@@ -663,7 +850,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
             }
 
             for (DatabaseObject object : objects.values()) {
-                this.allFound.add(object);
+                this.addFound(object);
             }
             for (DatabaseObject object : referencedObjects.values()) {
                 this.referencedObjects.add(object);

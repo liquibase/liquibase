@@ -30,7 +30,7 @@ public class IndexComparator implements DatabaseObjectComparator {
     public String[] hash(DatabaseObject databaseObject, Database accordingTo, DatabaseObjectComparatorChain chain) {
         List<String> hashes = new ArrayList<>();
         if (databaseObject.getName() != null) {
-            hashes.add(databaseObject.getName().toLowerCase());
+            hashes.add(DefaultDatabaseObjectComparator.foldCase(databaseObject.getName()));
         }
 
         Relation table = ((Index) databaseObject).getRelation();

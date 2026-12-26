@@ -75,7 +75,9 @@ public class PrimaryKeySnapshotGenerator extends JdbcSnapshotGenerator {
             }
 
             if (returnKey != null) {
-                Index exampleIndex = new Index().setRelation(returnKey.getTable());
+                // A primary key's backing index is unique. Marking the example lets the snapshot
+                // distinguish it from a non-unique index covering the same columns.
+                Index exampleIndex = new Index().setRelation(returnKey.getTable()).setUnique(true);
                 exampleIndex.setColumns(returnKey.getColumns());
                 returnKey.setBackingIndex(exampleIndex);
             }
