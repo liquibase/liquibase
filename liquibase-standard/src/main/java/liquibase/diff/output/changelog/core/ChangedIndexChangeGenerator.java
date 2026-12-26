@@ -251,6 +251,10 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
                 }
             }
         }
+        // Multiple indistinguishable candidates (for example two unique indexes over the same
+        // columns, neither marked nor named after the constraint) cannot be resolved safely:
+        // return null so the caller falls back to index drop/create instead of guessing which
+        // index owns the constraint and potentially delegating a user index by mistake.
         return (remaining.size() == 1) ? remaining.get(0) : null;
     }
 

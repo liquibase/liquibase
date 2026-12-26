@@ -374,6 +374,8 @@ class ChangedUniqueConstraintChangeGeneratorTest extends Specification {
         then: "Delegation to the UniqueConstraint generator is preserved"
         noExceptionThrown()
         changes*.class*.simpleName == ["DropUniqueConstraintChange", "AddUniqueConstraintChange"]
+        ((DropUniqueConstraintChange) changes[0]).getConstraintName() == "UC_TARGET"
+        ((AddUniqueConstraintChange) changes[1]).getConstraintName() == "UC_REF"
     }
 
 }
