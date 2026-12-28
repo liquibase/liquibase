@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2acaa-0807-7919-bedf-9cb979b62d27",
-  "CreatedAt": "2026-12-25T10:05:54.055597278Z",
+  "ReportID": "01a2bc1d-1de3-7056-8b01-c708bd0e441b",
+  "CreatedAt": "2026-12-28T10:05:54.531023581Z",
   "ArtifactID": "sha256:42082846d9744a0d6f1eeb44e905dc861e3ba982902c278dbb65c2c12928bb38",
   "ArtifactName": "liquibase/liquibase:5.0.5",
   "ArtifactType": "container_image",
@@ -10647,7 +10647,7 @@
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-150246",
             "https://errata.almalinux.org/8/ALSA-2026-121604.html",
-            "https://errata.rockylinux.org/RLSA-2026:121299",
+            "https://errata.rockylinux.org/RLSA-2026:121604",
             "https://github.com/Hexxit6/lpe-prefix-symlink",
             "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
             "https://linux.oracle.com/cve/CVE-2026-150246.html",
@@ -10716,7 +10716,7 @@
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-150246",
             "https://errata.almalinux.org/8/ALSA-2026-121604.html",
-            "https://errata.rockylinux.org/RLSA-2026:121299",
+            "https://errata.rockylinux.org/RLSA-2026:121604",
             "https://github.com/Hexxit6/lpe-prefix-symlink",
             "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
             "https://linux.oracle.com/cve/CVE-2026-150246.html",
