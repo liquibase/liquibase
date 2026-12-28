@@ -1213,8 +1213,22 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         List<RanChangeSet> ranChangeSets = new ArrayList<>();
         Database database = Scope.getCurrentScope().getDatabase();
         if (database != null && database.getConnection() != null) {
-            Scope.getCurrentScope().getSingleton(ChangeLogHistoryServiceFactory.class).getChangeLogService(database).init();
-            ranChangeSets = database.getRanChangeSetList();
+            ChangeLogHistoryService changeLogService = Scope.getCurrentScope()
+                    .getSingleton(ChangeLogHistoryServiceFactory.class).getChangeLogService(database);
+            // StandardChangeLogHistoryService.init() creates the changelog table if it's missing, as a
+            // real update() flow needs. But a caller that merely preloads the changelog via
+            // Liquibase.getDatabaseChangeLog() before update() must not have this read-only history
+            // lookup create the table as a side effect; on a database that doesn't have the table yet,
+            // there's no history to find anyway. Mock/offline history services don't create tables, so
+            // this only needs to gate the JDBC-backed implementation.
+            boolean shouldLoadHistory = true;
+            if (changeLogService instanceof StandardChangeLogHistoryService) {
+                shouldLoadHistory = ((StandardChangeLogHistoryService) changeLogService).hasDatabaseChangeLogTable();
+            }
+            if (shouldLoadHistory) {
+                changeLogService.init();
+                ranChangeSets = database.getRanChangeSetList();
+            }
         }
 
         String actualLogicalFilePath = getActualLogicalFilePath(logicalFilePath, changeLog);

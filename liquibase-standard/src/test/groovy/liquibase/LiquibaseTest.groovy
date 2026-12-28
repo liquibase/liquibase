@@ -9,6 +9,7 @@ import liquibase.changelog.MockChangeLogHistoryService
 import liquibase.changelog.RanChangeSet
 import liquibase.database.Database
 import liquibase.database.MockDatabaseConnection
+import liquibase.database.core.H2Database
 import liquibase.database.core.MockDatabase
 import liquibase.database.jvm.JdbcConnection
 import liquibase.exception.DatabaseException
@@ -356,6 +357,47 @@ class LiquibaseTest extends Specification {
 
         then: "the leaf changeset is still resolved to the path it's actually recorded under"
         leafChangeSet.getFilePath() == "root-logical-path"
+    }
+
+    /**
+     * include()'s check for a changeset already recorded under the pre-#7455 ancestor-walk path
+     * looks up ran changesets via the database in scope. getDatabaseChangeLog() is read-only on a
+     * database that has never been migrated, so that lookup must not create the DATABASECHANGELOG
+     * table as a side effect of merely preloading the changelog.
+     */
+    def "getDatabaseChangeLog called before update does not create the changelog table on an empty database"() {
+        given:
+        // include()'s ranChangeSets lookup only runs while processing an <include>, so the root
+        // changelog needs a child to actually exercise the code path being tested here.
+        def childXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <changeSet id="1" author="t"><createTable tableName="example"><column name="a" type="int"/></createTable></changeSet>
+            </databaseChangeLog>'''
+        def rootXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <include file="child.xml" relativeToChangelogFile="true"/>
+            </databaseChangeLog>'''
+        def resourceAccessor = new MockResourceAccessor([
+                "com/example/root.xml" : rootXml,
+                "com/example/child.xml": childXml
+        ])
+
+        Connection connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID(), "sa", "")
+        Database database = new H2Database()
+        database.setConnection(new JdbcConnection(connection))
+
+        def liquibase = new Liquibase("com/example/root.xml", resourceAccessor, database)
+
+        when:
+        liquibase.getDatabaseChangeLog()
+
+        then:
+        !SnapshotGeneratorFactory.getInstance().hasDatabaseChangeLogTable(database)
+
+        cleanup:
+        connection.close()
     }
 
     static class TestConsoleUIService extends ConsoleUIService {
