@@ -1630,4 +1630,55 @@ http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbch
         childChangeSet.getLogicalFilePath() == "root-logical-path"
     }
 
+    /**
+     * A changeset already deployed under the old, unbounded ancestor-walk's inherited path (#7455's
+     * pre-fix behavior) must still be recognized as already-run, not silently re-identified under its
+     * narrower, immediate-parent-only path and re-executed against a database that already has it.
+     */
+    def "a changeset already run under the old ancestor-walk path keeps being recognized there"() {
+        when:
+        def leafXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <changeSet id="leaf-1" author="t"><createTable tableName="leaf_table"><column name="a" type="int"/></createTable></changeSet>
+            </databaseChangeLog>'''
+        def intermediateXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <include file="leaf.xml" relativeToChangelogFile="true"/>
+            </databaseChangeLog>'''
+
+        def resourceAccessor = new MockResourceAccessor([
+                "com/example/intermediate.xml": intermediateXml,
+                "com/example/leaf.xml": leafXml
+        ])
+
+        def database = new MockDatabase()
+        database.setConnection(new liquibase.database.MockDatabaseConnection())
+        def historyService = (MockChangeLogHistoryService) Scope.getCurrentScope()
+                .getSingleton(ChangeLogHistoryServiceFactory.class).getChangeLogService(database)
+        // Simulate a database that already ran leaf-1 under the old, full-ancestor-walk identity --
+        // the path a pre-#7455 Liquibase would have inherited for it from the distant root changelog.
+        historyService.ranChangeSets = [
+                new RanChangeSet("root-logical-path", "leaf-1", "t", liquibase.change.CheckSum.parse("1:a"),
+                        new Date(), null, ChangeSet.ExecType.EXECUTED, "desc", "comments",
+                        new ContextExpression(), new Labels(), "deployment id")
+        ]
+
+        def rootChangeLog = new DatabaseChangeLog("com/example/root.xml")
+        rootChangeLog.setLogicalFilePath("root-logical-path")
+
+        def leafChangeSet
+        Scope.child([(Scope.Attr.database.name()): database], {
+            rootChangeLog.include("com/example/intermediate.xml", false, true, resourceAccessor, new ContextExpression(), new Labels(), false, false)
+            leafChangeSet = rootChangeLog.getChangeSets().find { it.getId() == "leaf-1" }
+        } as Scope.ScopedRunner)
+
+        then:
+        // Without the compat check this resolves to "com/example/leaf.xml" (the #7455 fix's narrower,
+        // immediate-parent-only path), which would not match the already-deployed row above and would
+        // cause update to try to recreate leaf_table.
+        leafChangeSet.getFilePath() == "root-logical-path"
+    }
+
 }

@@ -1218,6 +1218,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         }
 
         String actualLogicalFilePath = getActualLogicalFilePath(logicalFilePath, changeLog);
+        String legacyAncestorLogicalFilePath = getLegacyAncestorLogicalFilePath(logicalFilePath, changeLog);
 
         for (ChangeSet changeSet : changeLog.getChangeSets()) {
             if (modifyChangeSets != null) {
@@ -1234,12 +1235,24 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
             // not from included child changelogs. This prevents parent changelogs from overwriting
             // the correct file paths of changesets from included changelogs (fixes issue #7222).
             //
-            if (actualLogicalFilePath != null && changeSet.getLogicalFilePath() == null &&
+            String pathToApply = actualLogicalFilePath;
+            // #7455 narrowed inheritance to the immediate parent only, which is correct going forward,
+            // but a changeset already deployed and recorded under a more distant ancestor's path (the
+            // old, unbounded walk) must keep resolving to that same path, or it looks never-run on the
+            // next update and gets re-executed against a database that already has it.
+            if (!Objects.equals(actualLogicalFilePath, legacyAncestorLogicalFilePath) &&
+                changeSet.getLogicalFilePath() == null && !(parser instanceof SqlChangeLogParser) &&
+                changeSet.getChangeLog() == changeLog &&
+                matchesRanChangeSetUnderPath(changeSet, ranChangeSets, legacyAncestorLogicalFilePath)) {
+                pathToApply = legacyAncestorLogicalFilePath;
+            }
+
+            if (pathToApply != null && changeSet.getLogicalFilePath() == null &&
                 !(parser instanceof SqlChangeLogParser) && !ranChangeSetExists(changeSet, ranChangeSets) &&
                 changeSet.getChangeLog() == changeLog) {
-                changeSet.setLogicalFilePath(actualLogicalFilePath);
-                if (StringUtils.isNotEmpty(actualLogicalFilePath)) {
-                    changeSet.setFilePath(actualLogicalFilePath);
+                changeSet.setLogicalFilePath(pathToApply);
+                if (StringUtils.isNotEmpty(pathToApply)) {
+                    changeSet.setFilePath(pathToApply);
                 }
             }
             addChangeSet(changeSet);
@@ -1301,6 +1314,61 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         }
 
         return fallbackValue;
+    }
+
+    /**
+     * Mirrors the pre-#7455 priority order of {@link #getActualLogicalFilePath}, but walks the full
+     * ancestor chain the way {@link #searchParentLogicalFilePath} used to, instead of stopping at the
+     * immediate parent. Used only to recognize a changeset already recorded under that older, wider
+     * inheritance rule; never to decide the path a changeset not yet run should be assigned.
+     *
+     * @param logicalFilePath the logicalFilePath explicitly given on the include statement, if any
+     * @param changeLog the changelog to start searching from
+     * @return the logicalFilePath this changelog would have inherited before #7455, or null
+     */
+    private String getLegacyAncestorLogicalFilePath(String logicalFilePath, DatabaseChangeLog changeLog) {
+        if (StringUtils.isNotBlank(changeLog.getRawLogicalFilePath())) {
+            return changeLog.getRawLogicalFilePath();
+        }
+        if (!GlobalConfiguration.ALLOW_INHERIT_LOGICAL_FILE_PATH.getCurrentValue()) {
+            return null;
+        }
+        if (StringUtils.isNotBlank(logicalFilePath)) {
+            return logicalFilePath;
+        }
+        return searchAncestorLogicalFilePath(changeLog, null);
+    }
+
+    private String searchAncestorLogicalFilePath(DatabaseChangeLog changeLog, String fallbackValue) {
+        DatabaseChangeLog currentChangeLog = changeLog.getParentChangeLog();
+        while (currentChangeLog != null) {
+            if (StringUtils.isNotBlank(currentChangeLog.getRawLogicalFilePath())) {
+                return currentChangeLog.getRawLogicalFilePath();
+            }
+            currentChangeLog = currentChangeLog.getParentChangeLog();
+        }
+
+        if (StringUtils.isNotBlank(this.getRawLogicalFilePath())) {
+            return this.getRawLogicalFilePath();
+        }
+
+        return fallbackValue;
+    }
+
+    /**
+     * Whether an already-executed changeset with this id/author is on record under candidatePath,
+     * mirroring {@link RanChangeSet#isSameAs(ChangeSet)}'s own id/author/path matching without
+     * mutating changeSet to check it.
+     */
+    private boolean matchesRanChangeSetUnderPath(ChangeSet changeSet, List<RanChangeSet> ranChangeSets, String candidatePath) {
+        if (candidatePath == null) {
+            return false;
+        }
+        String normalizedCandidate = normalizePath(candidatePath);
+        return ranChangeSets.stream().anyMatch(rc ->
+                rc.getId().equalsIgnoreCase(changeSet.getId()) &&
+                        rc.getAuthor().equalsIgnoreCase(changeSet.getAuthor()) &&
+                        normalizePath(rc.getChangeLog()).equalsIgnoreCase(normalizedCandidate));
     }
 
     /**
