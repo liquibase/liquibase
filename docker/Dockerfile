@@ -62,9 +62,9 @@ RUN apt-get update && \
 COPY distrust-emsign.sh /tmp/
 RUN sh /tmp/distrust-emsign.sh "$JAVA_HOME" && \
     rm /tmp/distrust-emsign.sh && \
-    sed -i -E 's|^(mozilla/emSign_)|!\1|' /etc/ca-certificates.conf && \
+    sed -i -E 's#^(mozilla/(emSign_|Comodo_AAA_Services_root))#!\1#' /etc/ca-certificates.conf && \
     update-ca-certificates --fresh && \
-    ! ls /etc/ssl/certs | grep -i emsign
+    ! ls /etc/ssl/certs | grep -iE 'emsign|comodo_aaa'
 
 # Set LIQUIBASE_HOME environment variable
 ENV LIQUIBASE_HOME=/liquibase
