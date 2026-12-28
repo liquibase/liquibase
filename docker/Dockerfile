@@ -57,6 +57,15 @@ RUN apt-get update && \
     ln -s /liquibase/bin/lpm /usr/local/bin/lpm && \
     lpm --version
 
+# Distrust the compromised eMudhra CA in the bundled JRE (CVE-2026-91403, CVE-2026-114820),
+# and in the OS trust store that non-Java tools such as lpm use.
+COPY distrust-emsign.sh /tmp/
+RUN sh /tmp/distrust-emsign.sh "$JAVA_HOME" && \
+    rm /tmp/distrust-emsign.sh && \
+    sed -i -E 's|^(mozilla/emSign_)|!\1|' /etc/ca-certificates.conf && \
+    update-ca-certificates --fresh && \
+    ! ls /etc/ssl/certs | grep -i emsign
+
 # Set LIQUIBASE_HOME environment variable
 ENV LIQUIBASE_HOME=/liquibase
 # Marker which indicates this is a Liquibase docker container
