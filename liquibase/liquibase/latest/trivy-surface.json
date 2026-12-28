@@ -3,18 +3,18 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2bd4c-6970-70ef-9a20-ba1b53504054",
-  "CreatedAt": "2026-12-28T15:37:11.280062638Z",
-  "ArtifactID": "sha256:8500e3ab3ec6ea59cb7cce994a61aac39291cb5821eafacd569f16c185682385",
-  "ArtifactName": "ghcr.io/liquibase/liquibase/liquibase-liquibase:488ac2873636fbd3a5a667e69d7d6339216b1b8d",
+  "ReportID": "01a2bd93-1e7c-7861-a5e9-b33564573d3b",
+  "CreatedAt": "2026-12-28T16:54:25.148550612Z",
+  "ArtifactID": "sha256:e2d731902d56242ee2fffba27f79bf7ec425e1e187172731ed7162244de51b74",
+  "ArtifactName": "ghcr.io/liquibase/liquibase/liquibase-liquibase:fa7efd41f892cfe9dfb87e9389ce246558d6140f",
   "ArtifactType": "container_image",
   "Metadata": {
-    "Size": 364498944,
+    "Size": 364956160,
     "OS": {
       "Family": "ubuntu",
       "Name": "24.04"
     },
-    "ImageID": "sha256:1d71725e2d6fc9cd49d95473d18aeead3324692a5ec758c8a1b6db6284322171",
+    "ImageID": "sha256:b71c35a87219a94764ddab7c7c45e90d64c645be5c657af18749ad6aead0b3e0",
     "DiffIDs": [
       "sha256:855889d32447ce372fa8c98ee62f260af318983a1580b4470812cfb1e5a75124",
       "sha256:ae6b75b756ec9cb316953bf51fd04f42acd443bed5520748177f14e62e0f333a",
@@ -25,19 +25,21 @@
       "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
       "sha256:7d152e6011a4d8dd7582bffe52a8fa3d1c7d33a50d814dcf2c3cb7ea859e007c",
       "sha256:97fe43b28ad2b000a6dca5de145bc41bae959cf8e9db99c6dbb624f6ffce13ca",
-      "sha256:d504ef32ef0a70cae26bec098658e9ddc66b6700e853c52050c75f570664e45f",
-      "sha256:e0bdacdb2f36a9aee90bd5847cc586f29bfac3de2e0ed33f655382b7a87abc0e"
+      "sha256:7655f230ff503389b4c83d4ef7aabbb78059df833454663716e0212319d146a9",
+      "sha256:9f2f2ac1b35d8da8668d85220691157d1378086819753c8d0b47086a01e75897",
+      "sha256:ac62087eff6292d160668780bc57b9b0950154a298851ebaadbc8e228a4abd00",
+      "sha256:fa7478f80add8512b38c6cf236d6317d9dc3097ae2582059156529393e537ad5"
     ],
     "RepoTags": [
-      "ghcr.io/liquibase/liquibase/liquibase-liquibase:488ac2873636fbd3a5a667e69d7d6339216b1b8d"
+      "ghcr.io/liquibase/liquibase/liquibase-liquibase:fa7efd41f892cfe9dfb87e9389ce246558d6140f"
     ],
     "RepoDigests": [
-      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:92e9987d77835969ccaf49121106ab57812f7eb43577adaec4ef5adab059eae7"
+      "ghcr.io/liquibase/liquibase/liquibase-liquibase@sha256:60f375c7cebed4ae04596bd42d5573a61c47a2f39df970e107bf706a277bcdba"
     ],
-    "Reference": "ghcr.io/liquibase/liquibase/liquibase-liquibase:488ac2873636fbd3a5a667e69d7d6339216b1b8d",
+    "Reference": "ghcr.io/liquibase/liquibase/liquibase-liquibase:fa7efd41f892cfe9dfb87e9389ce246558d6140f",
     "ImageConfig": {
       "architecture": "amd64",
-      "created": "2026-12-28T15:34:36.652320252Z",
+      "created": "2026-12-28T16:52:52.77707365Z",
       "history": [
         {
           "created": "2026-12-14T21:28:33.603010795Z",
@@ -194,41 +196,51 @@
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-28T15:34:36.621827419Z",
+          "created": "2026-12-28T16:52:51.830767778Z",
+          "created_by": "COPY distrust-emsign.sh /tmp/ # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-28T16:52:52.756429045Z",
+          "created_by": "RUN |5 LIQUIBASE_VERSION=5.0.5 LB_SHA256=215cb40d13d7da1c03241efdb7fbb931d04eddbeeb4c02c538175cfe19607a60 LPM_VERSION=0.3.10 LPM_SHA256=a8ea13a48d8c9f8654223e11ae4bbfd2b524d8a0e998226e834ed46c074bf29d LPM_SHA256_ARM=5a06deaa8883a9bff14b62d1dd0b08875d1d65c2e5892aae8e8f1f6688dd2c93 /bin/sh -c sh /tmp/distrust-emsign.sh \"$JAVA_HOME\" \u0026\u0026     rm /tmp/distrust-emsign.sh \u0026\u0026     sed -i -E 's#^(mozilla/(emSign_|Comodo_AAA_Services_root))#!\\1#' /etc/ca-certificates.conf \u0026\u0026     update-ca-certificates --fresh \u0026\u0026     ! ls /etc/ssl/certs | grep -iE 'emsign|comodo_aaa' # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-28T16:52:52.756429045Z",
           "created_by": "ENV LIQUIBASE_HOME=/liquibase",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-28T15:34:36.621827419Z",
+          "created": "2026-12-28T16:52:52.756429045Z",
           "created_by": "ENV DOCKER_LIQUIBASE=true",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-28T15:34:36.644359409Z",
+          "created": "2026-12-28T16:52:52.763298118Z",
           "created_by": "COPY docker-entrypoint.sh ./ # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-28T15:34:36.652320252Z",
+          "created": "2026-12-28T16:52:52.77707365Z",
           "created_by": "COPY liquibase.docker.properties ./ # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-12-28T15:34:36.652320252Z",
+          "created": "2026-12-28T16:52:52.77707365Z",
           "created_by": "USER liquibase:liquibase",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-28T15:34:36.652320252Z",
+          "created": "2026-12-28T16:52:52.77707365Z",
           "created_by": "ENTRYPOINT [\"/liquibase/docker-entrypoint.sh\"]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-12-28T15:34:36.652320252Z",
+          "created": "2026-12-28T16:52:52.77707365Z",
           "created_by": "CMD [\"--help\"]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
@@ -247,8 +259,10 @@
           "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
           "sha256:7d152e6011a4d8dd7582bffe52a8fa3d1c7d33a50d814dcf2c3cb7ea859e007c",
           "sha256:97fe43b28ad2b000a6dca5de145bc41bae959cf8e9db99c6dbb624f6ffce13ca",
-          "sha256:d504ef32ef0a70cae26bec098658e9ddc66b6700e853c52050c75f570664e45f",
-          "sha256:e0bdacdb2f36a9aee90bd5847cc586f29bfac3de2e0ed33f655382b7a87abc0e"
+          "sha256:7655f230ff503389b4c83d4ef7aabbb78059df833454663716e0212319d146a9",
+          "sha256:9f2f2ac1b35d8da8668d85220691157d1378086819753c8d0b47086a01e75897",
+          "sha256:ac62087eff6292d160668780bc57b9b0950154a298851ebaadbc8e228a4abd00",
+          "sha256:fa7478f80add8512b38c6cf236d6317d9dc3097ae2582059156529393e537ad5"
         ]
       },
       "config": {
@@ -327,20 +341,30 @@
         "DiffID": "sha256:97fe43b28ad2b000a6dca5de145bc41bae959cf8e9db99c6dbb624f6ffce13ca"
       },
       {
+        "Size": 7680,
+        "Digest": "sha256:be92d8d11c512c323d15625d4866bd5823d775ea297cf59d1d1362d78f20f821",
+        "DiffID": "sha256:7655f230ff503389b4c83d4ef7aabbb78059df833454663716e0212319d146a9"
+      },
+      {
+        "Size": 449536,
+        "Digest": "sha256:3446d0d57a52734575ea66ef4ba5832e4389d0ec91797d56628353861981b1e4",
+        "DiffID": "sha256:9f2f2ac1b35d8da8668d85220691157d1378086819753c8d0b47086a01e75897"
+      },
+      {
         "Size": 7168,
-        "Digest": "sha256:1b28065ddf7819f35664ec71fb37695b448704e5e66440568b5f6cf2cb9156b5",
-        "DiffID": "sha256:d504ef32ef0a70cae26bec098658e9ddc66b6700e853c52050c75f570664e45f"
+        "Digest": "sha256:06e60e7540900b1599e51faef2323c649c7ead0b1c8082804ecfa938325baaaa",
+        "DiffID": "sha256:ac62087eff6292d160668780bc57b9b0950154a298851ebaadbc8e228a4abd00"
       },
       {
         "Size": 2560,
-        "Digest": "sha256:bd90528016c29413d1443382fee4f7f665d47b14cf77cc13dacdb6b2849490ef",
-        "DiffID": "sha256:e0bdacdb2f36a9aee90bd5847cc586f29bfac3de2e0ed33f655382b7a87abc0e"
+        "Digest": "sha256:3997cc8c4d3db7c174e90e0063e84cb03d2ff2d9eb4b94e16ac849d51555b475",
+        "DiffID": "sha256:fa7478f80add8512b38c6cf236d6317d9dc3097ae2582059156529393e537ad5"
       }
     ]
   },
   "Results": [
     {
-      "Target": "ghcr.io/liquibase/liquibase/liquibase-liquibase:488ac2873636fbd3a5a667e69d7d6339216b1b8d (ubuntu 24.04)",
+      "Target": "ghcr.io/liquibase/liquibase/liquibase-liquibase:fa7efd41f892cfe9dfb87e9389ce246558d6140f (ubuntu 24.04)",
       "Class": "os-pkgs",
       "Type": "ubuntu",
       "Packages": [
