@@ -259,12 +259,15 @@ public class Liquibase implements AutoCloseable {
                 }
                 databaseChangeLog = parser.parse(changeLogFile, changeLogParameters, resourceAccessor);
                 Scope.getCurrentScope().getLog(Liquibase.class).info("Parsed changelog file '" + changeLogFile + "'");
-                if (StringUtils.isNotEmpty(databaseChangeLog.getLogicalFilePath())) {
-                    Scope.getCurrentScope().addMdcValue(MdcKey.CHANGELOG_FILE, databaseChangeLog.getLogicalFilePath());
-                } else {
-                    Scope.getCurrentScope().addMdcValue(MdcKey.CHANGELOG_FILE, changeLogFile);
-                }
             });
+            // Registered after runInScope() returns, not inside it, the same as
+            // DatabaseChangelogCommandStep.getDatabaseChangeLog() does: a value added to the
+            // child scope the parse ran in would be gone as soon as that scope exits.
+            if (StringUtils.isNotEmpty(databaseChangeLog.getLogicalFilePath())) {
+                Scope.getCurrentScope().addMdcValue(MdcKey.CHANGELOG_FILE, databaseChangeLog.getLogicalFilePath());
+            } else {
+                Scope.getCurrentScope().addMdcValue(MdcKey.CHANGELOG_FILE, changeLogFile);
+            }
         }
 
         return databaseChangeLog;
