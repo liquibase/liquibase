@@ -348,6 +348,15 @@ class ChangeSetTest extends Specification {
         "test.yaml"   | yamlChangeSet("comment: my comment, custom: my value, changes: [{sql: select 1}], rollback: [{sql: select 2}]")
     }
 
+    def "strict parsing ignores an empty changeset reference in a rollback"() {
+        when:
+        def changeSet = parseChangeLog("test.yaml", yamlChangeSet(
+                "changes: [{sql: select 1}], rollback: {changeSetId: null, changeSetAuthor: null, changeSetPath: null, sql: {sql: select 2}}")).changeSets[0]
+
+        then:
+        changeSet.rollback.changes*.sql == ["select 2"]
+    }
+
     private static DatabaseChangeLog parseChangeLog(String file, String content) {
         def resourceAccessor = new MockResourceAccessor([(file): content])
         return ChangeLogParserFactory.instance.getParser(file, resourceAccessor).parse(file, new ChangeLogParameters(), resourceAccessor)

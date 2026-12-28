@@ -70,7 +70,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
     /**
      * Nodes allowed next to changes in a changeset or a rollback, which are not changes themselves.
      */
-    private static final Set<String> NON_CHANGE_ELEMENTS = Set.of("comment", "changeSetAuthor", "changeSetPath");
+    private static final Set<String> NON_CHANGE_ELEMENTS = Set.of("comment", "changeSetId", "changeSetAuthor", "changeSetPath");
 
     public enum RunStatus {
         NOT_RAN, ALREADY_RAN, RUN_AGAIN, MARK_RAN, INVALID_MD5SUM
