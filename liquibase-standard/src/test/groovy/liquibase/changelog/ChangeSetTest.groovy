@@ -433,9 +433,10 @@ class ChangeSetTest extends Specification {
         }
 
         then:
-        changeSet.validCheckSums.size() == 2
-        new ArrayList(changeSet.validCheckSums)[0].toString() == "1:c2b7b29ce3a75940893cd022501852e2"
-        new ArrayList(changeSet.validCheckSums)[1].toString() == "8:d54da29ce3a75940858cd093501158b8"
+        changeSet.validCheckSums == [
+                CheckSum.parse("1:c2b7b29ce3a75940893cd022501852e2"),
+                CheckSum.parse("8:d54da29ce3a75940858cd093501158b8")
+        ] as Set
     }
 
     def "load node with valid checksums in value"() {
@@ -452,9 +453,10 @@ class ChangeSetTest extends Specification {
         }
 
         then:
-        changeSet.validCheckSums.size() == 2
-        new ArrayList(changeSet.validCheckSums)[0].toString() == "1:c2b7b29ce3a75940893cd022501852e2"
-        new ArrayList(changeSet.validCheckSums)[1].toString() == "8:d54da29ce3a75940858cd093501158b8"
+        changeSet.validCheckSums == [
+                CheckSum.parse("1:c2b7b29ce3a75940893cd022501852e2"),
+                CheckSum.parse("8:d54da29ce3a75940858cd093501158b8")
+        ] as Set
     }
 
     def "load node with preconditions as child"() {
