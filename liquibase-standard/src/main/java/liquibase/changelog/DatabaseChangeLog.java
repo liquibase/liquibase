@@ -63,6 +63,7 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
     private static final Pattern DOUBLE_BACK_SLASH_PATTERN = Pattern.compile("\\\\");
     private static final Pattern NO_LETTER_PATTERN = Pattern.compile("^[a-zA-Z]:");
     private static final String CLASSPATH_PROTOCOL = "classpath:";
+    private static final Pattern FILE_PROTOCOL_PATTERN = Pattern.compile("^file:/*");
     public static final String SEEN_CHANGELOGS_PATHS_SCOPE_KEY = "SEEN_CHANGELOG_PATHS";
     public static final String FILE = "file";
     public static final String CONTEXT_FILTER = "contextFilter";
@@ -1411,6 +1412,12 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         if (filePath.startsWith(CLASSPATH_PROTOCOL) && !GlobalConfiguration.PRESERVE_CLASSPATH_PREFIX_IN_NORMALIZED_PATHS.getCurrentValue()) {
             filePath = filePath.substring("classpath:".length());
         }
+
+        // A changelog path can arrive with a "file:" URL scheme (e.g. Spring's ResourceLoader
+        // resolves file-system resources to "file:/..." paths) while the path it's compared
+        // against during rollback does not carry that scheme, so strip it unconditionally,
+        // the same way "classpath:" is stripped above (#6839).
+        filePath = FILE_PROTOCOL_PATTERN.matcher(filePath).replaceFirst("");
 
         if (filePath.contains("\\")) {
             filePath = filePath.replace("\\", "/");
