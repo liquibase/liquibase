@@ -3,6 +3,7 @@ liquibase.precondition.core.AndPrecondition
 liquibase.precondition.core.ChangeLogPropertyDefinedPrecondition
 liquibase.precondition.core.ChangeSetExecutedPrecondition
 liquibase.precondition.core.ColumnExistsPrecondition
+liquibase.precondition.core.ColumnIsNullablePrecondition
 liquibase.precondition.core.DBMSPrecondition
 liquibase.precondition.core.ForeignKeyExistsPrecondition
 liquibase.precondition.core.IndexExistsPrecondition
