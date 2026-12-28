@@ -14,6 +14,7 @@ public class CheckSumTest {
     public void parse() {
         String checksumString = "3:asdf";
         CheckSum checkSum = CheckSum.parse(checksumString);
+        assertThat(checkSum).isNotNull();
         assertEquals(3, checkSum.getVersion());
         assertEquals(checksumString, checkSum.toString());
     }
@@ -24,10 +25,16 @@ public class CheckSumTest {
     }
 
     @Test
+    public void parse_emptyString() {
+        assertNull(CheckSum.parse(""));
+    }
+
+    @Test
     public void parse_v1() {
-        String checksumString = "asdf";
-        CheckSum checkSum = CheckSum.parse(checksumString);
+        CheckSum checkSum = CheckSum.parse("asdf");
+        assertThat(checkSum).isNotNull();
         assertEquals(1, checkSum.getVersion());
+        assertEquals("asdf", checkSum.getStoredCheckSum());
         assertEquals("1:asdf", checkSum.toString());
     }
 
@@ -41,7 +48,8 @@ public class CheckSumTest {
         String valueToHash = "asdf";
         CheckSum checkSum = CheckSum.compute(valueToHash);
         assertEquals(ChecksumVersion.latest().getVersion(), checkSum.getVersion());
-        assertNotEquals(checkSum.toString(), valueToHash);
+        assertThat(checkSum.toString()).isNotEqualTo(valueToHash);
+        assertThat(checkSum.toString()).matches(ChecksumVersion.latest().getVersion() + ":\\w{32}");
     }
 
     @Test
@@ -49,7 +57,8 @@ public class CheckSumTest {
         CheckSum checkSum1 = CheckSum.compute("asdfa");
         CheckSum checkSum2 = CheckSum.compute("as\uFFFDdf\uFFFDa");
 
-        assertEquals(checkSum2, checkSum1);
+        assertThat(checkSum2).isEqualTo(checkSum1);
+        assertThat(checkSum1).isEqualTo(checkSum2);
     }
 
     @Test
@@ -57,23 +66,24 @@ public class CheckSumTest {
         String valueToHash = "asdf";
         CheckSum checkSum = CheckSum.compute(new ByteArrayInputStream(valueToHash.getBytes()), false);
         assertEquals(ChecksumVersion.latest().getVersion(), checkSum.getVersion());
-        assertNotEquals(checkSum.toString(), valueToHash);
+        assertThat(checkSum.toString()).isNotEqualTo(valueToHash);
         assertEquals(CheckSum.compute(valueToHash).toString(), checkSum.toString());
     }
 
     @Test
     public void toString_test() {
-        assertTrue(CheckSum.parse("9:asdf").toString().startsWith("9:"));
+        assertThat(CheckSum.parse("9:asdf")).hasToString("9:asdf");
     }
 
     @Test
+    @SuppressWarnings("AssertBetweenInconvertibleTypes")
     public void equals() {
-        assertEquals(CheckSum.parse("9:asdf"), CheckSum.parse("9:asdf"));
-        assertNotEquals(CheckSum.parse("9:asdf"), CheckSum.parse("8:asdf"));
-        assertNotEquals(CheckSum.parse("9:asdf"), CheckSum.parse("9:qwert"));
+        assertThat(CheckSum.parse("9:asdf")).isEqualTo(CheckSum.parse("9:asdf"));
 
-        assertNotEquals(12, CheckSum.parse("9:asdf"));
-        assertNotEquals(null, CheckSum.parse("9:asdf"));
+        assertThat(CheckSum.parse("8:asdf")).isNotEqualTo(CheckSum.parse("9:asdf"));
+        assertThat(CheckSum.parse("9:qwert")).isNotEqualTo(CheckSum.parse("9:asdf"));
+        assertThat(CheckSum.parse("9:asdf")).isNotEqualTo(12);
+        assertThat(CheckSum.parse("9:asdf")).isNotEqualTo(null);
     }
 
     @Test
@@ -97,22 +107,21 @@ public class CheckSumTest {
         assertEquals(checkSum, CheckSum.compute("a string\r\nwith\r\nlines").toString());
         assertEquals(checkSum, CheckSum.compute("a string\rwith\nlines").toString());
 
-        assertNotEquals(checkSum, CheckSum.compute("a string\n\nwith\n\nlines").toString());
+        assertThat(CheckSum.compute("a string\n\nwith\n\nlines").toString()).isNotEqualTo(checkSum);
 
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\nwith\nlines".getBytes()), true).toString());
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\rwith\rlines".getBytes()), true).toString());
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\r\nwith\r\nlines".getBytes()), true).toString());
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\rwith\r\nlines".getBytes()), true).toString());
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\nwith\nlines".getBytes()), true)).hasToString(checkSum);
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\rwith\rlines".getBytes()), true)).hasToString(checkSum);
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\r\nwith\r\nlines".getBytes()), true)).hasToString(checkSum);
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\rwith\r\nlines".getBytes()), true)).hasToString(checkSum);
     }
 
     @Test
     public void compute_lineEndingsDontMatter_multiline() {
         String checkSum = CheckSum.compute("a string\n\nwith\n\nlines").toString();
-        assertEquals(checkSum, CheckSum.compute("a string\r\rwith\r\rlines").toString());
-        assertEquals(checkSum, CheckSum.compute("a string\r\n\r\nwith\r\n\r\nlines").toString());
-
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\n\nwith\n\nlines".getBytes()), true).toString());
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\r\rwith\r\rlines".getBytes()), true).toString());
-        assertEquals(checkSum, CheckSum.compute(new ByteArrayInputStream("a string\r\n\r\nwith\r\n\r\nlines".getBytes()), true).toString());
+        assertThat(CheckSum.compute("a string\r\rwith\r\rlines")).hasToString(checkSum);
+        assertThat(CheckSum.compute("a string\r\n\r\nwith\r\n\r\nlines")).hasToString(checkSum);
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\n\nwith\n\nlines".getBytes()), true)).hasToString(checkSum);
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\r\rwith\r\rlines".getBytes()), true)).hasToString(checkSum);
+        assertThat(CheckSum.compute(new ByteArrayInputStream("a string\r\n\r\nwith\r\n\r\nlines".getBytes()), true)).hasToString(checkSum);
     }
 }
