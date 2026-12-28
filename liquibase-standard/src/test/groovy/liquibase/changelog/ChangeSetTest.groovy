@@ -3,6 +3,7 @@ package liquibase.changelog
 
 import liquibase.ChecksumVersion
 import liquibase.Scope
+import liquibase.change.ChangeFactory
 import liquibase.change.CheckSum
 import liquibase.change.ColumnConfig
 import liquibase.change.core.*
@@ -10,10 +11,13 @@ import liquibase.changelog.visitor.ChangeExecListener
 import liquibase.changelog.visitor.DefaultChangeExecListener
 import liquibase.database.core.H2Database
 import liquibase.database.core.MockDatabase
+import liquibase.exception.ChangeLogParseException
 import liquibase.parser.ChangeLogParserConfiguration
+import liquibase.parser.ChangeLogParserFactory
 import liquibase.parser.core.ParsedNode
 import liquibase.parser.core.ParsedNodeException
 import liquibase.precondition.core.RunningAsPrecondition
+import liquibase.sdk.resource.MockResourceAccessor
 import liquibase.sdk.supplier.resource.ResourceSupplier
 import liquibase.serializer.core.json.JsonChangeLogSerializer
 import liquibase.serializer.core.xml.XMLChangeLogSerializer
@@ -282,6 +286,83 @@ class ChangeSetTest extends Specification {
         then:
         def e = thrown(ParsedNodeException)
         e.message == "Error parsing com/example/test.xml: Unknown change type 'invalid'. Check for spelling or capitalization errors and missing extensions such as liquibase-commercial."
+    }
+
+    @Unroll
+    def "strict parsing fails when the class of a text-only change is not available: #file"() {
+        given:
+        def changeFactory = Scope.currentScope.getSingleton(ChangeFactory)
+        def sqlChanges = changeFactory.findAllInstances().findAll { changeFactory.getChangeMetaData(it).name == "sql" }
+        changeFactory.unregister("sql")
+
+        when:
+        parseChangeLog(file, content)
+
+        then:
+        def e = thrown(ChangeLogParseException)
+        e.message.contains("Unknown change type 'sql'")
+
+        cleanup:
+        sqlChanges.each { changeFactory.register(it) }
+
+        where:
+        file                | content
+        "change.xml"        | xmlChangeSet("<sql>select 1</sql>")
+        "rollback.xml"      | xmlChangeSet("<empty/><rollback><sql>select 1</sql></rollback>")
+        "change.yaml"       | yamlChangeSet("changes: [{sql: select 1}]")
+        "rollback.yaml"     | yamlChangeSet("changes: [{empty: {}}], rollback: [{sql: select 1}]")
+    }
+
+    def "lax parsing ignores an unavailable text-only change"() {
+        given:
+        def changeFactory = Scope.currentScope.getSingleton(ChangeFactory)
+        def sqlChanges = changeFactory.findAllInstances().findAll { changeFactory.getChangeMetaData(it).name == "sql" }
+        changeFactory.unregister("sql")
+
+        when:
+        def changeLog = Scope.child([(ChangeLogParserConfiguration.CHANGELOG_PARSE_MODE.key): ChangeLogParserConfiguration.ChangelogParseMode.LAX], {
+            parseChangeLog("change.xml", xmlChangeSet("<sql>select 1</sql>"))
+        } as Scope.ScopedRunnerWithReturn)
+
+        then:
+        changeLog.changeSets[0].changes.isEmpty()
+
+        cleanup:
+        sqlChanges.each { changeFactory.register(it) }
+    }
+
+    @Unroll
+    def "strict parsing accepts comments and custom changeset attributes: #file"() {
+        when:
+        def changeSet = parseChangeLog(file, content).changeSets[0]
+
+        then:
+        changeSet.comments == "my comment"
+        changeSet.getAttribute("custom") == "my value"
+        changeSet.changes.size() == 1
+        changeSet.rollback.changes.size() == 1
+
+        where:
+        file          | content
+        "test.xml"    | xmlChangeSet("<comment>my comment</comment><sql>select 1</sql><rollback><comment>why</comment><sql>select 2</sql></rollback>", 'xmlns:my="http://example.com/my" my:custom="my value"')
+        "test.yaml"   | yamlChangeSet("comment: my comment, custom: my value, changes: [{sql: select 1}], rollback: [{sql: select 2}]")
+    }
+
+    private static DatabaseChangeLog parseChangeLog(String file, String content) {
+        def resourceAccessor = new MockResourceAccessor([(file): content])
+        return ChangeLogParserFactory.instance.getParser(file, resourceAccessor).parse(file, new ChangeLogParameters(), resourceAccessor)
+    }
+
+    private static String xmlChangeSet(String body, String attributes = "") {
+        return """<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <changeSet id="1" author="test" ${attributes}>${body}</changeSet>
+        </databaseChangeLog>""".toString()
+    }
+
+    private static String yamlChangeSet(String body) {
+        return "databaseChangeLog: [{changeSet: {id: 1, author: test, ${body}}}]".toString()
     }
 
     def "load node with unknown change types unrecognized namespace"() {

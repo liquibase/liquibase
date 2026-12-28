@@ -44,7 +44,7 @@ public class StandardServiceLocator implements ServiceLocator {
      */
     static class ServiceLoadExceptionHandler {
         void handleException(Throwable e) {
-            Level level = Level.INFO;
+            Level level = Level.WARNING;
             if (e instanceof UnsupportedClassVersionError && !SystemUtil.isAtLeastJava11() && e.getMessage().contains("BigQuery")) {
                 level = Level.FINE;
             }

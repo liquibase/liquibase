@@ -75,6 +75,7 @@ class XMLChangeLogSAXHandler extends DefaultHandler {
     public void startElement(String uri, String localName, String qualifiedName, Attributes attributes) throws SAXException {
         ParsedNode node = new ParsedNode(null, localName);
         setParsedNamespace(qualifiedName, node);
+        node.setElement(true);
         try {
             if (attributes != null) {
                 for (int i=0; i< attributes.getLength(); i++) {
