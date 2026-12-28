@@ -1,11 +1,11 @@
 package liquibase.change;
 
 import liquibase.ChecksumVersion;
-import liquibase.integration.commandline.LiquibaseCommandLineConfiguration;
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 
+import static org.assertj.core.api.Assertions.*;
 import static org.junit.Assert.*;
 
 public class CheckSumTest {
@@ -74,6 +74,20 @@ public class CheckSumTest {
 
         assertNotEquals(12, CheckSum.parse("9:asdf"));
         assertNotEquals(null, CheckSum.parse("9:asdf"));
+    }
+
+    @Test
+    public void equals_toItself() {
+        CheckSum checkSum = CheckSum.parse("9:asdf");
+        assertThat(checkSum).isEqualTo(checkSum);
+    }
+
+    @Test
+    public void hashCode_test() {
+        assertThat(CheckSum.parse(":")).hasSameHashCodeAs(CheckSum.parse(":"));
+        assertThat(CheckSum.parse("9:foo")).hasSameHashCodeAs(CheckSum.parse("9:foo"));
+        assertThat(CheckSum.parse("9:foo")).doesNotHaveSameHashCodeAs(CheckSum.parse("9:bar"));
+        assertThat(CheckSum.parse("9:foo")).doesNotHaveSameHashCodeAs(CheckSum.parse("8:foo"));
     }
 
     @Test
