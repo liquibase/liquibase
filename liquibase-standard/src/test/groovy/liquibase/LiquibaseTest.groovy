@@ -1,11 +1,14 @@
 package liquibase
 
+import liquibase.change.CheckSum
 import liquibase.changelog.ChangeLogHistoryServiceFactory
 import liquibase.changelog.ChangeLogIterator
 import liquibase.changelog.ChangeSet
 import liquibase.changelog.DatabaseChangeLog
+import liquibase.changelog.MockChangeLogHistoryService
 import liquibase.changelog.RanChangeSet
 import liquibase.database.Database
+import liquibase.database.MockDatabaseConnection
 import liquibase.database.core.MockDatabase
 import liquibase.database.jvm.JdbcConnection
 import liquibase.exception.DatabaseException
@@ -299,6 +302,60 @@ class LiquibaseTest extends Specification {
                 { Liquibase l, Writer w -> l.update(1, "", w) },
                 { Liquibase l, Writer w -> l.update("tag", new Contexts(), w) },
         ]
+    }
+
+    /**
+     * getDatabaseChangeLog() is a public API that callers can invoke before update() to inspect the
+     * changelog; update() then reuses that cached instance rather than reparsing. The parse must still
+     * see the database in scope, or DatabaseChangeLog.include()'s check for a changeset already recorded
+     * under the pre-#7455 ancestor-walk path silently finds no history and misidentifies it, so update()
+     * would try to re-execute a changeset the database already has.
+     */
+    def "getDatabaseChangeLog called before update still recognizes a changeset run under the old ancestor-walk path"() {
+        given:
+        def leafXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <changeSet id="leaf-1" author="t"><createTable tableName="leaf_table"><column name="a" type="int"/></createTable></changeSet>
+            </databaseChangeLog>'''
+        def intermediateXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+            <include file="leaf.xml" relativeToChangelogFile="true"/>
+            </databaseChangeLog>'''
+        def rootXml = '''<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+            logicalFilePath="root-logical-path">
+            <include file="intermediate.xml" relativeToChangelogFile="true"/>
+            </databaseChangeLog>'''
+
+        def resourceAccessor = new MockResourceAccessor([
+                "com/example/root.xml"        : rootXml,
+                "com/example/intermediate.xml": intermediateXml,
+                "com/example/leaf.xml"        : leafXml
+        ])
+
+        def database = new MockDatabase()
+        database.setConnection(new MockDatabaseConnection())
+        def historyService = (MockChangeLogHistoryService) Scope.getCurrentScope()
+                .getSingleton(ChangeLogHistoryServiceFactory.class).getChangeLogService(database)
+        // Simulate a database that already ran leaf-1 under the old, full-ancestor-walk identity -- the
+        // path a pre-#7455 Liquibase would have inherited for it from the distant root changelog.
+        historyService.ranChangeSets = [
+                new RanChangeSet("root-logical-path", "leaf-1", "t", CheckSum.parse("1:a"),
+                        new Date(), null, ChangeSet.ExecType.EXECUTED, "desc", "comments",
+                        new ContextExpression(), new Labels(), "deployment id")
+        ]
+
+        def liquibase = new Liquibase("com/example/root.xml", resourceAccessor, database)
+
+        when: "the caller preloads the changelog before calling update, as getDatabaseChangeLog() allows"
+        def preloadedChangeLog = liquibase.getDatabaseChangeLog()
+        def leafChangeSet = preloadedChangeLog.getChangeSets().find { it.getId() == "leaf-1" }
+
+        then: "the leaf changeset is still resolved to the path it's actually recorded under"
+        leafChangeSet.getFilePath() == "root-logical-path"
     }
 
     static class TestConsoleUIService extends ConsoleUIService {
