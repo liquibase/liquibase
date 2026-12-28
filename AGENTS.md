@@ -15,7 +15,7 @@ Java 17, Maven (use the wrapper `./mvnw`). Default branch is `main`.
 ```
 
 - New tests should be written in **Spock** (Groovy, `src/test/groovy`); older JUnit tests live in `src/test/java` and are migrated opportunistically.
-- Surefire is configured with `failIfNoTests=true`, so `-Dtest=...` against a module that has no match fails — pass `-Dsurefire.failIfNoTests=false` or `-pl` the right module.
+- Surefire is configured with `failIfNoTests=true`, so `-Dtest=...` against a module that has no match fails — `-pl` the right module, or pass both `-Dsurefire.failIfNoTests=false` and `-Dsurefire.failIfNoSpecifiedTests=false`.
 - `./mvnw -B clean verify` also runs the integration tests, but by default only against h2, hsqldb and sqlite. CI runs one job per database, passing the test system, license acceptance and a test filter as `-D` options (see `.github/workflows/ci-test.yml`).
 
 ### Integration tests / test systems
@@ -31,12 +31,12 @@ Multi-module Maven build (root `pom.xml`). Note the non-obvious split:
 - `liquibase-maven-plugin`, `liquibase-snowflake` (Snowflake extension), `liquibase-dist` (distribution/packaging), `liquibase-extension-testing` (test-system framework + `liquibase sdk` commands), `liquibase-integration-tests`.
 
 ### Core design in `liquibase-standard`
-Everything is extension-point driven through service discovery (`META-INF/services/*`, e.g. `liquibase.change.Change`, `liquibase.database.Database`, `liquibase.sqlgenerator.SqlGenerator`, `liquibase.snapshot.SnapshotGenerator`, `liquibase.command.LiquibaseCommand`, `liquibase.parser.ChangeLogParser`, `liquibase.diff.*`). Adding a new implementation generally requires registering it in the matching services file.
+Everything is extension-point driven through service discovery (`META-INF/services/*`, e.g. `liquibase.change.Change`, `liquibase.database.Database`, `liquibase.sqlgenerator.SqlGenerator`, `liquibase.snapshot.SnapshotGenerator`, `liquibase.parser.ChangeLogParser`, `liquibase.diff.*`). Adding a new implementation generally requires registering it in the matching services file. Exception: for `liquibase.command.CommandStep` and the other types listed under `serviceloader-maven-plugin` in `liquibase-standard/pom.xml`, the build generates the services file, so don't register those by hand.
 
 - **`Scope`** (`liquibase.Scope`) — thread-local, hierarchical context object carrying configuration, logging, resource accessor, UI, singletons. Work is run via `Scope.child(...)`; most "global" state is looked up from the current scope, not statics.
-- **Plugins** (`liquibase.plugin`) — `AbstractPluginFactory`-based factories (e.g. `DatabaseFactory`, `ChangeFactory`, `SqlGeneratorFactory`) pick the implementation with the highest `getPriority()` that supports the input.
+- **Plugins** (`liquibase.plugin`) — factories pick the implementation with the highest `getPriority()` that supports the input. Many extend `AbstractPluginFactory` (e.g. `ChangeFactory`); some, such as `DatabaseFactory` and `SqlGeneratorFactory`, are standalone but also use `getPriority()`.
 - **Change pipeline** — a changelog is parsed (`parser`: XML/YAML/JSON/SQL/formatted SQL) into `DatabaseChangeLog` → `ChangeSet` → `Change` objects (`liquibase.change`). Each `Change` produces `SqlStatement`s (`liquibase.statement`), which `SqlGenerator`s (`liquibase.sqlgenerator`) convert to database-specific SQL, executed through an `Executor` against a `Database` (`liquibase.database.core.*` per vendor). Changeset history lives in DATABASECHANGELOG via `ChangeLogHistoryService`; locking via `LockService`.
-- **Commands** (`liquibase.command`) — commands (`update`, `rollback`, `diff`, …) are composed of pipelined `CommandStep`s (`liquibase.command.core.*CommandStep`) with typed `CommandArgumentDefinition`s; the CLI, Maven plugin, and `Liquibase` facade class all invoke the same command framework.
+- **Commands** (`liquibase.command`) — commands (`update`, `rollback`, `diff`, …) are composed of pipelined `CommandStep`s (`liquibase.command.core.*CommandStep`) with typed `CommandArgumentDefinition`s (new commands should implement `CommandStep`; `LiquibaseCommand` is deprecated); the CLI, Maven plugin, and `Liquibase` facade class all invoke the same command framework.
 - **Snapshot/diff** — `snapshot` + `structure` model database objects; `diff` compares snapshots and generates changelogs via `ChangeGenerator`s.
 - **Configuration** (`liquibase.configuration`) — `ConfigurationDefinition`s resolved through ordered `ConfigurationValueProvider`s (CLI args, env vars, properties files, system properties).
 
