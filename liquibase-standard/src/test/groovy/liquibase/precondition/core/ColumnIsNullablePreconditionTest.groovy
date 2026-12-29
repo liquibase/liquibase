@@ -67,6 +67,34 @@ class ColumnIsNullablePreconditionTest extends Specification {
     }
 
     @Unroll
+    def "finds an H2 column when the default catalog is the schema name and catalogName is #catalogName"() {
+        given:
+        database.setDefaultCatalogName("other")
+        def precondition = precondition("other", "person", "name")
+        precondition.catalogName = catalogName
+
+        when:
+        precondition.check(database, null, null, null)
+
+        then:
+        noExceptionThrown()
+
+        where:
+        catalogName << [null, "other"]
+    }
+
+    def "finds a computed H2 column"() {
+        given:
+        execute("CREATE TABLE computed (price INT, total INT GENERATED ALWAYS AS (price * 2))")
+
+        when:
+        precondition(null, "computed", "total").check(database, null, null, null)
+
+        then:
+        noExceptionThrown()
+    }
+
+    @Unroll
     def "tableName and columnName are required"() {
         expect:
         precondition(null, tableName, columnName).validate(database).hasErrors() == hasErrors

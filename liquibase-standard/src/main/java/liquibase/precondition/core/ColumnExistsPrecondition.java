@@ -15,7 +15,7 @@ import liquibase.structure.core.Column;
 import liquibase.structure.core.Schema;
 import liquibase.structure.core.Table;
 import liquibase.util.JdbcUtil;
-import liquibase.util.StringUtil;
+import org.apache.commons.lang3.StringUtils;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -105,7 +105,7 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
      */
     static Column snapshotExample(Database database, String catalogName, String schemaName, String tableName, String columnName) {
         Column example = new Column();
-        if (StringUtil.trimToNull(tableName) != null) {
+        if (StringUtils.trimToNull(tableName) != null) {
             if (schemaName == null) {
                 schemaName = database.getDefaultSchemaName();
             }
@@ -152,7 +152,7 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
      * Use the JDBC catalog instead.
      */
     private static String catalogForSnapshot(Database database, String catalogName) {
-        if (!(database instanceof H2Database) || catalogName == null) {
+        if (!(database instanceof H2Database)) {
             return catalogName;
         }
         String connectionCatalog = jdbcCatalog(database);
