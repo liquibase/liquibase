@@ -24,9 +24,9 @@ RUN wget -q -O liquibase-${LIQUIBASE_VERSION}.tar.gz "https://package.liquibase.
     ln -s /liquibase/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh && \
     liquibase --version
 
-ARG LPM_VERSION=0.3.9
-ARG LPM_SHA256=591db15311bf3c906e2d7dd5eb4404b1c4651d7c96213bc77e891dd9e8501ecb
-ARG LPM_SHA256_ARM=8769c898023568e48b3404599497bbe4e400ffb0ea2ae2cb89489fc08511bae5
+ARG LPM_VERSION=0.3.10
+ARG LPM_SHA256=a8ea13a48d8c9f8654223e11ae4bbfd2b524d8a0e998226e834ed46c074bf29d
+ARG LPM_SHA256_ARM=5a06deaa8883a9bff14b62d1dd0b08875d1d65c2e5892aae8e8f1f6688dd2c93
 
 # Add metadata labels
 LABEL org.opencontainers.image.description="Liquibase Container Image"
@@ -56,6 +56,15 @@ RUN apt-get update && \
     apt-get purge -y --auto-remove unzip && \
     ln -s /liquibase/bin/lpm /usr/local/bin/lpm && \
     lpm --version
+
+# Distrust the compromised eMudhra CA in the bundled JRE (CVE-2026-91403, CVE-2026-114820),
+# and in the OS trust store that non-Java tools such as lpm use.
+COPY distrust-emsign.sh /tmp/
+RUN sh /tmp/distrust-emsign.sh "$JAVA_HOME" && \
+    rm /tmp/distrust-emsign.sh && \
+    sed -i -E 's#^(mozilla/(emSign_|Comodo_AAA_Services_root))#!\1#' /etc/ca-certificates.conf && \
+    update-ca-certificates --fresh && \
+    ! ls /etc/ssl/certs | grep -iE 'emsign|comodo_aaa'
 
 # Set LIQUIBASE_HOME environment variable
 ENV LIQUIBASE_HOME=/liquibase
