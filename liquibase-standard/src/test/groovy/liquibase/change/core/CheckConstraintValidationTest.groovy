@@ -11,6 +11,7 @@ import liquibase.change.ConstraintsConfig
 import liquibase.changelog.ChangeLogParameters
 import liquibase.changelog.ChangeSet
 import liquibase.changelog.DatabaseChangeLog
+import liquibase.changelog.FastCheckService
 import liquibase.changelog.visitor.ValidatingVisitor
 import liquibase.command.CommandScope
 import liquibase.command.core.helpers.DatabaseChangelogCommandStep
@@ -254,6 +255,9 @@ class CheckConstraintValidationTest extends Specification {
         Scope.child([(GlobalConfiguration.STRICT.key): false, (Scope.Attr.logService.name()): bufferLog], {
             def liquibase = new Liquibase(changeLog, resourceAccessor, database)
             switch (command) {
+                case "standalone fast check":
+                    Scope.currentScope.getSingleton(FastCheckService).isUpToDateFastCheck(null, database, changeLog, new Contexts(), new LabelExpression())
+                    break
                 case "validate":
                     new CommandScope("validate")
                             .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, database)
@@ -282,7 +286,7 @@ class CheckConstraintValidationTest extends Specification {
         resourceAccessor?.close()
 
         where:
-        command << ["validate", "update", "update-sql"]
+        command << ["validate", "update", "update-sql", "standalone fast check"]
     }
 
     def "identical column warnings remain distinct across 200 changesets"() {

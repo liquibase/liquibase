@@ -315,7 +315,8 @@ public abstract class AbstractUpdateCommandStep extends AbstractCommandStep impl
         FastCheckService fastCheck = Scope.getCurrentScope().getSingleton(FastCheckService.class);
         List<ChangeSetFilter> filters = this.getStandardChangelogIteratorFilters(database, contexts, labelExpression);
 
-        if (fastCheck.isUpToDateFastCheck(filters, database, databaseChangeLog, contexts, labelExpression)) {
+        // Command validation has already logged change warnings.
+        if (fastCheck.isUpToDateFastCheck(filters, database, databaseChangeLog, contexts, labelExpression, false)) {
             Scope.getCurrentScope().getUI().sendMessage(DATABASE_UP_TO_DATE_MESSAGE);
             StatusVisitor statusVisitor = getStatusVisitor(commandScope, database, contexts, labelExpression, databaseChangeLog);
             UpdateSummaryEnum showSummary = getShowSummary(commandScope);

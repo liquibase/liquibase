@@ -35,11 +35,18 @@ public class FastCheckService implements SingletonObject {
      * NOTE: to reduce the number of queries to the databasehistory table, this method will cache the "fast check" results within this instance under the assumption that the total changesets will not change within this instance.
      */
     public boolean isUpToDateFastCheck(List<ChangeSetFilter> changesetFilters, Database database, DatabaseChangeLog databaseChangeLog, Contexts contexts, LabelExpression labelExpression) throws LiquibaseException {
+        return isUpToDateFastCheck(changesetFilters, database, databaseChangeLog, contexts, labelExpression, true);
+    }
+
+    /**
+     * Performs the same fast check, optionally logging change warnings when validation runs.
+     */
+    public boolean isUpToDateFastCheck(List<ChangeSetFilter> changesetFilters, Database database, DatabaseChangeLog databaseChangeLog, Contexts contexts, LabelExpression labelExpression, boolean logWarnings) throws LiquibaseException {
         String cacheKey = String.format("%s/%s/%s/%s/%s/%s", contexts, labelExpression, database.getDefaultSchemaName(), database.getDefaultCatalogName(), database.getConnection().getURL(), databaseChangeLog.getLogicalFilePath());
         if (!upToDateFastCheck.containsKey(cacheKey) || BooleanUtils.isFalse(upToDateFastCheck.get(cacheKey))) {
             ChangeLogHistoryService changeLogService = Scope.getCurrentScope().getSingleton(ChangeLogHistoryServiceFactory.class).getChangeLogService(database);
             try {
-                if (changeLogService.isDatabaseChecksumsCompatible() && listUnrunChangeSets(changesetFilters, database, databaseChangeLog, contexts, labelExpression).isEmpty()) {
+                if (changeLogService.isDatabaseChecksumsCompatible() && listUnrunChangeSets(changesetFilters, database, databaseChangeLog, contexts, labelExpression, logWarnings).isEmpty()) {
                     Scope.getCurrentScope().getLog(getClass()).fine("Fast check found no un-run changesets");
                     upToDateFastCheck.put(cacheKey, true);
                 } else {
@@ -67,10 +74,9 @@ public class FastCheckService implements SingletonObject {
      * @return a list of ChangeSet that have not been applied
      * @throws LiquibaseException if there was a problem building our ChangeLogIterator or checking the database
      */
-    private List<ChangeSet> listUnrunChangeSets(List<ChangeSetFilter> changesetFilters, Database database, DatabaseChangeLog databaseChangeLog, Contexts contexts, LabelExpression labels) throws LiquibaseException {
+    private List<ChangeSet> listUnrunChangeSets(List<ChangeSetFilter> changesetFilters, Database database, DatabaseChangeLog databaseChangeLog, Contexts contexts, LabelExpression labels, boolean logWarnings) throws LiquibaseException {
         ListVisitor visitor = new ListVisitor();
-        // Command validation has already reported change warnings. Keep validating here without logging them twice.
-        databaseChangeLog.validate(database, contexts, labels, false);
+        databaseChangeLog.validate(database, contexts, labels, logWarnings);
         if (changesetFilters == null) {
             changesetFilters = getStandardChangelogIteratorFilters(database, contexts, labels);
         }
