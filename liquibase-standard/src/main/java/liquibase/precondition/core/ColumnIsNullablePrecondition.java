@@ -5,6 +5,7 @@ import liquibase.changelog.DatabaseChangeLog;
 import liquibase.changelog.visitor.ChangeExecListener;
 import liquibase.database.Database;
 import liquibase.database.core.MySQLDatabase;
+import liquibase.database.core.OracleDatabase;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.LiquibaseException;
 import liquibase.exception.PreconditionErrorException;
@@ -91,7 +92,31 @@ public class ColumnIsNullablePrecondition extends AbstractPrecondition {
                 column = getColumn(snapshot, example);
             }
         }
+        if (column != null && database instanceof OracleDatabase && snapshot instanceof JdbcDatabaseSnapshot
+                && hasOnlyDisabledNotNullConstraints((JdbcDatabaseSnapshot) snapshot, column, (OracleDatabase) database)) {
+            column.setNullable(true);
+        }
         return column;
+    }
+
+    /**
+     * The snapshot reports a column with a disabled not null constraint as not nullable, but Oracle accepts null values in it.
+     */
+    private static boolean hasOnlyDisabledNotNullConstraints(JdbcDatabaseSnapshot snapshot, Column column, OracleDatabase database) throws DatabaseException, SQLException {
+        // NULLABLE is also Y for enabled constraints that are not validated, so the status of each constraint is needed
+        if (!Boolean.FALSE.equals(column.isNullable()) || !Boolean.FALSE.equals(column.getValidateNullable())) {
+            return false;
+        }
+        Schema schema = column.getSchema();
+        for (CachedRow row : snapshot.getMetaDataFromCache().getNotNullConst(database.getJdbcCatalogName(schema), database.getJdbcSchemaName(schema), column.getRelation().getName())) {
+            String searchCondition = row.getString("SEARCH_CONDITION");
+            if (column.getName().equals(row.getString("COLUMN_NAME"))
+                    && "ENABLED".equalsIgnoreCase(row.getString("STATUS"))
+                    && searchCondition != null && searchCondition.trim().equalsIgnoreCase("\"" + column.getName() + "\" IS NOT NULL")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

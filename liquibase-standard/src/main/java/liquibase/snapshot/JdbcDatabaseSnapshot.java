@@ -1162,7 +1162,7 @@ public class JdbcDatabaseSnapshot extends DatabaseSnapshot {
                     // The schema belongs to the connected user (compared exactly: quoted Oracle user names are case-sensitive).
                     // The USER_* views avoid the privilege checks of the ALL_* views, which make this query slow on databases with many objects.
                     String sqlToSelectNotNullConstraints = "SELECT NULL AS TABLE_CAT, uc.OWNER AS TABLE_SCHEMA, uc.OWNER, utc.TABLE_NAME, " +
-                            "utc.COLUMN_NAME, NULLABLE, uc.VALIDATED as VALIDATED, uc.SEARCH_CONDITION, uc.CONSTRAINT_NAME " +
+                            "utc.COLUMN_NAME, NULLABLE, uc.VALIDATED as VALIDATED, uc.STATUS as STATUS, uc.SEARCH_CONDITION, uc.CONSTRAINT_NAME " +
                             "FROM USER_TAB_COLS utc " +
                             "JOIN user_cons_columns ucc ON utc.TABLE_NAME = ucc.TABLE_NAME AND utc.COLUMN_NAME = ucc.COLUMN_NAME " +
                             "JOIN user_constraints uc ON utc.TABLE_NAME = uc.TABLE_NAME AND ucc.CONSTRAINT_NAME = uc.CONSTRAINT_NAME " +
@@ -1172,7 +1172,7 @@ public class JdbcDatabaseSnapshot extends DatabaseSnapshot {
                 }
 
                 String sqlToSelectNotNullConstraints = "SELECT  NULL AS TABLE_CAT, atc.OWNER AS TABLE_SCHEMA, atc.OWNER, atc.TABLE_NAME, " +
-                        "atc.COLUMN_NAME, NULLABLE, ac.VALIDATED as VALIDATED, ac.SEARCH_CONDITION, ac.CONSTRAINT_NAME " +
+                        "atc.COLUMN_NAME, NULLABLE, ac.VALIDATED as VALIDATED, ac.STATUS as STATUS, ac.SEARCH_CONDITION, ac.CONSTRAINT_NAME " +
                         "FROM ALL_TAB_COLS atc " +
                         "JOIN all_cons_columns acc ON atc.OWNER = acc.OWNER AND atc.TABLE_NAME = acc.TABLE_NAME AND atc.COLUMN_NAME = acc.COLUMN_NAME " +
                         "JOIN all_constraints ac ON atc.OWNER = ac.OWNER AND atc.TABLE_NAME = ac.TABLE_NAME AND acc.CONSTRAINT_NAME = ac.CONSTRAINT_NAME ";
