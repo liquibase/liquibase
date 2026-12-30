@@ -370,9 +370,28 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         }
         for (String associatedWith : ((Index) example).getAssociatedWith()) {
             if (associatedWith != null && !associatedWith.isEmpty()) {
+                if (Index.MARK_FOREIGN_KEY.equals(associatedWith)
+                        && countMatchingForeignKeyCandidates((Index) example, (Index) object) != 1) {
+                    continue;
+                }
                 ((Index) object).addAssociatedWith(associatedWith);
             }
         }
+    }
+
+    private long countMatchingForeignKeyCandidates(Index exampleIndex, Index object) {
+        if (exampleIndex.getRelation() == null) {
+            return 0;
+        }
+        Set<Index> candidates = indexesByClassAndRelation.get(indexKey(exampleIndex.getRelation()));
+        long count = 0;
+        if (candidates != null) {
+            count = candidates.stream().filter(candidate -> isSameObject(exampleIndex, candidate)).count();
+        }
+        if (isSameObject(exampleIndex, object) && (candidates == null || !candidates.contains(object))) {
+            count++;
+        }
+        return count;
     }
 
     private void includeNestedObjects(DatabaseObject object) throws DatabaseException, InvalidExampleException, ReflectiveOperationException {

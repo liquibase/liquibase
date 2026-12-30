@@ -6,6 +6,11 @@ import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.Table
 import spock.lang.Specification
+import liquibase.database.CompareControl
+import liquibase.database.core.PostgresDatabase
+import liquibase.structure.DatabaseObjectComparatorChain
+import java.util.Collections
+import java.util.HashSet
 import spock.lang.Unroll
 
 class IndexComparatorTest extends Specification {
@@ -67,5 +72,29 @@ class IndexComparatorTest extends Specification {
 
         then:
         column.getRelation().getName() == "own_table"
+    }
+
+    def "associatedWith difference is ignored"() {
+        given:
+        def table = new Table(null, null, "table_name")
+        def column1 = new Column("col1")
+        column1.setRelation(table)
+        def column2 = new Column("col1")
+        column2.setRelation(table)
+        def idx1 = new Index()
+        idx1.setName("idx_name")
+        idx1.setRelation(table)
+        idx1.setColumns([column1])
+        def idx2 = new Index()
+        idx2.setName("idx_name")
+        idx2.setRelation(table)
+        idx2.setColumns([column2])
+        idx2.addAssociatedWith(Index.MARK_FOREIGN_KEY)
+
+        when:
+        def differences = new IndexComparator().findDifferences(idx1, idx2, new PostgresDatabase(), CompareControl.STANDARD, new DatabaseObjectComparatorChain(Collections.emptyList(), null), new HashSet<String>())
+
+        then:
+        !differences.differences.containsKey("associatedWith")
     }
 }
