@@ -35,6 +35,13 @@ public class MockDatabaseSnapshot extends DatabaseSnapshot {
 
         @Override
         public <T extends DatabaseObject> T snapshot(T example, DatabaseSnapshot snapshot, SnapshotGeneratorChain chain) throws DatabaseException, InvalidExampleException {
+            // Prefer an exact instance match so separately named indexes covering the same
+            // columns are not collapsed by the structural comparator's first match.
+            for (DatabaseObject object : configuredObjects) {
+                if (object == example) {
+                    return (T) object;
+                }
+            }
             for (DatabaseObject object : configuredObjects) {
                 if (DatabaseObjectComparatorFactory.getInstance().isSameObject(object, example, null, MockDatabaseSnapshot.this.getDatabase())) {
                     return (T) object;

@@ -6,9 +6,9 @@ import liquibase.structure.core.Column
 import liquibase.structure.core.Index
 import liquibase.structure.core.Table
 import spock.lang.Specification
-import liquibase.database.CompareControl
+import liquibase.diff.compare.CompareControl
 import liquibase.database.core.PostgresDatabase
-import liquibase.structure.DatabaseObjectComparatorChain
+import liquibase.diff.compare.DatabaseObjectComparatorChain
 import java.util.Collections
 import java.util.HashSet
 import spock.lang.Unroll
@@ -95,6 +95,6 @@ class IndexComparatorTest extends Specification {
         def differences = new IndexComparator().findDifferences(idx1, idx2, new PostgresDatabase(), CompareControl.STANDARD, new DatabaseObjectComparatorChain(Collections.emptyList(), null), new HashSet<String>())
 
         then:
-        !differences.differences.containsKey("associatedWith")
+        !differences.differences.contains("associatedWith")
     }
 }

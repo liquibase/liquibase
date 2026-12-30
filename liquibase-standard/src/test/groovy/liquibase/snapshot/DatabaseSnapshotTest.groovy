@@ -10,6 +10,12 @@ import spock.lang.Specification
 
 class DatabaseSnapshotTest extends Specification {
 
+    private SnapshotControl snapshotControl(database) {
+        def control = new SnapshotControl(database)
+        control.setSearchNestedObjects(false)
+        return control
+    }
+
     private Index makeIndex(String name, Table table) {
         def idx = new Index()
         idx.setName(name)
@@ -38,7 +44,24 @@ class DatabaseSnapshotTest extends Specification {
         def fkExample = makeForeignKeyExample(table)
 
         when:
-        new MockDatabaseSnapshot([idx1, idx2] as List<DatabaseObject>, [idx1, idx2, fkExample] as DatabaseObject[], new MockDatabase(), null)
+        def database = new MockDatabase()
+        new MockDatabaseSnapshot([idx1, idx2] as List<DatabaseObject>, [idx1, idx2, fkExample] as DatabaseObject[], database, snapshotControl(database))
+
+        then:
+        !idx1.getAssociatedWith().contains(Index.MARK_FOREIGN_KEY)
+        !idx2.getAssociatedWith().contains(Index.MARK_FOREIGN_KEY)
+    }
+
+    def "foreignKey marker is cleared when a second matching index is snapshotted after the backing example"() {
+        given:
+        def table = new Table(null, null, "table_name")
+        def idx1 = makeIndex("idxName1", table)
+        def idx2 = makeIndex("idxName2", table)
+        def fkExample = makeForeignKeyExample(table)
+
+        when:
+        def database = new MockDatabase()
+        new MockDatabaseSnapshot([idx1, idx2] as List<DatabaseObject>, [fkExample, idx1, idx2] as DatabaseObject[], database, snapshotControl(database))
 
         then:
         !idx1.getAssociatedWith().contains(Index.MARK_FOREIGN_KEY)
@@ -52,7 +75,8 @@ class DatabaseSnapshotTest extends Specification {
         def fkExample = makeForeignKeyExample(table)
 
         when:
-        new MockDatabaseSnapshot([idx1] as List<DatabaseObject>, [idx1, fkExample] as DatabaseObject[], new MockDatabase(), null)
+        def database = new MockDatabase()
+        new MockDatabaseSnapshot([idx1] as List<DatabaseObject>, [idx1, fkExample] as DatabaseObject[], database, snapshotControl(database))
 
         then:
         idx1.getAssociatedWith().contains(Index.MARK_FOREIGN_KEY)

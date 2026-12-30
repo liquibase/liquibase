@@ -383,15 +383,48 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
         if (exampleIndex.getRelation() == null) {
             return 0;
         }
-        Set<Index> candidates = indexesByClassAndRelation.get(indexKey(exampleIndex.getRelation()));
+        Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(exampleIndex.getClass());
+        Set<Index> candidates = (indexesByRelation == null) ? null : indexesByRelation.get(indexRelationKey(exampleIndex));
         long count = 0;
         if (candidates != null) {
-            count = candidates.stream().filter(candidate -> isSameObject(exampleIndex, candidate)).count();
+            count = candidates.stream()
+                    .filter(candidate -> DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                            candidate, exampleIndex, schemaComparisons, database))
+                    .count();
         }
-        if (isSameObject(exampleIndex, object) && (candidates == null || !candidates.contains(object))) {
+        if (DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                object, exampleIndex, schemaComparisons, database)
+                && (candidates == null || !candidates.contains(object))) {
             count++;
         }
         return count;
+    }
+
+    /**
+     * The foreignKey marker is copied as soon as a foreign key's backing example resolves, which
+     * may be before a second same-column index has been snapshotted. If such an index is added
+     * later, the marker no longer identifies a unique backing index, so remove it from every
+     * matching candidate instead of leaving it on an arbitrary one.
+     */
+    private void clearAmbiguousForeignKeyMarker(Index index) {
+        // The newly added index may itself be unmarked while an earlier matching candidate
+        // carries the marker; that earlier candidate is the one that must be cleared.
+        Map<String, Set<Index>> indexesByRelation = indexesByClassAndRelation.get(index.getClass());
+        if (indexesByRelation == null) {
+            return;
+        }
+        Set<Index> candidates = indexesByRelation.get(indexRelationKey(index));
+        if (candidates == null) {
+            return;
+        }
+        for (Index candidate : candidates) {
+            if ((candidate != index)
+                    && DatabaseObjectComparatorFactory.getInstance().isSameObject(
+                            candidate, index, schemaComparisons, database)) {
+                index.getAssociatedWith().remove(Index.MARK_FOREIGN_KEY);
+                candidate.getAssociatedWith().remove(Index.MARK_FOREIGN_KEY);
+            }
+        }
     }
 
     private void includeNestedObjects(DatabaseObject object) throws DatabaseException, InvalidExampleException, ReflectiveOperationException {
@@ -673,6 +706,7 @@ public abstract class DatabaseSnapshot implements LiquibaseSerializable {
                     .computeIfAbsent(index.getClass(), k -> new ConcurrentHashMap<>())
                     .computeIfAbsent(indexRelationKey(index), k -> ConcurrentHashMap.newKeySet())
                     .add(index);
+            clearAmbiguousForeignKeyMarker(index);
         }
     }
 
