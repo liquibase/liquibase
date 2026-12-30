@@ -54,6 +54,13 @@ class PreconditionValidationTest extends Specification {
         ]
     }
 
+    def "UniqueConstraintExistsPrecondition validate passes with only a tableName"() {
+        expect: "constraintName and columnNames are optional; check() then matches any unique constraint on the table"
+        !new UniqueConstraintExistsPrecondition(tableName: "person").validate(null).hasErrors()
+        new UniqueConstraintExistsPrecondition().validate(null)
+                .getErrorMessages().any { it.contains("tableName") }
+    }
+
     def "SqlPrecondition validate allows empty expectedResult but not missing"() {
         expect:
         !new SqlPrecondition(sql: "select '' from dual", expectedResult: "").validate(null)

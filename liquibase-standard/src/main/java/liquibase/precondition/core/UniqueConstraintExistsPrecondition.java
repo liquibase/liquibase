@@ -87,9 +87,8 @@ public class UniqueConstraintExistsPrecondition extends AbstractPrecondition {
 		ValidationErrors validationErrors = new ValidationErrors(this);
 		validationErrors.checkRequiredField("tableName", getTableName());
 
-		if (StringUtil.trimToNull(getConstraintName()) == null && StringUtil.trimToNull(getColumnNames()) == null) {
-			validationErrors.addError("constraintName OR columnNames is required for "+getName());
-		}
+		// constraintName and columnNames are both optional: with only a tableName, check()
+		// passes if the table has any unique constraint and fails if it has none.
 		return validationErrors;
 	}
 
