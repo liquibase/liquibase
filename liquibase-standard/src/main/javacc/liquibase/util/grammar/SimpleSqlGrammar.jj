@@ -146,8 +146,12 @@ TOKEN:
     /* PostgreSQL E'...' escape strings keep backslash escaping even in this state.
        The standard rule below must not also accept the E prefix: JavaCC takes the
        longest match, so an E string could otherwise be matched by the standard
-       rule past its closing quote and swallow following statements. */
-    < S_ESCAPE_CHAR_LITERAL: ["E","e"] <S_QUOTED_STRING_HYBRID> >
+       rule past its closing quote and swallow following statements.
+       PostgreSQL allows the E only on the first chunk of a newline-concatenated
+       string (E'a' <newline> 'b\'c'), so unprefixed chunks after a newline are
+       part of the same escape literal and keep backslash escaping too. */
+    < S_ESCAPE_CHAR_LITERAL: ["E","e"] <S_QUOTED_STRING_HYBRID>
+        ( ([" ","\t","\r","\n"])* ["\r","\n"] ([" ","\t","\r","\n"])* <S_QUOTED_STRING_HYBRID> )* >
 |   < S_CHAR_LITERAL_NO_BACKSLASH: (["U","N","R","B"]|"RB"|"_utf8")? (<S_QUOTED_STRING_STANDARD> | <D_QUOTED_STRING_STANDARD>) >
 }
 

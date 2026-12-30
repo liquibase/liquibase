@@ -155,6 +155,42 @@ class StringUtilTest extends Specification {
         statements == ["SELECT E'a\\''", "SELECT 'b;c'"]
     }
 
+    def "processMultiLineSQL keeps backslash escaping in a newline-concatenated Postgres E string"() {
+        given: "PostgreSQL allows the E only on the first chunk of a newline-concatenated string"
+        String sql = "SELECT E'a'\n'b\\'c;d'; SELECT 2;"
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, new PostgresDatabase(), {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then: "the unprefixed second chunk is part of the escape string, so its escaped quote does not close it"
+        statements == ["SELECT E'a'\n'b\\'c;d'", "SELECT 2"]
+    }
+
+    def "processMultiLineSQL treats backslash-quote as an escaped quote for Redshift"() {
+        given: "Redshift is in the Postgres family but treats a backslash as an escape in ordinary strings"
+        String sql = "SELECT 'it\\'s; ok'; SELECT 2;"
+        // RedshiftDatabase lives in an extension off core's classpath, so stand in with a
+        // Postgres-family database reporting the redshift short name.
+        def redshift = new PostgresDatabase() {
+            @Override
+            String getShortName() {
+                return "redshift"
+            }
+        }
+
+        when:
+        String[] statements
+        Scope.child(Scope.Attr.database, redshift, {
+            statements = StringUtil.processMultiLineSQL(sql, true, true, null)
+        } as Scope.ScopedRunner)
+
+        then: "the escaped quote does not close the literal, so the inner semicolon does not split"
+        statements == ["SELECT 'it\\'s; ok'", "SELECT 2"]
+    }
+
     @Unroll
     def "stripComments examples"() {
         expect:

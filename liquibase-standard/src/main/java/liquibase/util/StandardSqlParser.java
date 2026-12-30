@@ -121,9 +121,16 @@ public class StandardSqlParser implements LiquibaseSqlParser {
      * database. It does in MySQL (unless NO_BACKSLASH_ESCAPES is enabled) and in the historical
      * grammar default, but not in Oracle, MSSQL, or PostgreSQL with standard_conforming_strings
      * on, where a backslash is an ordinary character and a quote after it closes the literal.
-     * Unknown or unspecified databases keep the historical behaviour.
+     * Redshift is the exception in the Postgres family: it treats a backslash as an escape in
+     * ordinary strings, so it keeps the historical behaviour. Its class lives in an extension,
+     * so it is recognised by short name. Unknown or unspecified databases also keep the
+     * historical behaviour.
      */
     private static boolean usesBackslashEscapes(Database database) {
+        if (database instanceof AbstractPostgresDatabase
+                && "redshift".equalsIgnoreCase(database.getShortName())) {
+            return true;
+        }
         return !(database instanceof OracleDatabase
                 || database instanceof MSSQLDatabase
                 || database instanceof AbstractPostgresDatabase);
