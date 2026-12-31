@@ -35,7 +35,7 @@ public class HTMLListWriter {
             String currentSchema = null;
             if (objects.size() > 0 && objects.first().getClass() == Table.class) {
                 currentSchema = ((Table )objects.first()).getAttribute("schema", new Schema()).toString();
-                fileWriter.append("<div class='schema-name'>" + currentSchema + "</i></b></div>");
+                fileWriter.append("<div class='schema-name'>" + StringUtil.escapeHtml(currentSchema) + "</i></b></div>");
             }
 
 
@@ -45,10 +45,10 @@ public class HTMLListWriter {
                     if (!tableSchema.equals(currentSchema)) {
                         currentSchema = tableSchema;
                         fileWriter.append("<p>");
-                        fileWriter.append("<b><i>" + currentSchema + "</i></b><br>");
+                        fileWriter.append("<b><i>" + StringUtil.escapeHtml(currentSchema) + "</i></b><br>");
                     }
                     fileWriter.append("<A HREF=\"");
-                    fileWriter.append(directory + System.getProperty("file.separator") + tableSchema);
+                    fileWriter.append(directory + System.getProperty("file.separator") + StringUtil.escapeHtml(tableSchema));
                 }
                 else {
                     fileWriter.append("<A HREF=\"");

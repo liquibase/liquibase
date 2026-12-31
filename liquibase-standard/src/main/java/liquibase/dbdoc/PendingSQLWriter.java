@@ -13,6 +13,7 @@ import liquibase.executor.Executor;
 import liquibase.executor.ExecutorService;
 import liquibase.executor.LoggingExecutor;
 import liquibase.resource.Resource;
+import liquibase.util.StringUtil;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -36,7 +37,7 @@ public class PendingSQLWriter extends HTMLWriter {
     protected void writeBody(Writer fileWriter, Object object, List<Change> ranChanges, List<Change> changesToRun) throws IOException, DatabaseHistoryException, DatabaseException {
 
         Executor oldTemplate = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", database);
-        LoggingExecutor loggingExecutor = new LoggingExecutor(oldTemplate, fileWriter, database);
+        LoggingExecutor loggingExecutor = new LoggingExecutor(oldTemplate, new HtmlEscapingWriter(fileWriter), database);
         Scope.getCurrentScope().getSingleton(ExecutorService.class).setExecutor("logging", database, loggingExecutor);
         Scope.getCurrentScope().getSingleton(ExecutorService.class).setExecutor("jdbc", database, loggingExecutor);
 
@@ -60,7 +61,7 @@ public class PendingSQLWriter extends HTMLWriter {
                 try {
                     thisChangeSet.execute(databaseChangeLog, null, this.database);
                 } catch (MigrationFailedException e) {
-                    fileWriter.append("EXECUTION ERROR: ").append(Scope.getCurrentScope().getSingleton(ChangeFactory.class).getChangeMetaData(change).getDescription()).append(": ").append(e.getMessage()).append("\n\n");
+                    fileWriter.append("EXECUTION ERROR: ").append(Scope.getCurrentScope().getSingleton(ChangeFactory.class).getChangeMetaData(change).getDescription()).append(": ").append(StringUtil.escapeHtml(e.getMessage())).append("\n\n");
                 }
             }
             fileWriter.append("</pre></code>");

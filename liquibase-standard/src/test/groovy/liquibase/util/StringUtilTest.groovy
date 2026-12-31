@@ -475,6 +475,10 @@ class StringUtilTest extends Specification {
         ""    | ""
         "abc" | "abc"
         "ab¢" | "ab&#162;"
+        "a<b>c" | "a&lt;b&gt;c"
+        "a&b" | "a&amp;b"
+        "a\"b'c" | "a&quot;b&#39;c"
+        "a\uD83D\uDE00b" | "a&#128512;b"
     }
 
     @Unroll
