@@ -39,6 +39,10 @@ public class MissingIndexChangeGenerator extends AbstractChangeGenerator impleme
     public Change[] fixMissing(DatabaseObject missingObject, DiffOutputControl control, Database referenceDatabase, Database comparisonDatabase, ChangeGeneratorChain chain) {
         Index index = (Index) missingObject;
 
+        if (index.getRelation() == null) {
+            return EMPTY_CHANGE;
+        }
+
         if (comparisonDatabase instanceof MSSQLDatabase && index.getRelation() instanceof Table) {
             PrimaryKey primaryKey = ((Table) index.getRelation()).getPrimaryKey();
             if ((primaryKey != null) && DatabaseObjectComparatorFactory.getInstance().isSameObject(missingObject,

@@ -924,7 +924,8 @@ public class DiffToChangeLog {
                     && !(change instanceof LoadDataChange);
 
             if (change instanceof RawSQLChange) {
-                if (((RawSQLChange) change).getSql().trim().matches("SET\\s+\\w+\\s+\\w+")) {
+                String sql = ((RawSQLChange) change).getSql();
+                if (sql != null && sql.trim().matches("SET\\s+\\w+\\s+\\w+")) {
                     //don't separate out when there is a `SET X Y` statement
                     thisStatementAutocommits = false;
                 }

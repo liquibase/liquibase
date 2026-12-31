@@ -94,7 +94,7 @@ public class MissingForeignKeyChangeGenerator extends AbstractChangeGenerator im
         change.setOnDelete(fk.getDeleteRule());
 
         Index backingIndex = fk.getBackingIndex();
-        if (referenceDatabase.createsIndexesForForeignKeys()) {
+        if ((backingIndex != null) && referenceDatabase.createsIndexesForForeignKeys()) {
             control.setAlreadyHandledMissing(backingIndex);
         }
 
