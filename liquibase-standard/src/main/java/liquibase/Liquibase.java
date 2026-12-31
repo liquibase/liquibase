@@ -245,12 +245,24 @@ public class Liquibase implements AutoCloseable {
      */
     private DatabaseChangeLog getDatabaseChangeLog(boolean shouldWarnOnMismatchedXsdVersion) throws LiquibaseException {
         if (databaseChangeLog == null && changeLogFile != null) {
-            ChangeLogParser parser = ChangeLogParserFactory.getInstance().getParser(changeLogFile, resourceAccessor);
-            if (parser instanceof XMLChangeLogSAXParser) {
-                ((XMLChangeLogSAXParser) parser).setShouldWarnOnMismatchedXsdVersion(shouldWarnOnMismatchedXsdVersion);
-            }
-            databaseChangeLog = parser.parse(changeLogFile, changeLogParameters, resourceAccessor);
-            Scope.getCurrentScope().getLog(Liquibase.class).info("Parsed changelog file '" + changeLogFile + "'");
+            // Parse with the database in scope, same as DatabaseChangelogCommandStep.getDatabaseChangeLog()
+            // does for the normal update() flow: DatabaseChangeLog.include() looks up already-run changesets
+            // via Scope.getCurrentScope().getDatabase() while assigning logicalFilePath, to recognize one
+            // already recorded under the pre-#7455 ancestor-walk path. Without the database in scope here,
+            // that lookup silently sees no history, and a caller that pre-parses via this public getter
+            // before calling update() -- which then reuses this cached instance without reparsing -- would
+            // have that changeset misidentified and re-executed.
+            runInScope(() -> {
+                ChangeLogParser parser = ChangeLogParserFactory.getInstance().getParser(changeLogFile, resourceAccessor);
+                if (parser instanceof XMLChangeLogSAXParser) {
+                    ((XMLChangeLogSAXParser) parser).setShouldWarnOnMismatchedXsdVersion(shouldWarnOnMismatchedXsdVersion);
+                }
+                databaseChangeLog = parser.parse(changeLogFile, changeLogParameters, resourceAccessor);
+                Scope.getCurrentScope().getLog(Liquibase.class).info("Parsed changelog file '" + changeLogFile + "'");
+            });
+            // Registered after runInScope() returns, not inside it, the same as
+            // DatabaseChangelogCommandStep.getDatabaseChangeLog() does: a value added to the
+            // child scope the parse ran in would be gone as soon as that scope exits.
             if (StringUtils.isNotEmpty(databaseChangeLog.getLogicalFilePath())) {
                 Scope.getCurrentScope().addMdcValue(MdcKey.CHANGELOG_FILE, databaseChangeLog.getLogicalFilePath());
             } else {
