@@ -43,7 +43,9 @@ public class ChangeLogPropertyDefinedPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        return new ValidationErrors();
+        ValidationErrors validationErrors = new ValidationErrors(this);
+        validationErrors.checkRequiredField("property", getProperty());
+        return validationErrors;
     }
 
     @Override

@@ -49,7 +49,9 @@ public class ViewExistsPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        return new ValidationErrors();
+        ValidationErrors validationErrors = new ValidationErrors(this);
+        validationErrors.checkRequiredField("viewName", getViewName());
+        return validationErrors;
     }
 
     @Override

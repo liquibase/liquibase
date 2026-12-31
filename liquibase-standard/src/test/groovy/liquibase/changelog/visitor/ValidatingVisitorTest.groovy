@@ -14,6 +14,9 @@ import liquibase.database.Database
 import liquibase.database.core.MockDatabase
 import liquibase.exception.SetupException
 import liquibase.exception.ValidationErrors
+import liquibase.precondition.core.PreconditionContainer
+import liquibase.precondition.core.RunningAsPrecondition
+import liquibase.precondition.core.SqlPrecondition
 import spock.lang.Specification
 
 class ValidatingVisitorTest extends Specification {
@@ -353,5 +356,39 @@ class ValidatingVisitorTest extends Specification {
 
         then:
         handler.validationPassed()
+    }
+
+    void "validate visit reports changeset precondition missing required field"() {
+        given:
+        def changeSet = new ChangeSet("1", "testAuthor", false, false, "path/changelog", null, null, null)
+        def container = new PreconditionContainer()
+        container.addNestedPrecondition(new SqlPrecondition(sql: "SELECT 1"))
+        changeSet.setPreconditions(container)
+        ValidatingVisitor handler = new ValidatingVisitor(new ArrayList<RanChangeSet>())
+
+        when:
+        handler.visit(changeSet, new DatabaseChangeLog(), new MockDatabase(), null)
+
+        then:
+        !handler.validationPassed()
+        handler.getValidationErrors().getErrorMessages().any {
+            it.contains("expectedResult") && it.contains("path/changelog")
+        }
+    }
+
+    void "validate reports changelog path for top-level precondition missing required field"() {
+        given:
+        def changeLog = new DatabaseChangeLog("path/changelog.xml")
+        changeLog.getPreconditions().addNestedPrecondition(new RunningAsPrecondition())
+        ValidatingVisitor handler = new ValidatingVisitor(new ArrayList<RanChangeSet>())
+
+        when:
+        handler.validate(new MockDatabase(), changeLog)
+
+        then:
+        !handler.validationPassed()
+        handler.getValidationErrors().getErrorMessages().any {
+            it.contains("username") && it.contains("path/changelog.xml")
+        }
     }
 }

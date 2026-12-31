@@ -39,7 +39,9 @@ public class ForeignKeyExistsPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        return new ValidationErrors();
+        ValidationErrors validationErrors = new ValidationErrors(this);
+        validationErrors.checkRequiredField("foreignKeyName", getForeignKeyName());
+        return validationErrors;
     }
 
     @Override

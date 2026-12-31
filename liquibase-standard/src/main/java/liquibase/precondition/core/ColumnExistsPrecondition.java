@@ -74,7 +74,10 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
 
     @Override
     public ValidationErrors validate(Database database) {
-        return new ValidationErrors();
+        ValidationErrors validationErrors = new ValidationErrors(this);
+        validationErrors.checkRequiredField("tableName", getTableName());
+        validationErrors.checkRequiredField("columnName", getColumnName());
+        return validationErrors;
     }
 
     @Override
