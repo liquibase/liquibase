@@ -67,6 +67,11 @@ public class ChangeSet implements Conditional, ChangeLogChild {
     private static final String OPEN_BRACKET = "(";
     private static final String CLOSE_BRACKET = ")";
 
+    /**
+     * Nodes allowed next to changes in a changeset or a rollback, which are not changes themselves.
+     */
+    private static final Set<String> NON_CHANGE_ELEMENTS = Set.of("comment", "changeSetId", "changeSetAuthor", "changeSetPath");
+
     public enum RunStatus {
         NOT_RAN, ALREADY_RAN, RUN_AGAIN, MARK_RAN, INVALID_MD5SUM
     }
@@ -555,6 +560,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
                 break;
             case "changes":
                 for (ParsedNode changeNode : child.getChildren()) {
+                    changeNode.setElement(true);
                     handleChildNode(changeNode, resourceAccessor);
                 }
                 break;
@@ -596,6 +602,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
 
         boolean foundValue = false;
         for (ParsedNode childNode : rollbackNode.getChildren()) {
+            childNode.setElement(true);
             Change rollbackChange = toChange(childNode, resourceAccessor);
             if (rollbackChange != null) {
                 addRollbackChange(rollbackChange);
@@ -674,7 +681,7 @@ public class ChangeSet implements Conditional, ChangeLogChild {
      *   either
      *      The node had a namespace
      *   or
-     *      The node has children AND
+     *      The node has children, or is an element which can only be a change (not a changeset attribute) AND
      *      The "do not throw an exception flag" is off AND
      *      The changelog parsing mode is strict
      *   then
@@ -687,9 +694,17 @@ public class ChangeSet implements Conditional, ChangeLogChild {
     private boolean throwChangeTypeNotFoundException(ParsedNode value) {
         return
             StringUtils.isNotEmpty(value.getParsedNamespace()) ||
-            (!value.getChildren().isEmpty() &&
+            ((!value.getChildren().isEmpty() || isChangeElement(value)) &&
                 ! ChangeFactory.isNoExceptionOnUnsupportedChangeType() &&
                 ChangeLogParserConfiguration.CHANGELOG_PARSE_MODE.getCurrentValue().equals(ChangeLogParserConfiguration.ChangelogParseMode.STRICT));
+    }
+
+    /**
+     * Without this check, a text-only change such as &lt;sql&gt; whose class could not be loaded would be mistaken for
+     * a custom changeset attribute, and the changeset would be marked as executed without doing anything.
+     */
+    private boolean isChangeElement(ParsedNode value) {
+        return value.isElement() && !NON_CHANGE_ELEMENTS.contains(value.getName());
     }
 
     private ExecType isChangeToSkip(Change change, Database database, Logger log) {

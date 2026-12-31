@@ -31,6 +31,7 @@ public class ParsedNode {
     private final List<ParsedNode> children = new ArrayList<>();
     private Object value;
     private String parsedNamespace = null;
+    private boolean element = false;
 
     public ParsedNode(String namespace, String name) {
         this.namespace = namespace;
@@ -45,6 +46,17 @@ public class ParsedNode {
         this.parsedNamespace = parsedNamespace;
     }
 
+    /**
+     * Returns true if this node is known to be an element in its own right (e.g. an XML tag), as opposed to an attribute of its parent.
+     * False means "unknown", because many formats do not distinguish between the two.
+     */
+    public boolean isElement() {
+        return element;
+    }
+
+    public void setElement(boolean element) {
+        this.element = element;
+    }
 
     /**
      * Each node key contains both a namespace and a name which together identifies the node.

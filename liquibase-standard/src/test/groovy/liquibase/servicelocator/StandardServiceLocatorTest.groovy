@@ -11,6 +11,7 @@ import liquibase.diff.compare.DatabaseObjectComparator
 import liquibase.diff.output.changelog.ChangeGenerator
 import liquibase.executor.Executor
 import liquibase.lockservice.LockService
+import liquibase.logging.core.BufferedLogService
 import liquibase.parser.ChangeLogParser
 import liquibase.parser.NamespaceDetails
 import liquibase.parser.SnapshotParser
@@ -30,6 +31,7 @@ import javax.tools.ToolProvider
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.logging.Level
 
 class StandardServiceLocatorTest extends Specification {
 
@@ -139,6 +141,20 @@ class StandardServiceLocatorTest extends Specification {
 
         cleanup:
         serviceClassLoader?.close()
+    }
+
+    def "a service that cannot be loaded is reported as a warning"() {
+        given:
+        def logService = new BufferedLogService()
+        def error = new NoClassDefFoundError("java/beans/IntrospectionException")
+
+        when:
+        Scope.child([(Scope.Attr.logService.name()): logService], {
+            new StandardServiceLocator.ServiceLoadExceptionHandler().handleException(error)
+        } as Scope.ScopedRunner)
+
+        then:
+        logService.getLogAsString(Level.WARNING).contains("Cannot load service: java/beans/IntrospectionException")
     }
 
     private void compileServiceFixtures(Path classesDir) {
