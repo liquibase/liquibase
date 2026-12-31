@@ -15,6 +15,7 @@ import liquibase.configuration.LiquibaseConfiguration;
 import liquibase.database.Database;
 import liquibase.database.DatabaseList;
 import liquibase.database.ObjectQuotingStrategy;
+import liquibase.database.core.DatabaseUtils;
 import liquibase.database.core.PostgresDatabase;
 import liquibase.exception.*;
 import liquibase.executor.Executor;
@@ -1057,6 +1058,12 @@ public class ChangeSet implements Conditional, ChangeLogChild {
             // set auto-commit based on runInTransaction if database supports DDL in transactions
             if (database.supportsDDLInTransaction()) {
                 database.setAutoCommit(!runInTransaction);
+            }
+
+            if (database instanceof PostgresDatabase && executor.updatesDatabase()) {
+                // A previous changeset rollback may have committed, expiring SET LOCAL SEARCH_PATH.
+                // Initialize after selecting the transaction mode, including for non-transactional rollbacks.
+                DatabaseUtils.initializeDatabase(database.getDefaultCatalogName(), database.getDefaultSchemaName(), database);
             }
 
             executor.modifyChangeSet(this);
