@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2c669-a16e-7037-97aa-ebe8fde0244e",
-  "CreatedAt": "2026-12-30T10:05:41.102015826Z",
+  "ReportID": "01a2cb8f-ba7f-7138-8ad5-436eb794f462",
+  "CreatedAt": "2026-12-31T10:05:23.967081463Z",
   "ArtifactID": "sha256:42082846d9744a0d6f1eeb44e905dc861e3ba982902c278dbb65c2c12928bb38",
   "ArtifactName": "liquibase/liquibase:5.0.5",
   "ArtifactType": "container_image",
@@ -10646,7 +10646,7 @@
             "https://bugzilla.redhat.com/show_bug.cgi?id=2596984",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-150246",
-            "https://errata.almalinux.org/9/ALSA-2026-121299.html",
+            "https://errata.almalinux.org/8/ALSA-2026-121604.html",
             "https://errata.rockylinux.org/RLSA-2026:121299",
             "https://github.com/Hexxit6/lpe-prefix-symlink",
             "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
@@ -10715,7 +10715,7 @@
             "https://bugzilla.redhat.com/show_bug.cgi?id=2596984",
             "https://creativecommons.org/licenses/by/4.0/",
             "https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2026-150246",
-            "https://errata.almalinux.org/9/ALSA-2026-121299.html",
+            "https://errata.almalinux.org/8/ALSA-2026-121604.html",
             "https://errata.rockylinux.org/RLSA-2026:121299",
             "https://github.com/Hexxit6/lpe-prefix-symlink",
             "https://gitlab.freedesktop.org/accountsservice/accountsservice/-/work_items/157",
