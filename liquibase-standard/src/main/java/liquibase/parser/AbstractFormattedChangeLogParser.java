@@ -197,6 +197,15 @@ public abstract class AbstractFormattedChangeLogParser implements ChangeLogParse
     public final String ROLLBACK_MULTI_LINE_END_REGEX = String.format(".*\\s*%s\\s*$", getEndMultiLineCommentSequence());
     public final Pattern ROLLBACK_MULTI_LINE_END_PATTERN = Pattern.compile(ROLLBACK_MULTI_LINE_END_REGEX, Pattern.CASE_INSENSITIVE);
 
+    /**
+     * Matches the start of a multi-line comment, or a complete single line comment, string literal or quoted identifier.
+     */
+    private final Pattern commentStartOrQuotedTextPattern = Pattern.compile(
+            String.format("(?<start>%s)|%s[^\\r\\n]*|'[^']*'|\"[^\"]*\"|`[^`\\r\\n]*`|\\[[^\\d,\\]\\r\\n][^\\]\\r\\n]*\\]",
+                    getStartMultiLineCommentSequence(), getSingleLineCommentSequence()));
+
+    private final Pattern multiLineCommentEndPattern = Pattern.compile(getEndMultiLineCommentSequence());
+
     public static final String WORD_RESULT_REGEX = "^(?:expectedResult:)?(\\w+) (.*)";
     public static final String SINGLE_QUOTE_RESULT_REGEX = "^(?:expectedResult:)?'([^']+)' (.*)";
     public static final String DOUBLE_QUOTE_RESULT_REGEX = "^(?:expectedResult:)?\"([^\"]+)\" (.*)";
@@ -680,7 +689,8 @@ public abstract class AbstractFormattedChangeLogParser implements ChangeLogParse
                 changeSet.setComments(commentMatcher.group(1));
             }
             Scope.getCurrentScope().getLog(getClass()).fine("Matched comment '" + changeSet.getComments() + "'");
-        } else if (altCommentOneDashMatcher.matches() || altCommentPluralMatcher.matches()) {
+        } else if ((altCommentOneDashMatcher.matches() || altCommentPluralMatcher.matches())
+                && !isInsideMultiLineComment(currentSequence)) {
             String message = String.format(EXCEPTION_MESSAGE, physicalChangeLogLocation, count, getSequenceName(), "--comment <comment>", getDocumentationLink());
             throw new ChangeLogParseException("\n" + message);
         } else if (validCheckSumMatcher.matches()) {
@@ -729,6 +739,26 @@ public abstract class AbstractFormattedChangeLogParser implements ChangeLogParse
             ((RawSQLChange) change).setSqlStartLine(count);
         }
         changeSetFinished.set(false);
+    }
+
+    /**
+     * Checks whether the given text ends inside a multi-line comment that has not been closed yet.
+     * Comment sequences in quoted text or in single line comments are ignored.
+     */
+    private boolean isInsideMultiLineComment(CharSequence text) {
+        Matcher tokenMatcher = commentStartOrQuotedTextPattern.matcher(text);
+        Matcher commentEndMatcher = multiLineCommentEndPattern.matcher(text);
+        int position = 0;
+        while (tokenMatcher.find(position)) {
+            position = tokenMatcher.end();
+            if (tokenMatcher.group("start") != null) {
+                if (!commentEndMatcher.find(position)) {
+                    return true;
+                }
+                position = commentEndMatcher.end();
+            }
+        }
+        return false;
     }
 
     protected ChangeSet configureChangeSet(DatabaseChangeLog changeLog, boolean runOnChange, boolean runAlways,
