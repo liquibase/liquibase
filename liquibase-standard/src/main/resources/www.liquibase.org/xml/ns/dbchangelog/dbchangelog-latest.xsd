@@ -779,6 +779,15 @@
         </xsd:complexType>
     </xsd:element>
 
+    <xsd:element name="columnIsNullable">
+        <xsd:complexType>
+            <xsd:attribute name="catalogName" type="xsd:string"/>
+            <xsd:attribute name="schemaName" type="xsd:string"/>
+            <xsd:attribute name="tableName" type="xsd:string" use="required"/>
+            <xsd:attribute name="columnName" type="xsd:string" use="required"/>
+        </xsd:complexType>
+    </xsd:element>
+
     <xsd:element name="sequenceExists">
         <xsd:complexType>
             <xsd:attribute name="catalogName" type="xsd:string"/>
@@ -1450,6 +1459,7 @@
                 <xsd:element ref="changeSetExecuted" maxOccurs="unbounded"/>
                 <xsd:element ref="tableExists" maxOccurs="unbounded"/>
                 <xsd:element ref="columnExists" maxOccurs="unbounded"/>
+                <xsd:element ref="columnIsNullable" maxOccurs="unbounded"/>
                 <xsd:element ref="sequenceExists" maxOccurs="unbounded"/>
                 <xsd:element ref="foreignKeyConstraintExists" maxOccurs="unbounded"/>
                 <xsd:element ref="indexExists" maxOccurs="unbounded"/>

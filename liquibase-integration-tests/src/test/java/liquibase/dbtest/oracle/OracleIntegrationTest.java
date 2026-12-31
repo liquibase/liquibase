@@ -18,9 +18,11 @@ import liquibase.database.DatabaseFactory;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.dbtest.AbstractIntegrationTest;
 import liquibase.exception.DatabaseException;
+import liquibase.exception.PreconditionFailedException;
 import liquibase.exception.ValidationFailedException;
 import liquibase.executor.Executor;
 import liquibase.executor.ExecutorService;
+import liquibase.precondition.core.ColumnIsNullablePrecondition;
 import liquibase.snapshot.DatabaseSnapshot;
 import liquibase.snapshot.SnapshotControl;
 import liquibase.snapshot.SnapshotGeneratorFactory;
@@ -309,6 +311,49 @@ public class OracleIntegrationTest extends AbstractIntegrationTest {
         } finally {
             clearDatabase();
         }
+    }
+
+    @Test
+    public void columnIsNullableChecksStatusOfNotNullConstraints() throws Exception {
+        assumeNotNull(getDatabase());
+        clearDatabase();
+        try {
+            Executor executor = Scope.getCurrentScope().getSingleton(ExecutorService.class).getExecutor("jdbc", getDatabase());
+            executor.execute(new RawParameterizedSqlStatement("CREATE TABLE NULLABLE_TEST (ID INT, " +
+                    "ENABLED_NN INT NOT NULL, " +
+                    "DISABLED_NN INT NOT NULL DISABLE, " +
+                    "NOVALIDATE_NN INT, " +
+                    "BOTH_NN INT CONSTRAINT NULLABLE_TEST_DIS NOT NULL DISABLE, " +
+                    "UNQUOTED_NN INT NOT NULL DISABLE, " +
+                    "PK_NN INT NOT NULL DISABLE, " +
+                    "NULLABLE_COL INT)"));
+            executor.execute(new RawParameterizedSqlStatement("INSERT INTO NULLABLE_TEST (ID, ENABLED_NN) VALUES (1, 1)"));
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST MODIFY NOVALIDATE_NN NOT NULL ENABLE NOVALIDATE"));
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST ADD CONSTRAINT NULLABLE_TEST_EN CHECK (\"BOTH_NN\" IS NOT NULL) ENABLE NOVALIDATE"));
+            // Oracle keeps the condition of a check constraint as it was written
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST ADD CONSTRAINT NULLABLE_TEST_UNQ CHECK (unquoted_nn  is not null) ENABLE NOVALIDATE"));
+            executor.execute(new RawParameterizedSqlStatement("CREATE INDEX NULLABLE_TEST_IX ON NULLABLE_TEST (PK_NN)"));
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST ADD CONSTRAINT NULLABLE_TEST_PK PRIMARY KEY (PK_NN) USING INDEX NULLABLE_TEST_IX ENABLE NOVALIDATE"));
+
+            checkColumnIsNullable("DISABLED_NN");
+            checkColumnIsNullable("NULLABLE_COL");
+            for (String columnName : new String[]{"ENABLED_NN", "NOVALIDATE_NN", "BOTH_NN", "UNQUOTED_NN", "PK_NN"}) {
+                PreconditionFailedException e = Assert.assertThrows(columnName, PreconditionFailedException.class, () -> checkColumnIsNullable(columnName));
+                Assert.assertEquals("Column 'NULLABLE_TEST." + columnName + "' is not nullable", e.getFailedPreconditions().get(0).getMessage());
+            }
+
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST MODIFY CONSTRAINT NULLABLE_TEST_PK DISABLE"));
+            checkColumnIsNullable("PK_NN");
+        } finally {
+            clearDatabase();
+        }
+    }
+
+    private void checkColumnIsNullable(String columnName) throws Exception {
+        ColumnIsNullablePrecondition precondition = new ColumnIsNullablePrecondition();
+        precondition.setTableName("NULLABLE_TEST");
+        precondition.setColumnName(columnName);
+        precondition.check(getDatabase(), null, null, null);
     }
 
     private static Column getColumn(Table table, String columnName) {

@@ -15,7 +15,7 @@ import liquibase.structure.core.Column;
 import liquibase.structure.core.Schema;
 import liquibase.structure.core.Table;
 import liquibase.util.JdbcUtil;
-import liquibase.util.StringUtil;
+import org.apache.commons.lang3.StringUtils;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -89,15 +89,7 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
     }
 
     private void checkUsingSnapshot(Database database, DatabaseChangeLog changeLog) throws PreconditionFailedException, PreconditionErrorException {
-        Column example = new Column();
-        if (StringUtil.trimToNull(getTableName()) != null) {
-            String schemaName = getSchemaName();
-            if (schemaName == null) {
-                schemaName = database.getDefaultSchemaName();
-            }
-            example.setRelation(new Table().setName(database.correctObjectName(getTableName(), Table.class)).setSchema(new Schema(catalogForSnapshot(database), schemaName)));
-        }
-        example.setName(database.correctObjectName(getColumnName(), Column.class));
+        Column example = snapshotExample(database, getCatalogName(), getSchemaName(), getTableName(), getColumnName());
 
         try {
             if (!SnapshotGeneratorFactory.getInstance().hasIgnoreNested(example, database)) {
@@ -106,6 +98,21 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
         } catch (LiquibaseException e) {
             throw new PreconditionErrorException(e, changeLog, this);
         }
+    }
+
+    /**
+     * Creates the example used to look a column up in a snapshot.
+     */
+    static Column snapshotExample(Database database, String catalogName, String schemaName, String tableName, String columnName) {
+        Column example = new Column();
+        if (StringUtils.trimToNull(tableName) != null) {
+            if (schemaName == null) {
+                schemaName = database.getDefaultSchemaName();
+            }
+            example.setRelation(new Table().setName(database.correctObjectName(tableName, Table.class)).setSchema(new Schema(catalogForSnapshot(database, catalogName), schemaName)));
+        }
+        example.setName(database.correctObjectName(columnName, Column.class));
+        return example;
     }
 
     private boolean canCheckFast(Database database) {
@@ -144,9 +151,8 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
      * snapshot replaces with the configured default), makes the column look absent.
      * Use the JDBC catalog instead.
      */
-    private String catalogForSnapshot(Database database) {
-        String catalogName = getCatalogName();
-        if (!(database instanceof H2Database) || catalogName == null) {
+    private static String catalogForSnapshot(Database database, String catalogName) {
+        if (!(database instanceof H2Database)) {
             return catalogName;
         }
         String connectionCatalog = jdbcCatalog(database);
@@ -158,7 +164,7 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
         return catalogName;
     }
 
-    private String jdbcCatalog(Database database) {
+    private static String jdbcCatalog(Database database) {
         if (database.getConnection() == null) {
             return null;
         }
