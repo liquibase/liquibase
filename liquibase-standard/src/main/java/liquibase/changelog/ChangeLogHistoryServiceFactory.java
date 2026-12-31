@@ -125,6 +125,48 @@ public class ChangeLogHistoryServiceFactory extends AbstractPluginFactory<Change
     }
 
     /**
+     * Resets and drops the {@link ChangeLogHistoryService} of just the given database. Where
+     * {@link #resetDatabase(Database)} keeps the service bound to the database for the database's lifetime,
+     * this ends that binding, and is called once the database is closed: as this factory is a single
+     * JVM-wide singleton, an entry left behind keeps the closed database - and through its connection
+     * whatever the connection references - reachable for the life of the JVM.
+     * <p>
+     * Calling this while the database's connection is still open is the cheap path: the entry is found by
+     * key. {@link liquibase.database.jvm.JdbcConnection}'s hashCode changes when its underlying connection
+     * is closed, after which the entry can no longer be found by key and is found by a scan instead.
+     * <p>
+     * A service registered through {@link #registerForDatabase} is dropped as well and cannot be rebuilt, so
+     * a database on an {@link liquibase.database.OfflineConnection} cannot be used again after it is closed.
+     */
+    public synchronized void removeDatabase(Database database) {
+        Binding binding = services.remove(database);
+        if (binding == null) {
+            binding = removeWithChangedHash(database);
+        }
+        if (binding != null) {
+            binding.service.reset();
+        }
+    }
+
+    // Lookups use the key's current hashCode, so an entry whose connection closed goes by re-adding the others.
+    private Binding removeWithChangedHash(Database database) {
+        List<Binding> bindings = new ArrayList<>(services.values());
+        Binding removed = null;
+        for (Binding binding : bindings) {
+            if (binding.database.equals(database)) {
+                removed = binding;
+                break;
+            }
+        }
+        if (removed != null) {
+            bindings.remove(removed);
+            services.clear();
+            bindings.forEach(binding -> services.put(binding.database, binding));
+        }
+        return removed;
+    }
+
+    /**
      * Resets and drops every database's {@link ChangeLogHistoryService}, discovered and
      * {@link #registerForDatabase} registered alike. This is a full JVM-wide teardown; cleanup paths
      * belonging to a single execution should use {@link #resetDatabase(Database)} instead, so they

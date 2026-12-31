@@ -1,11 +1,26 @@
 package liquibase.changelog;
 
+import liquibase.Contexts;
+import liquibase.LabelExpression;
+import liquibase.Liquibase;
 import liquibase.Scope;
+import liquibase.database.Database;
 import liquibase.database.DatabaseConnection;
+import liquibase.database.DatabaseFactory;
 import liquibase.database.core.PostgresDatabase;
+import liquibase.database.jvm.JdbcConnection;
+import liquibase.logging.core.BufferedLogService;
+import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
+import java.lang.reflect.Field;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.util.Map;
+import java.util.Set;
+import java.util.logging.Level;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -197,6 +212,158 @@ public class ChangeLogHistoryServiceFactoryTest {
             resetCount++;
             super.reset();
         }
+    }
+
+    /**
+     * removeDatabase() ends the binding between a database and its service, for just that database:
+     * other databases - including ones whose service was registered explicitly, like an offline
+     * connection's - keep theirs.
+     */
+    @Test
+    public void removeDatabaseOnlyRemovesGivenDatabase() throws Exception {
+        PostgresDatabase databaseA = new PostgresDatabase();
+        PostgresDatabase databaseB = new PostgresDatabase();
+        RecordingChangeLogHistoryService serviceA = new RecordingChangeLogHistoryService();
+        serviceA.setDatabase(databaseA);
+        RecordingChangeLogHistoryService serviceB = new RecordingChangeLogHistoryService();
+        serviceB.setDatabase(databaseB);
+        factory.registerForDatabase(databaseA, serviceA);
+        factory.registerForDatabase(databaseB, serviceB);
+
+        factory.removeDatabase(databaseA);
+
+        assertThat(serviceA.resetCount).isEqualTo(1);
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == databaseA);
+        assertThat(serviceB.resetCount).isZero();
+        assertThat(factory.getChangeLogService(databaseB)).isSameAs(serviceB);
+    }
+
+    /**
+     * Regression test for #8064: once a database is closed, the JVM-wide factory must no longer hold
+     * it. The cleanup at the end of a command only resets the database's entry in place
+     * ({@link ChangeLogHistoryServiceFactory#resetDatabase}), so without this every closed database -
+     * and through its connection whatever the connection references, e.g. a pooled DataSource and the
+     * application context around it - stayed reachable for the life of the JVM.
+     * <p>
+     * The cache is inspected by identity rather than with containsKey(): a JdbcConnection's hashCode
+     * changes once it is closed, so a lookup by key can miss an entry that is still retained.
+     */
+    @Test
+    public void closingADatabaseReleasesItsService() throws Exception {
+        PostgresDatabase otherDatabase = new PostgresDatabase();
+        RecordingChangeLogHistoryService otherService = new RecordingChangeLogHistoryService();
+        otherService.setDatabase(otherDatabase);
+        factory.registerForDatabase(otherDatabase, otherService);
+
+        for (int run = 0; run < 3; run++) {
+            Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(
+                    DriverManager.getConnection("jdbc:h2:mem:closingADatabaseReleasesItsService" + run)));
+            try (Liquibase liquibase = new Liquibase(new DatabaseChangeLog("closingADatabaseReleasesItsService"),
+                    new ClassLoaderResourceAccessor(), database)) {
+                liquibase.update(new Contexts(), new LabelExpression());
+                assertThat(cachedDatabases()).anyMatch(cached -> cached == database);
+            }
+
+            assertThat(cachedDatabases())
+                    .as("closed database of run %d must not be retained", run)
+                    .noneMatch(cached -> cached == database);
+        }
+
+        // closing a database must not touch the services of other databases
+        assertThat(otherService.resetCount).isZero();
+        assertThat(factory.getChangeLogService(otherDatabase)).isSameAs(otherService);
+    }
+
+    /**
+     * A custom history service whose reset() throws must not keep close() from closing the connection.
+     */
+    @Test
+    public void closingADatabaseClosesTheConnectionWhenResettingItsServiceFails() throws Exception {
+        Connection jdbcConnection = DriverManager.getConnection("jdbc:h2:mem:closeWithFailingReset");
+        Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(jdbcConnection));
+        ChangeLogHistoryService failingService = new StandardChangeLogHistoryService() {
+            private boolean failed;
+
+            // Fails once only: if close() does not release it, tearDown() can still reset the JVM-wide factory.
+            @Override
+            public void reset() {
+                if (!failed) {
+                    failed = true;
+                    throw new IllegalStateException("reset failed");
+                }
+            }
+        };
+        failingService.setDatabase(database);
+        factory.registerForDatabase(database, failingService);
+
+        BufferedLogService logService = new BufferedLogService();
+        Scope.child(Scope.Attr.logService, logService, () -> database.close());
+
+        assertThat(jdbcConnection.isClosed()).isTrue();
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == database);
+        assertThat(logService.getLogAsString(Level.WARNING))
+                .contains("Failed to release the changelog history service: reset failed");
+    }
+
+    /**
+     * A JdbcConnection's hashCode changes once its underlying connection is closed, which is what happens
+     * when the caller closes it first or the driver reports it closed (e.g. after an H2 SHUTDOWN). The
+     * entry can then no longer be found by key, but must still be released.
+     */
+    @Test
+    public void removeDatabaseReleasesTheServiceOfAnAlreadyClosedConnection() throws Exception {
+        PostgresDatabase liveDatabase = new PostgresDatabase();
+        RecordingChangeLogHistoryService liveService = new RecordingChangeLogHistoryService();
+        liveService.setDatabase(liveDatabase);
+        factory.registerForDatabase(liveDatabase, liveService);
+
+        Connection jdbcConnection = DriverManager.getConnection("jdbc:h2:mem:removeAfterConnectionClosed");
+        Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(jdbcConnection));
+        RecordingChangeLogHistoryService service = new RecordingChangeLogHistoryService();
+        service.setDatabase(database);
+        factory.registerForDatabase(database, service);
+        jdbcConnection.close();
+
+        factory.removeDatabase(database);
+
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == database);
+        assertThat(service.resetCount).isEqualTo(1);
+        assertThat(liveService.resetCount).isZero();
+        assertThat(factory.getChangeLogService(liveDatabase)).isSameAs(liveService);
+    }
+
+    /**
+     * Databases sharing a connection are equal, so closing the connection and releasing through the other
+     * database must find the entry bound through the first one.
+     */
+    @Test
+    public void removeDatabaseReleasesTheServiceBoundThroughADatabaseSharingTheClosedConnection() throws Exception {
+        PostgresDatabase liveDatabase = new PostgresDatabase();
+        RecordingChangeLogHistoryService liveService = new RecordingChangeLogHistoryService();
+        liveService.setDatabase(liveDatabase);
+        factory.registerForDatabase(liveDatabase, liveService);
+
+        Connection jdbcConnection = DriverManager.getConnection("jdbc:h2:mem:removeSharedAfterConnectionClosed");
+        JdbcConnection connection = new JdbcConnection(jdbcConnection);
+        Database bound = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(connection);
+        Database other = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(connection);
+        RecordingChangeLogHistoryService service = new RecordingChangeLogHistoryService();
+        service.setDatabase(bound);
+        factory.registerForDatabase(bound, service);
+        jdbcConnection.close();
+
+        factory.removeDatabase(other);
+
+        assertThat(cachedDatabases()).noneMatch(cached -> cached == bound);
+        assertThat(service.resetCount).isEqualTo(1);
+        assertThat(factory.getChangeLogService(liveDatabase)).isSameAs(liveService);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<Database> cachedDatabases() throws Exception {
+        Field services = ChangeLogHistoryServiceFactory.class.getDeclaredField("services");
+        services.setAccessible(true);
+        return ((Map<Database, ?>) services.get(factory)).keySet();
     }
 
     private static class RecordingChangeLogHistoryService extends StandardChangeLogHistoryService {
