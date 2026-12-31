@@ -225,7 +225,7 @@ public class LiquibaseDatabaseDiff extends AbstractLiquibaseChangeLogMojo {
      * @parameter property="liquibase.preserveNullValues" default-value="true"
      */
     @PropertyElement
-    protected boolean preserveNullValues;
+    protected boolean preserveNullValues = true;
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
@@ -287,6 +287,7 @@ public class LiquibaseDatabaseDiff extends AbstractLiquibaseChangeLogMojo {
                 try {
                     DiffOutputControl diffOutputControl = new DiffOutputControl(diffIncludeCatalog, diffIncludeSchema, diffIncludeTablespace, null).addIncludedSchema(new CatalogAndSchema(referenceDefaultCatalogName, referenceDefaultSchemaName));
                     diffOutputControl.setObjectChangeFilter(objectChangeFilter);
+                    diffOutputControl.setPreserveNullValues(preserveNullValues);
                     if(useOrReplaceOption) {
                         diffOutputControl.setReplaceIfExistsSet(true);
                     }

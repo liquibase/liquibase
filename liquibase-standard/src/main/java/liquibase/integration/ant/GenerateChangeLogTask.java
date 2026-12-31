@@ -21,7 +21,6 @@ import org.apache.tools.ant.Project;
 import org.apache.tools.ant.types.resources.FileResource;
 import org.apache.tools.ant.util.FileUtils;
 
-import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UnsupportedEncodingException;
@@ -42,6 +41,9 @@ public class GenerateChangeLogTask extends BaseLiquibaseTask {
     @Setter
     @Getter
     private String excludeObjects;
+    @Setter
+    @Getter
+    private boolean preserveNullValues = true;
 
     @Override
 	public void executeWithLiquibaseClassloader() throws BuildException {
@@ -94,6 +96,7 @@ public class GenerateChangeLogTask extends BaseLiquibaseTask {
 
     private DiffOutputControl getDiffOutputControl() {
         DiffOutputControl diffOutputControl = new DiffOutputControl(includeCatalog, includeSchema, includeTablespace, null);
+        diffOutputControl.setPreserveNullValues(preserveNullValues);
 
         if ((excludeObjects != null) && (includeObjects != null)) {
             throw new UnexpectedLiquibaseException("Cannot specify both excludeObjects and includeObjects");
@@ -109,30 +112,23 @@ public class GenerateChangeLogTask extends BaseLiquibaseTask {
     }
 
     public void addConfiguredJson(ChangeLogOutputFile changeLogOutputFile) {
-        changeLogOutputFile.setChangeLogSerializer(enhanceSerializer(new JsonChangeLogSerializer()));
+        changeLogOutputFile.setChangeLogSerializer(new JsonChangeLogSerializer());
         changeLogOutputFiles.add(changeLogOutputFile);
     }
 
     public void addConfiguredXml(ChangeLogOutputFile changeLogOutputFile) {
-        changeLogOutputFile.setChangeLogSerializer(enhanceSerializer(ChangeLogSerializerFactory.getInstance().getSerializer("xml")));
+        changeLogOutputFile.setChangeLogSerializer(ChangeLogSerializerFactory.getInstance().getSerializer("xml"));
         changeLogOutputFiles.add(changeLogOutputFile);
     }
 
     public void addConfiguredYaml(ChangeLogOutputFile changeLogOutputFile) {
-        changeLogOutputFile.setChangeLogSerializer(enhanceSerializer(ChangeLogSerializerFactory.getInstance().getSerializer("yaml")));
+        changeLogOutputFile.setChangeLogSerializer(ChangeLogSerializerFactory.getInstance().getSerializer("yaml"));
         changeLogOutputFiles.add(changeLogOutputFile);
     }
 
     public void addConfiguredTxt(ChangeLogOutputFile changeLogOutputFile) {
-        changeLogOutputFile.setChangeLogSerializer(enhanceSerializer(new StringChangeLogSerializer()));
+        changeLogOutputFile.setChangeLogSerializer(new StringChangeLogSerializer());
         changeLogOutputFiles.add(changeLogOutputFile);
-    }
-
-    private ChangeLogSerializer enhanceSerializer(ChangeLogSerializer serializer) {
-        DiffOutputControl diffOutputControl = getDiffOutputControl();
-        serializer.preserveNullValues(diffOutputControl.getPreserveNullValues());
-
-        return serializer;
     }
 
     public boolean getIncludeCatalog() {

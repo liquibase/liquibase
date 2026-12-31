@@ -124,16 +124,22 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                     change.setSchemaName(table.getSchema().getName());
                 }
                 change.setTableName(table.getName());
+                List<ColumnConfig> nullColumns = new ArrayList<>();
 
                 // loop over all columns for this row
                 for (int i = 0; i < columnNames.size(); i++) {
                     ColumnConfig column = new ColumnConfig();
-                    column.setName(columnNames.get(i));
+                    String columnName = columnNames.get(i);
+                    column.setName(columnName);
                     Object value = JdbcUtil.getResultSetValue(rs, i + 1);
 
                     if (value == null) {
-                        if (!outputControl.getPreserveNullValues()) {
-                            continue;
+                        if (!outputControl.isPreserveNullValues()) {
+                            Column col = table.getColumn(columnName);
+                            if (null != col && null == col.getDefaultValue()) {
+                                nullColumns.add(column);
+                                continue;
+                            }
                         }
                     } else if (value instanceof Number) {
                         column.setValueNumeric((Number) value);
@@ -151,6 +157,10 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                     }
 
                     change.addColumn(column);
+                }
+
+                if (change.allColumnsAreNull()) {
+                    change.setColumns(nullColumns);
                 }
 
                 // for each row, add a new change
