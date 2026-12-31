@@ -21,6 +21,12 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     private CompositeResourceAccessor additionalResourceAccessors;
     protected SortedSet<String> description;
 
+    /**
+     * Accessors for the classloader's URLs and for the roots that {@link #search(String, SearchOptions)} found, kept open
+     * because the resources it returns are read through them. {@link #close()} closes them.
+     */
+    private final Map<String, ResourceAccessor> rootResourceAccessors = new HashMap<>();
+
     public ClassLoaderResourceAccessor() {
         this(Thread.currentThread().getContextClassLoader());
     }
@@ -30,17 +36,18 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     }
 
     @Override
-    public List<String> describeLocations() {
+    public synchronized List<String> describeLocations() {
         init();
 
         return additionalResourceAccessors.describeLocations();
     }
 
     @Override
-    public void close() throws Exception {
-        if (additionalResourceAccessors != null) {
-            additionalResourceAccessors.close();
-        }
+    public synchronized void close() throws Exception {
+        new CompositeResourceAccessor(rootResourceAccessors.values()).close();
+        rootResourceAccessors.clear();
+        // Its accessors are all in rootResourceAccessors. Rebuilt by init() if this accessor is used again.
+        additionalResourceAccessors = null;
     }
 
     /**
@@ -64,8 +71,6 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
         if (classLoader instanceof URLClassLoader) {
             final URL[] urls = ((URLClassLoader) classLoader).getURLs();
             if (urls != null) {
-                PathHandlerFactory pathHandlerFactory = Scope.getCurrentScope().getSingleton(PathHandlerFactory.class);
-
                 for (URL url : urls) {
                     //
                     // Skip .pom files because they are not directories and they cause
@@ -76,7 +81,7 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
                     }
                     try {
                         if (url.getProtocol().equals("file")) {
-                            additionalResourceAccessors.addResourceAccessor(pathHandlerFactory.getResourceAccessor(url.toExternalForm()));
+                            additionalResourceAccessors.addResourceAccessor(getRootResourceAccessor(url.toExternalForm()));
                         }
                     } catch (FileNotFoundException e) {
                         //classloaders often have invalid paths specified on purpose. Just log them as fine level.
@@ -95,12 +100,10 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
     }
 
     @Override
-    public List<Resource> search(String path, SearchOptions searchOptions) throws IOException {
+    public synchronized List<Resource> search(String path, SearchOptions searchOptions) throws IOException {
         init();
 
         final LinkedHashSet<Resource> returnList = new LinkedHashSet<>();
-        PathHandlerFactory pathHandlerFactory = Scope.getCurrentScope().getSingleton(PathHandlerFactory.class);
-
         final Enumeration<URL> resources;
         try {
             resources = classLoader.getResources(path);
@@ -114,8 +117,8 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
             String urlExternalForm = url.toExternalForm();
             urlExternalForm = urlExternalForm.replaceFirst(Pattern.quote(path) + "/?$", "");
 
-            try (ResourceAccessor resourceAccessor = pathHandlerFactory.getResourceAccessor(urlExternalForm)) {
-                returnList.addAll(resourceAccessor.search(path, searchOptions));
+            try {
+                returnList.addAll(getRootResourceAccessor(urlExternalForm).search(path, searchOptions));
             } catch (Exception e) {
                 throw new IOException(e.getMessage(), e);
             }
@@ -125,6 +128,18 @@ public class ClassLoaderResourceAccessor extends AbstractResourceAccessor {
 
 
         return new ArrayList<>(returnList);
+    }
+
+    private ResourceAccessor getRootResourceAccessor(String rootUrl) throws IOException {
+        // A URLClassLoader lists a jar as file:/a.jar, but finds resources in it under jar:file:/a.jar!/. Both share one
+        // accessor, so that the jar is only indexed once.
+        final String key = rootUrl.replaceFirst("^jar:(file:[^!]*)!/$", "$1");
+        ResourceAccessor resourceAccessor = rootResourceAccessors.get(key);
+        if (resourceAccessor == null) {
+            resourceAccessor = Scope.getCurrentScope().getSingleton(PathHandlerFactory.class).getResourceAccessor(rootUrl);
+            rootResourceAccessors.put(key, resourceAccessor);
+        }
+        return resourceAccessor;
     }
 
     @Override
