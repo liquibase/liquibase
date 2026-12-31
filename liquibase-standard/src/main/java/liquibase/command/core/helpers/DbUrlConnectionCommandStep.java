@@ -129,7 +129,11 @@ public class DbUrlConnectionCommandStep extends AbstractDatabaseConnectionComman
             applyCommandBooleanArgument(commandScope, "outputDefaultSchema", database.get()::setOutputDefaultSchema);
             applyCommandBooleanArgument(commandScope, "outputDefaultCatalog", database.get()::setOutputDefaultCatalog);
         }
-        String urlForLogging = url == null ? database.get().getConnection().getURL() : url;
+        String urlForLogging = url;
+        if (urlForLogging == null) {
+            liquibase.database.DatabaseConnection connection = database.get().getConnection();
+            urlForLogging = connection == null ? null : connection.getURL();
+        }
         logMdc(urlForLogging, database.get());
         logLicenseUsage(urlForLogging, database.get(), true, false);
         return database.get();
