@@ -163,7 +163,7 @@ public class BlobType extends LiquibaseDataType {
         if (value == null) {
             return null;
         } else if (value instanceof String) {
-            return "'" + value + "'";
+            return "'" + database.escapeStringForDatabase(value.toString()) + "'";
         } else {
             return value.toString();
         }

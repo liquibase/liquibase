@@ -9,6 +9,7 @@ import liquibase.database.core.*;
 import liquibase.datatype.DataTypeFactory;
 import liquibase.datatype.DatabaseDataType;
 import liquibase.datatype.LiquibaseDataType;
+import liquibase.datatype.core.BlobType;
 import liquibase.datatype.core.DateTimeType;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
@@ -76,15 +77,17 @@ public class MissingTableChangeGenerator extends AbstractChangeGenerator impleme
 
             columnConfig.setDefaultValueComputed(function);
         } else {
-            String defaultValueString = null;
-            try {
-                defaultValueString = DataTypeFactory.getInstance().from(column.getType(), database).objectToSql(defaultValue, database);
-            } catch (NullPointerException e) {
-                throw e;
-            }
-            if (defaultValueString != null) {
-                defaultValueString = defaultValueString.replaceFirst("'",
-                        "").replaceAll("'$", "");
+            String defaultValueString;
+            if ((dataType instanceof BlobType) && (defaultValue instanceof String)) {
+                //objectToSql escapes string values for SQL, so a round trip through it would store
+                //the escaped form and replay would escape it again; the changelog stores the raw value
+                defaultValueString = (String) defaultValue;
+            } else {
+                defaultValueString = dataType.objectToSql(defaultValue, database);
+                if (defaultValueString != null) {
+                    defaultValueString = defaultValueString.replaceFirst("'",
+                            "").replaceAll("'$", "");
+                }
             }
 
             columnConfig.setDefaultValue(defaultValueString);
