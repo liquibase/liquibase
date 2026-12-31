@@ -21,6 +21,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Locale;
 
 import static java.lang.String.format;
 
@@ -220,7 +221,7 @@ public class ColumnExistsPrecondition extends AbstractPrecondition {
         String sql = "SELECT 1 FROM pg_attribute a WHERE EXISTS (SELECT 1 FROM pg_class JOIN pg_catalog.pg_namespace ns ON ns.oid = pg_class.relnamespace WHERE lower(ns.nspname) = ? AND lower(relname) = lower(?) AND pg_class.oid = a.attrelid) AND lower(a.attname) = lower(?);";
         try (PreparedStatement statement = ((JdbcConnection) database.getConnection())
                     .prepareStatement(sql)){
-            statement.setString(1, schemaName.toLowerCase());
+            statement.setString(1, schemaName.toLowerCase(Locale.US));
             statement.setString(2, tableName);
             statement.setString(3, columnName);
             try (ResultSet rs = statement.executeQuery()) {

@@ -7,6 +7,9 @@ public class FilenameGetter extends AbstractCommandLineValueGetter<String> {
 
     @Override
     public boolean validate(String input) {
+        if (input == null || input.trim().isEmpty()) {
+            throw new IllegalArgumentException("The supplied filename cannot be empty.");
+        }
         if (input.contains("\"")) {
             throw new IllegalArgumentException("The supplied filename contains double quotes, which is not permitted.");
         }

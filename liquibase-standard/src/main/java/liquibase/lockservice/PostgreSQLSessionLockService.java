@@ -144,8 +144,12 @@ public class PostgreSQLSessionLockService extends SessionLockService {
         String schemaScope = liquibaseCatalogName == null
                 ? liquibaseSchemaName
                 : liquibaseCatalogName + "." + liquibaseSchemaName;
+        String lockTableName = database.getDatabaseChangeLogLockTableName();
+        if (lockTableName == null) {
+            throw new LockException("Liquibase lock table name is not set for the current database connection");
+        }
         return new int[]{
-                database.getDatabaseChangeLogLockTableName().hashCode(),
+                lockTableName.hashCode(),
                 schemaScope.hashCode()
         };
     }
