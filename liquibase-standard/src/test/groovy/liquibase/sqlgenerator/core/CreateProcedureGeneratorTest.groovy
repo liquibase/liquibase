@@ -39,6 +39,9 @@ class CreateProcedureGeneratorTest extends Specification {
         "no delimiter -- some comments"                                                                                                                     | "/"       | "no delimiter -- some comments"
         "no delimiter\n -- some comments"                                                                                                                   | "/"       | "no delimiter\n -- some comments"
         "with delimiter;\n/ \n-- some comments"                                                                                                             | "/"       | "with delimiter;\n"
+        "\n\n        with delimiter;\n/ \n-- end"                                                                                                       | "/"       | "\n\n        with delimiter;\n"
+        "          CREATE PROCEDURE p(OUT x VARCHAR(10)) LANGUAGE SQL SET x = '--';"                                                                   | ""        | "          CREATE PROCEDURE p(OUT x VARCHAR(10)) LANGUAGE SQL SET x = '--';"
+        "CREATE PROCEDURE p(OUT x VARCHAR(10)) LANGUAGE SQL SET x = '--';"                                                                             | ""        | "CREATE PROCEDURE p(OUT x VARCHAR(10)) LANGUAGE SQL SET x = '--';"
         "with delimiter;\n/ \n/** some block comments **/ "                                                                                                 | "/"       | "with delimiter;\n"
         "with delimiter;\n/ \n/**\n some \nblock comments\n **/ "                                                                                           | "/"       | "with delimiter;\n"
         // no delimiter
