@@ -4,6 +4,7 @@ import liquibase.ExtensibleObject;
 import liquibase.GlobalConfiguration;
 import liquibase.Scope;
 import liquibase.changelog.ChangeSet;
+import liquibase.database.Database;
 import liquibase.parser.LiquibaseSqlParser;
 import liquibase.parser.SqlParserFactory;
 import org.apache.commons.lang3.ArrayUtils;
@@ -68,10 +69,24 @@ public class StringUtil {
      * @param changeSet     the changeset associated with the sql being parsed
      */
     public static String[] processMultiLineSQL(String multiLineSQL, boolean stripComments, boolean splitStatements, String endDelimiter, ChangeSet changeSet) {
+        return processMultiLineSQL(multiLineSQL, stripComments, splitStatements, endDelimiter, changeSet, null);
+    }
+
+    /**
+     * Removes any comments from multiple line SQL using {@link #stripComments(String, ChangeSet)}
+     * and then extracts each individual statement using {@link #splitSQL(String, String, ChangeSet)}.
+     *
+     * @param multiLineSQL  A String containing all the SQL statements
+     * @param stripComments If true then comments will be stripped, if false then they will be left in the code
+     * @param changeSet     the changeset associated with the sql being parsed
+     * @param database      the database the sql will run against, if known, so that database-specific
+     *                      quoting rules are applied while splitting statements
+     */
+    public static String[] processMultiLineSQL(String multiLineSQL, boolean stripComments, boolean splitStatements, String endDelimiter, ChangeSet changeSet, Database database) {
 
         SqlParserFactory sqlParserFactory = Scope.getCurrentScope().getSingleton(SqlParserFactory.class);
         LiquibaseSqlParser sqlParser = sqlParserFactory.getSqlParser();
-        StringClauses parsed = sqlParser.parse(multiLineSQL, true, !stripComments, changeSet);
+        StringClauses parsed = sqlParser.parse(multiLineSQL, true, !stripComments, changeSet, database);
 
         List<String> returnArray = new ArrayList<>();
 
