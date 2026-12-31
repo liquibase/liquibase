@@ -54,20 +54,35 @@ public class PathResource extends AbstractResource {
         return new PathResource(resolveSiblingPath(other), path.resolveSibling(other));
     }
 
+    /**
+     * Resources inside a zip/jar archive cannot be written back: the zip file
+     * system only persists changes when it is closed, and
+     * {@link ZipResourceAccessor#close()} deliberately does not close it
+     * because the file system is shared and reused. Writes would therefore
+     * appear to succeed while never reaching the archive.
+     */
+    private boolean isInZipArchive() {
+        return "jar".equals(path.getFileSystem().provider().getScheme());
+    }
+
     @Override
     public boolean isWritable() {
-        return !Files.isDirectory(this.path) && Files.isWritable(path);
+        return !isInZipArchive() && !Files.isDirectory(this.path) && Files.isWritable(path);
     }
 
     @Override
     public OutputStream openOutputStream(OpenOptions openOptions) throws IOException {
+        if (isInZipArchive()) {
+            throw new IOException("Cannot write to " + this.getUri() + ": resources in zip/jar files are read-only");
+        }
         if (!exists()) {
             if (openOptions.isCreateIfNeeded()) {
                 Path parent = path.getParent();
-                if (parent != null && !parent.toFile().exists()) {
-                    boolean mkdirs = parent.toFile().mkdirs();
-                    if (!mkdirs) {
-                        Scope.getCurrentScope().getLog(getClass()).warning("Failed to create parent directories for file " + path);
+                if (parent != null && !Files.exists(parent)) {
+                    try {
+                        Files.createDirectories(parent);
+                    } catch (IOException e) {
+                        Scope.getCurrentScope().getLog(getClass()).warning("Failed to create parent directories for file " + path, e);
                     }
                 }
             } else {
