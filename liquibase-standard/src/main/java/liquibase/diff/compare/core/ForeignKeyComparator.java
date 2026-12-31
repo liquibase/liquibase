@@ -12,6 +12,7 @@ import liquibase.structure.core.ForeignKey;
 import liquibase.structure.core.Table;
 import liquibase.util.StringUtil;
 
+import java.util.Locale;
 import java.util.Set;
 
 public class ForeignKeyComparator implements DatabaseObjectComparator {
@@ -31,9 +32,9 @@ public class ForeignKeyComparator implements DatabaseObjectComparator {
             return DatabaseObjectComparatorFactory.getInstance().hash(fk.getForeignKeyTable(), chain.getSchemaComparisons(), accordingTo);
         } else {
             if ((fk.getForeignKeyTable() == null) || (fk.getForeignKeyTable().getName() == null)) {
-                return new String[]{fk.getName().toLowerCase()};
+                return new String[]{fk.getName().toLowerCase(Locale.US)};
             } else {
-                return new String[]{fk.getName().toLowerCase(), fk.getForeignKeyTable().getName().toLowerCase()};
+                return new String[]{fk.getName().toLowerCase(Locale.US), fk.getForeignKeyTable().getName().toLowerCase(Locale.US)};
             }
         }
     }

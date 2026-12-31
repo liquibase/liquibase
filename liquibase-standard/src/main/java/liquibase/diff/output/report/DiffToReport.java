@@ -109,7 +109,8 @@ public class DiffToReport {
     }
 
     protected boolean getIncludeSchema() {
-        return diffResult.getCompareControl().getSchemaComparisons().length > 1;
+        CompareControl.SchemaComparison[] schemaComparisons = diffResult.getCompareControl().getSchemaComparisons();
+        return schemaComparisons != null && schemaComparisons.length > 1;
     }
 
     protected void printChangedComparison(String title, Map<? extends DatabaseObject, ObjectDifferences> objects, PrintStream out) {

@@ -12,6 +12,7 @@ import liquibase.structure.core.PrimaryKey;
 import liquibase.util.StringUtil;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class PrimaryKeyComparator implements DatabaseObjectComparator {
@@ -31,9 +32,9 @@ public class PrimaryKeyComparator implements DatabaseObjectComparator {
             return DatabaseObjectComparatorFactory.getInstance().hash(pk.getTable(),chain.getSchemaComparisons(), accordingTo);
         } else {
             if ((pk.getTable() == null) || (pk.getTable().getName() == null)) {
-                return new String[] {pk.getName().toLowerCase() };
+                return new String[] {pk.getName().toLowerCase(Locale.US) };
             } else {
-                return new String[] {pk.getName().toLowerCase(), pk.getTable().getName().toLowerCase()};
+                return new String[] {pk.getName().toLowerCase(Locale.US), pk.getTable().getName().toLowerCase(Locale.US)};
             }
         }
     }
