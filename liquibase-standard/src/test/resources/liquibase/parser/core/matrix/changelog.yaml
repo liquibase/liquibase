@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: "1"
+      author: parser
+      context: test
+      labels: v1
+      changes:
+        - createTable:
+            tableName: PARSER
+            columns:
+              - column:
+                  name: id
+                  type: int
