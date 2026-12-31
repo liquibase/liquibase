@@ -8,6 +8,7 @@ import liquibase.database.Database;
 import liquibase.diff.Difference;
 import liquibase.diff.ObjectDifferences;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.diff.output.DiffOutputControl;
 import liquibase.diff.output.changelog.AbstractChangeGenerator;
 import liquibase.diff.output.changelog.ChangeGeneratorChain;
@@ -68,8 +69,8 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             Table comparisonTable = ((comparisonIndex != null) && (comparisonIndex.getRelation() instanceof Table)) ? (Table) comparisonIndex.getRelation() : null;
 
             PrimaryKey referencePrimaryKey = referenceTable.getPrimaryKey();
-            if ((referencePrimaryKey != null) && DatabaseObjectComparatorFactory.getInstance()
-                .isSameObject(referencePrimaryKey.getBackingIndex(), changedObject, differences.getSchemaComparisons(), comparisonDatabase)) {
+            if ((referencePrimaryKey != null)
+                && isBackingIndex(referencePrimaryKey.getBackingIndex(), index, differences, comparisonDatabase, referencePrimaryKey)) {
                 PrimaryKey comparisonPrimaryKey = (comparisonTable != null) ? comparisonTable.getPrimaryKey() : null;
                 return ChangeGeneratorFactory.getInstance().fixChanged(referencePrimaryKey, asConstraintDifferences(differences, referencePrimaryKey, comparisonPrimaryKey), control, referenceDatabase, comparisonDatabase);
             }
@@ -77,8 +78,7 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             List<UniqueConstraint> uniqueConstraints = referenceTable.getUniqueConstraints();
             if (uniqueConstraints != null) {
                 for (UniqueConstraint constraint : uniqueConstraints) {
-                    if ((constraint.getBackingIndex() != null) && DatabaseObjectComparatorFactory.getInstance()
-                        .isSameObject(constraint.getBackingIndex(), changedObject, differences.getSchemaComparisons(), comparisonDatabase)) {
+                    if (isBackingIndex(constraint.getBackingIndex(), index, differences, comparisonDatabase, constraint)) {
                         UniqueConstraint comparisonUniqueConstraint = findComparisonUniqueConstraint(comparisonTable, comparisonIndex, differences, comparisonDatabase);
                         return ChangeGeneratorFactory.getInstance().fixChanged(constraint, asConstraintDifferences(differences, constraint, comparisonUniqueConstraint), control, referenceDatabase, comparisonDatabase);
                     }
@@ -126,9 +126,13 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
 
             StringUtil.StringUtilFormatter<Column> formatter = obj -> obj.toString(false);
 
-            control.setAlreadyHandledChanged(new Index().setRelation(index.getRelation()).setColumns(referenceColumns));
-            if (!StringUtil.join(referenceColumns, ",", formatter).equalsIgnoreCase(StringUtil.join(comparedColumns, ",", formatter))) {
-                control.setAlreadyHandledChanged(new Index().setRelation(index.getRelation()).setColumns(comparedColumns));
+            // The emitted drop/create changes address this index only. Scope the acknowledgment
+            // to the changed object instead of an unnamed column-based marker, which would
+            // suppress another independently named index covering the same columns. An unnamed
+            // index has no name to scope by, so leave its changes unacknowledged rather than
+            // falling back to the legacy unnamed-marker matching.
+            if (index.getName() != null) {
+                control.setAlreadyHandledChanged(index);
             }
 
             if ((index.isUnique() != null) && index.isUnique()) {
@@ -164,6 +168,96 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
         return new CreateIndexChange();
     }
 
+    // Structural index equality is intentionally name-blind (IndexComparator), so a changed user
+    // index covering the same columns as a constraint's backing index would otherwise be mistaken
+    // for that backing index and delegate to the constraint generator, leaving the user index
+    // unchanged. Delegate only for the constraint's actual backing index: named backing indexes
+    // must name-match the changed index, and unnamed backing examples (created during snapshot
+    // for PK/UCs without a stored backing index reference) are resolved against the stored
+    // indexes on the same table before comparing names. A blanket rejection of unnamed examples
+    // would stop delegation for true backing indexes, whose example is unnamed but whose stored
+    // index is named.
+    private boolean isBackingIndex(Index backingIndex, Index index, ObjectDifferences differences, Database comparisonDatabase, DatabaseObject constraint) {
+        if ((backingIndex == null) || (index == null)) {
+            return false;
+        }
+        if (backingIndex == index) {
+            return true;
+        }
+        if (!DatabaseObjectComparatorFactory.getInstance().isSameObject(backingIndex, index, differences.getSchemaComparisons(), comparisonDatabase)) {
+            return false;
+        }
+        if ((backingIndex.getName() != null) && (index.getName() != null)) {
+            return DefaultDatabaseObjectComparator.nameMatches(backingIndex, index, comparisonDatabase);
+        }
+        if ((backingIndex.getName() == null) && (index.getName() != null)) {
+            List<Index> candidates = storedIndexCandidates(backingIndex, index, differences, comparisonDatabase);
+            if (!candidates.isEmpty()) {
+                Index resolved = resolveStoredBackingIndex(candidates, backingIndex, constraint, comparisonDatabase);
+                return (resolved != null) && ((resolved == index) || DefaultDatabaseObjectComparator.nameMatches(resolved, index, comparisonDatabase));
+            }
+            if ((backingIndex.isUnique() != null) && (index.isUnique() != null)
+                    && !backingIndex.isUnique().equals(index.isUnique())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<Index> storedIndexCandidates(Index backingIndex, Index index, ObjectDifferences differences, Database comparisonDatabase) {
+        List<Index> candidates = new ArrayList<>();
+        if (!(index.getRelation() instanceof Table)) {
+            return candidates;
+        }
+        for (Index candidate : ((Table) index.getRelation()).getIndexes()) {
+            if ((candidate == null) || (candidate == backingIndex)) {
+                continue;
+            }
+            if (DatabaseObjectComparatorFactory.getInstance().isSameObject(candidate, backingIndex, differences.getSchemaComparisons(), comparisonDatabase)) {
+                candidates.add(candidate);
+            }
+        }
+        return candidates;
+    }
+
+    private Index resolveStoredBackingIndex(List<Index> candidates, Index backingIndex, DatabaseObject constraint, Database comparisonDatabase) {
+        List<Index> marked = new ArrayList<>();
+        List<Index> unique = new ArrayList<>();
+        for (Index candidate : candidates) {
+            if (candidate.isAssociatedWith(Index.MARK_PRIMARY_KEY) || candidate.isAssociatedWith(Index.MARK_UNIQUE_CONSTRAINT)) {
+                marked.add(candidate);
+            }
+            if (Boolean.TRUE.equals(candidate.isUnique())) {
+                unique.add(candidate);
+            }
+        }
+        List<Index> remaining = candidates;
+        if (marked.size() == 1) {
+            return marked.get(0);
+        }
+        if (!marked.isEmpty()) {
+            remaining = marked;
+        }
+        if (Boolean.TRUE.equals(backingIndex.isUnique()) || ((backingIndex.isUnique() == null) && !unique.isEmpty())) {
+            if (unique.isEmpty()) {
+                return null;
+            }
+            remaining = unique;
+        }
+        if ((constraint != null) && (constraint.getName() != null)) {
+            for (Index candidate : remaining) {
+                if (DefaultDatabaseObjectComparator.nameMatches(candidate, constraint, comparisonDatabase)) {
+                    return candidate;
+                }
+            }
+        }
+        // Multiple indistinguishable candidates (for example two unique indexes over the same
+        // columns, neither marked nor named after the constraint) cannot be resolved safely:
+        // return null so the caller falls back to index drop/create instead of guessing which
+        // index owns the constraint and potentially delegating a user index by mistake.
+        return (remaining.size() == 1) ? remaining.get(0) : null;
+    }
+
     // Rebuilds the index differences for the backing PK/UC: the comparison object becomes the matching target
     // constraint (so the drop uses the target name, #7500), while the index field differences are carried over so the
     // constraint generator's hasDifferences()/getDifference() behavior is unchanged (#7846).
@@ -186,8 +280,7 @@ public class ChangedIndexChangeGenerator extends AbstractChangeGenerator impleme
             return null;
         }
         for (UniqueConstraint comparisonConstraint : comparisonConstraints) {
-            if ((comparisonConstraint.getBackingIndex() != null) && DatabaseObjectComparatorFactory.getInstance()
-                .isSameObject(comparisonConstraint.getBackingIndex(), comparisonIndex, differences.getSchemaComparisons(), comparisonDatabase)) {
+            if (isBackingIndex(comparisonConstraint.getBackingIndex(), comparisonIndex, differences, comparisonDatabase, comparisonConstraint)) {
                 return comparisonConstraint;
             }
         }

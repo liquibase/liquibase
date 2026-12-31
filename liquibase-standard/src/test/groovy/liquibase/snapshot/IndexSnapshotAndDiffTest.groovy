@@ -1,0 +1,1403 @@
+package liquibase.snapshot
+
+import liquibase.CatalogAndSchema
+import liquibase.change.Change
+import liquibase.change.core.AddPrimaryKeyChange
+import liquibase.change.core.AddUniqueConstraintChange
+import liquibase.change.core.CreateIndexChange
+import liquibase.change.core.DropIndexChange
+import liquibase.change.core.DropUniqueConstraintChange
+import liquibase.database.Database
+import liquibase.database.DatabaseFactory
+import liquibase.database.core.H2Database
+import liquibase.database.core.MSSQLDatabase
+import liquibase.database.core.MySQLDatabase
+import liquibase.database.core.OracleDatabase
+import liquibase.database.jvm.JdbcConnection
+import liquibase.diff.DiffResult
+import liquibase.diff.compare.CompareControl
+import liquibase.diff.compare.DatabaseObjectComparatorFactory
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator
+import liquibase.diff.core.StandardDiffGenerator
+import liquibase.diff.output.DiffOutputControl
+import liquibase.diff.output.changelog.DiffToChangeLog
+import liquibase.diff.output.changelog.core.MissingUniqueConstraintChangeGenerator
+import liquibase.exception.DatabaseException
+import liquibase.structure.DatabaseObject
+import liquibase.structure.core.Column
+import liquibase.structure.core.Index
+import liquibase.structure.core.PrimaryKey
+import liquibase.structure.core.Table
+import liquibase.structure.core.UniqueConstraint
+import spock.lang.Specification
+
+import java.sql.Connection
+import java.sql.DriverManager
+import java.util.UUID
+
+/**
+ * Behavioral coverage for snapshotting and diffing indexes that share columns.
+ */
+class IndexSnapshotAndDiffTest extends Specification {
+
+    private final List<Connection> connections = []
+
+    def cleanup() {
+        connections.each { connection ->
+            try {
+                connection.close()
+            } catch (Exception ignored) {
+            }
+        }
+        connections.clear()
+    }
+
+    def "snapshot keeps separately named indexes that cover the same column"() {
+        given:
+        def database = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+
+        when:
+        def snapshot = snapshotH2(database)
+
+        then:
+        indexNames(snapshot) == ["IDXNAME1", "IDXNAME2"] as Set
+    }
+
+    def "snapshot keeps separately named composite indexes that cover the same columns"() {
+        given:
+        def database = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxComposite2 ON person(firstname, lastname)",
+                "CREATE INDEX idxComposite1 ON person(firstname, lastname)")
+
+        when:
+        def snapshot = snapshotH2(database)
+
+        then:
+        indexNames(snapshot) == ["IDXCOMPOSITE1", "IDXCOMPOSITE2"] as Set
+        snapshot.get(Index).every { index ->
+            index.columns*.name.collect { it.toUpperCase() } == ["FIRSTNAME", "LASTNAME"]
+        }
+    }
+
+    def "snapshot keeps a unique and a non-unique index that cover the same column"() {
+        given:
+        def database = h2(
+                "CREATE TABLE person (firstname VARCHAR(50))",
+                "CREATE UNIQUE INDEX idxUnique ON person(firstname)",
+                "CREATE INDEX idxPlain ON person(firstname)")
+
+        when:
+        def snapshot = snapshotH2(database)
+
+        then:
+        indexNames(snapshot) == ["IDXUNIQUE", "IDXPLAIN"] as Set
+        snapshot.get(Index).find { it.name.equalsIgnoreCase("idxUnique") }.isUnique()
+        !snapshot.get(Index).find { it.name.equalsIgnoreCase("idxPlain") }.isUnique()
+    }
+
+    def "snapshot deduplicates an index and preserves an unnamed backing index reference"() {
+        given:
+        def database = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), CONSTRAINT uq_person_firstname UNIQUE (firstname))")
+
+        when:
+        def snapshot = snapshotH2(database, UniqueConstraint)
+
+        then:
+        def indexes = snapshot.get(Index)
+        indexes.size() == 1
+        def constraint = snapshot.get(UniqueConstraint).iterator().next()
+        def backingIndex = constraint.getBackingIndex()
+        backingIndex != null
+        indexes.iterator().next().is(backingIndex)
+    }
+
+    def "snapshot keeps named indexes discovered in reverse order"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = new Table("cat", "sch", "person")
+        def first = index("idxName1", table, "firstname")
+        def second = index("idxName2", table, "firstname")
+        def snapshot = new StandaloneIndexSnapshot(database, [second, first])
+
+        when:
+        snapshot.includeIndex(first)
+        snapshot.includeIndex(second)
+
+        then:
+        indexNames(snapshot) == ["idxName1", "idxName2"] as Set
+    }
+
+    def "snapshot keeps a named index alongside a same-column unique constraint backing index"() {
+        given:
+        def database = h2(
+                "CREATE TABLE person (firstname VARCHAR(50))",
+                "ALTER TABLE person ADD CONSTRAINT uq_person_firstname UNIQUE (firstname)",
+                "CREATE INDEX idxName1 ON person(firstname)")
+
+        when:
+        def snapshot = snapshotH2(database, UniqueConstraint)
+
+        then:
+        def indexes = snapshot.get(Index)
+        indexes.size() == 2
+        def constraint = snapshot.get(UniqueConstraint).iterator().next()
+        def backingIndex = constraint.getBackingIndex()
+        backingIndex != null
+        indexes.any { it.is(backingIndex) }
+        indexes.collect { it.name.toUpperCase() } as Set == ["IDXNAME1", backingIndex.name.toUpperCase()] as Set
+    }
+
+    def "snapshot keep both case-sensitive index names as separate indexes"() {
+        given:
+        def database = new MySQLDatabase()
+        database.setCaseSensitive(true)
+        def table = new Table("cat", "sch", "person")
+        def first = index("idx", table, "firstname")
+        def second = index("IDX", table, "firstname")
+        def snapshot = new StandaloneIndexSnapshot(database, [first, second])
+
+        when:
+        snapshot.includeIndex(first)
+        snapshot.includeIndex(second)
+
+        then:
+        snapshot.get(Index).size() == 2
+        indexNames(snapshot) == ["idx", "IDX"] as Set
+    }
+
+    def "snapshot treats differently cased index names as one index when identifiers are case-insensitive"() {
+        given:
+        def database = new MySQLDatabase()
+        database.setCaseSensitive(false)
+        def table = new Table("cat", "sch", "person")
+        def first = index("idx", table, "firstname")
+        def second = index("IDX", table, "firstname")
+        def snapshot = new StandaloneIndexSnapshot(database, [first, second])
+
+        when:
+        def includedFirst = snapshot.includeIndex(first)
+        def includedSecond = snapshot.includeIndex(second)
+
+        then:
+        includedSecond.is(includedFirst)
+        snapshot.get(Index).size() == 1
+    }
+
+    def "failed lookup of a differently named index does not hide a same-column index"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = new Table("cat", "sch", "person")
+        def first = index("idxName1", table, "firstname")
+        def missing = index("idxMissing", table, "firstname")
+        def snapshot = new StandaloneIndexSnapshot(database, [first])
+
+        when:
+        def absent = snapshot.includeIndex(missing)
+        def found = snapshot.includeIndex(first)
+
+        then:
+        absent == null
+        found.is(first)
+        indexNames(snapshot) == ["idxName1"] as Set
+    }
+
+    def "unnamed index examples keep matching a named index by columns"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = new Table("cat", "sch", "person")
+        def named = index("idxName1", table, "firstname")
+        def unnamed = new Index().setRelation(table).addColumn(new Column("firstname"))
+        def snapshot = new StandaloneIndexSnapshot(database, [named])
+
+        when:
+        def includedNamed = snapshot.includeIndex(named)
+        def includedUnnamed = snapshot.includeIndex(unnamed)
+
+        then:
+        includedUnnamed.is(includedNamed)
+        snapshot.get(Index).size() == 1
+    }
+
+    def "diff reports a missing index when the reference has two indexes and the comparison has one"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table(), "firstname"),
+                index("idxName2", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName1", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["idxName2"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff reports an unexpected index when the reference has one index and the comparison has two"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName1", table(), "firstname"),
+                index("idxName2", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }*.name == ["idxName2"]
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff considers identical sets of indexes equal when discovery order differs"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table(), "firstname"),
+                index("idxName2", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName2", table(), "firstname"),
+                index("idxName1", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        referenceSnapshot.get(Index).size() == 2
+        comparisonSnapshot.get(Index).size() == 2
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff matches differently named indexes with equivalent columns"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxReference", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxComparison", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff prioritizes exact index names over column based matching"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName2", table(), "firstname"),
+                index("idxName1", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }*.name == ["idxName2"]
+    }
+
+    def "diff reports both differences when exact names pair indexes with different uniqueness"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxUnique", table(), "firstname").setUnique(true),
+                index("idxPlain", table(), "firstname").setUnique(false)])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxUnique", table(), "firstname").setUnique(false),
+                index("idxPlain", table(), "firstname").setUnique(true)])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name as Set == ["idxUnique", "idxPlain"] as Set
+    }
+
+    def "diff keeps composite indexes with the same names and columns equal"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxComposite", table(), "firstname", "lastname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxComposite", table(), "firstname", "lastname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff treats differently cased index names as one index when identifiers are case-insensitive"() {
+        given:
+        def reference = new MySQLDatabase()
+        reference.setCaseSensitive(false)
+        def comparison = new MySQLDatabase()
+        comparison.setCaseSensitive(false)
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("IDXNAME1", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff treats differently cased index names as separate indexes when identifiers are case-sensitive"() {
+        given:
+        def reference = new MySQLDatabase()
+        reference.setCaseSensitive(true)
+        def comparison = new MySQLDatabase()
+        comparison.setCaseSensitive(true)
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idx", table(), "firstname"),
+                index("IDX", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["IDX"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff reports an unexpected differently cased index when identifiers are case-sensitive"() {
+        given:
+        def reference = new MySQLDatabase()
+        reference.setCaseSensitive(true)
+        def comparison = new MySQLDatabase()
+        comparison.setCaseSensitive(true)
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idx", table(), "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", table(), "firstname"),
+                index("IDX", table(), "firstname")])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }*.name == ["IDX"]
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff pairs clustered and non-clustered copies of one index instead of treating them as duplicates"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table(), "firstname").setClustered(true)])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName1", table(), "firstname").setClustered(false)])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["idxName1"]
+    }
+
+    def "end-to-end snapshot and diff detect a missing index in a second database"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)")
+        def referenceSnapshot = snapshotH2(reference)
+        def comparisonSnapshot = snapshotH2(comparison)
+
+        when:
+        def result = diffWithSnapshots(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name.collect { it.toUpperCase() } == ["IDXNAME2"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "end-to-end snapshot and diff detect an unexpected index in a second database"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def referenceSnapshot = snapshotH2(reference)
+        def comparisonSnapshot = snapshotH2(comparison)
+
+        when:
+        def result = diffWithSnapshots(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }*.name.collect { it.toUpperCase() } == ["IDXNAME2"]
+        result.changedObjects.isEmpty()
+    }
+
+    def "changelog creates a missing separately named same-column index"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)")
+        def referenceSnapshot = snapshotH2(reference)
+        def comparisonSnapshot = snapshotH2(comparison)
+
+        when:
+        def changes = generateChanges(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        changes.findAll { it instanceof CreateIndexChange }*.indexName*.toUpperCase() == ["IDXNAME2"]
+        changes.findAll { it instanceof DropIndexChange }.isEmpty()
+    }
+
+    def "changelog drops an unexpected separately named same-column index"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def referenceSnapshot = snapshotH2(reference)
+        def comparisonSnapshot = snapshotH2(comparison)
+
+        when:
+        def changes = generateChanges(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        changes.findAll { it instanceof DropIndexChange }*.indexName*.toUpperCase() == ["IDXNAME2"]
+        changes.findAll { it instanceof CreateIndexChange }.isEmpty()
+    }
+
+    def "changelog applies changes for every independently named same-column index"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(lastname)",
+                "CREATE INDEX idxName2 ON person(lastname)")
+        def referenceSnapshot = snapshotH2(reference)
+        def comparisonSnapshot = snapshotH2(comparison)
+
+        when:
+        def changes = generateChanges(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        changes.findAll { it instanceof CreateIndexChange }*.indexName*.toUpperCase() as Set ==
+                ["IDXNAME1", "IDXNAME2"] as Set
+        changes.findAll { it instanceof DropIndexChange }*.indexName*.toUpperCase() as Set ==
+                ["IDXNAME1", "IDXNAME2"] as Set
+    }
+
+    def "changelog creates a separately named same-column index when a missing unique constraint is added"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50), CONSTRAINT uq_person_firstname UNIQUE (firstname))",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))")
+        def referenceSnapshot = snapshotH2(reference, UniqueConstraint)
+        def comparisonSnapshot = snapshotH2(comparison, UniqueConstraint)
+
+        when:
+        def changes = generateChanges(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        changes.findAll { it instanceof AddUniqueConstraintChange }*.constraintName*.toUpperCase() ==
+                ["UQ_PERSON_FIRSTNAME"]
+        changes.findAll { it instanceof CreateIndexChange }*.indexName*.toUpperCase() ==
+                ["IDXNAME2"]
+    }
+
+    def "changelog drops a separately named same-column index when an unexpected unique constraint is dropped"() {
+        given:
+        def reference = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50))")
+        def comparison = h2(
+                "CREATE TABLE person (firstname VARCHAR(50), lastname VARCHAR(50), CONSTRAINT uq_person_firstname UNIQUE (firstname))",
+                "CREATE INDEX idxName2 ON person(firstname)")
+        def referenceSnapshot = snapshotH2(reference, UniqueConstraint)
+        def comparisonSnapshot = snapshotH2(comparison, UniqueConstraint)
+
+        when:
+        def changes = generateChanges(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        changes.findAll { it instanceof DropUniqueConstraintChange }*.constraintName*.toUpperCase() ==
+                ["UQ_PERSON_FIRSTNAME"]
+        changes.findAll { it instanceof DropIndexChange }*.indexName*.toUpperCase() ==
+                ["IDXNAME2"]
+    }
+
+    def "generate changelog creates the user index and not the primary key backing index on H2"() {
+        given:
+        def handle = h2(
+                "CREATE TABLE person (id INT NOT NULL, name VARCHAR(50), CONSTRAINT pk_person PRIMARY KEY (id))",
+                "CREATE INDEX idx_person_id ON person(id)")
+        def reference = snapshotH2(handle, PrimaryKey)
+        def comparison = new EmptyDatabaseSnapshot(handle.database,
+                new SnapshotControl(handle.database, false, Table, Column, Index, PrimaryKey))
+        def table = reference.get(Table).iterator().next()
+        def schemaComparison = new CompareControl.SchemaComparison(
+                table.getSchema().toCatalogAndSchema(), table.getSchema().toCatalogAndSchema())
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Table, Column, Index, PrimaryKey] as Set)
+        def result = new StandardDiffGenerator().compare(reference, comparison, compareControl)
+        def primaryKeyBackingIndex = reference.get(PrimaryKey).iterator().next().getBackingIndex()
+
+        when:
+        def changes = new DiffToChangeLog(result, new DiffOutputControl())
+                .generateChangeSets().collectMany { it.changes }
+
+        then:
+        primaryKeyBackingIndex.name.startsWith("PRIMARY_KEY_")
+        changes.findAll { it instanceof CreateIndexChange }*.indexName*.toUpperCase() == ["IDX_PERSON_ID"]
+        changes.findAll { it instanceof AddPrimaryKeyChange }.isEmpty()
+    }
+
+    def "snapshot lookup requires a name match for a named index"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def existing = index("idxName1", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+        def unnamed = new Index().setRelation(table)
+        unnamed.addColumn(new Column("firstname"))
+
+        expect:
+        snapshot.get(index("idxName1", table, "firstname")).is(existing)
+        snapshot.get(index("idxName2", table, "firstname")) == null
+        snapshot.get(unnamed).is(existing)
+    }
+
+    def "cloning a snapshot by named index requires a name match"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def existing = index("idxName1", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        when:
+        def missingClone = snapshot.clone([index("idxName2", table, "firstname")] as DatabaseObject[])
+        def existingClone = snapshot.clone([index("idxName1", table, "firstname")] as DatabaseObject[])
+
+        then:
+        missingClone.get(Index).isEmpty()
+        existingClone.get(Index)*.name == ["idxName1"]
+    }
+
+    def "SnapshotGeneratorFactory has requires a name match for a named index"() {
+        given:
+        def handle = h2(
+                "CREATE TABLE person (firstname VARCHAR(50))",
+                "CREATE INDEX idxName1 ON person(firstname)")
+        def table = new Table(handle.connection.catalog, "PUBLIC", "PERSON")
+        def column = new Column("FIRSTNAME")
+
+        when:
+        def hasExisting = SnapshotGeneratorFactory.instance.has(
+                new Index("IDXNAME1").setRelation(table).addColumn(column), handle.database)
+        def hasOther = SnapshotGeneratorFactory.instance.has(
+                new Index("IDXNAME2").setRelation(table).addColumn(column), handle.database)
+
+        then:
+        hasExisting
+        !hasOther
+    }
+
+    def "missing unique constraint creates a named backing index absent from the target despite a same-column index"() {
+        given:
+        def table = table()
+        def backingIndex = index("uq_person_firstname", table, "firstname")
+        def uniqueConstraint = new UniqueConstraint(
+                "uq_person_firstname", "cat", "sch", "person", new Column("firstname"))
+                .setBackingIndex(backingIndex)
+        def referenceDatabase = new H2Database()
+        def comparisonDatabase = new OracleDatabase()
+        def referenceSnapshot = snapshotWith(referenceDatabase, [])
+        def comparisonSnapshot = snapshotWith(comparisonDatabase, [index("idxOther", table, "firstname")])
+        def diffResult = new DiffResult(referenceSnapshot, comparisonSnapshot, new CompareControl())
+        comparisonDatabase.set("diffResult", diffResult)
+        def control = new DiffOutputControl()
+
+        when:
+        def changes = new MissingUniqueConstraintChangeGenerator().fixMissing(
+                uniqueConstraint, control, referenceDatabase, comparisonDatabase, null)
+
+        then:
+        changes.findAll { it instanceof CreateIndexChange }*.indexName == ["uq_person_firstname"]
+        changes.findAll { it instanceof AddUniqueConstraintChange }*.forIndexName == ["uq_person_firstname"]
+    }
+
+    def "diff matches fallback indexes deterministically regardless of snapshot iteration order"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceIndex = index("idxReference", table(), "firstname")
+        def comparisonIndexA = index("idxCompA", table(), "firstname")
+        def comparisonIndexB = index("idxCompB", table(), "firstname")
+        def referenceSnapshot = snapshotWithOrder(reference, [referenceIndex], [referenceIndex])
+        def forwardComparison = snapshotWithOrder(
+                comparison, [comparisonIndexA, comparisonIndexB], [comparisonIndexA, comparisonIndexB])
+        def reverseComparison = snapshotWithOrder(
+                comparison, [comparisonIndexA, comparisonIndexB], [comparisonIndexB, comparisonIndexA])
+
+        when:
+        def forwardResult = diff(referenceSnapshot, forwardComparison)
+        def reverseResult = diff(referenceSnapshot, reverseComparison)
+
+        then:
+        forwardResult.unexpectedObjects.findAll { it instanceof Index }*.name == ["idxCompB"]
+        reverseResult.unexpectedObjects.findAll { it instanceof Index }*.name == ["idxCompB"]
+    }
+
+    def "diff matches indexes across mapped schemas using schema comparisons"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def referenceTable = new Table("cat", "ref_schema", "person")
+        def comparisonTable = new Table("cat", "cmp_schema", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", referenceTable, "firstname"),
+                index("idxName2", referenceTable, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName1", comparisonTable, "firstname")])
+        def schemaComparison = new CompareControl.SchemaComparison(
+                new CatalogAndSchema("cat", "ref_schema"),
+                new CatalogAndSchema("cat", "cmp_schema"))
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["idxName2"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff matches indexes without schema names"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def table = new Table(null, null, "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxName1", table, "firstname"),
+                index("idxName2", table, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxName1", table, "firstname")])
+        def schemaComparison = new CompareControl.SchemaComparison(
+                new CatalogAndSchema(null, null),
+                new CatalogAndSchema(null, null))
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["idxName2"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "changelog distinguishes named same-column indexes in already handled tracking while keeping unnamed markers compatible"() {
+        given:
+        def table = table()
+        def database = new MySQLDatabase()
+        def named1 = index("idxName1", table, "firstname")
+        def named2 = index("idxName2", table, "firstname")
+        def unnamed = new Index().setRelation(table).addColumn(new Column("firstname"))
+        def namedControl = new DiffOutputControl()
+        namedControl.setAlreadyHandledMissing(named1)
+        namedControl.setAlreadyHandledUnexpected(named1)
+        namedControl.setAlreadyHandledChanged(named1)
+        def unnamedControl = new DiffOutputControl()
+        unnamedControl.setAlreadyHandledMissing(unnamed)
+        unnamedControl.setAlreadyHandledUnexpected(unnamed)
+        unnamedControl.setAlreadyHandledChanged(unnamed)
+
+        expect:
+        namedControl.alreadyHandledMissing(named1, database)
+        namedControl.alreadyHandledUnexpected(named1, database)
+        namedControl.alreadyHandledChanged(named1, database)
+        !namedControl.alreadyHandledMissing(named2, database)
+        !namedControl.alreadyHandledUnexpected(named2, database)
+        !namedControl.alreadyHandledChanged(named2, database)
+        unnamedControl.alreadyHandledMissing(named2, database)
+        unnamedControl.alreadyHandledUnexpected(named2, database)
+        unnamedControl.alreadyHandledChanged(named2, database)
+    }
+
+    def "snapshot lookup honors identifier case sensitivity for named indexes"() {
+        given:
+        def database = new MySQLDatabase()
+        database.setCaseSensitive(caseSensitive)
+        def table = table()
+        def existing = index("idx", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(index("idx", table, "firstname")).is(existing)
+        (snapshot.get(index("IDX", table, "firstname")) != null) == expectedMatch
+
+        where:
+        caseSensitive | expectedMatch
+        true          | false
+        false         | true
+    }
+
+    def "snapshot lookup distinguishes same-named indexes in different schemas"() {
+        given:
+        def database = new H2Database()
+        def tableA = new Table("cat", "sch_a", "person")
+        def tableB = new Table("cat", "sch_b", "person")
+        def indexA = index("idxName1", tableA, "firstname")
+        def indexB = index("idxName1", tableB, "firstname")
+        def snapshot = new StandaloneIndexSnapshot(database, [indexB, indexA])
+        snapshot.includeIndex(indexB)
+        snapshot.includeIndex(indexA)
+
+        expect:
+        snapshot.get(Index).size() == 2
+        snapshot.get(index("idxName1", new Table("cat", "sch_a", "person"), "firstname")).is(indexA)
+        snapshot.get(index("idxName1", new Table("cat", "sch_b", "person"), "firstname")).is(indexB)
+    }
+
+    def "diff keeps legacy matching between named and unnamed same-column indexes"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def named = index("idxName1", table(), "firstname")
+        def unnamed = new Index().setRelation(table()).addColumn(new Column("firstname"))
+        def referenceSnapshot = snapshotWith(reference, [referenceIsNamed ? named : unnamed])
+        def comparisonSnapshot = snapshotWith(comparison, [referenceIsNamed ? unnamed : named])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+
+        where:
+        referenceIsNamed << [true, false]
+    }
+
+    def "diff matches indexes across multiple schema comparisons without cross-schema matches"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def refTableA = new Table("cat", "ref_a", "person")
+        def refTableB = new Table("cat", "ref_b", "person")
+        def cmpTableA = new Table("cat", "cmp_a", "person")
+        def cmpTableB = new Table("cat", "cmp_b", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxA1", refTableA, "firstname"),
+                index("idxA2", refTableA, "firstname"),
+                index("idxB1", refTableB, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxA1", cmpTableA, "firstname"),
+                index("idxB1", cmpTableB, "firstname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_a"), new CatalogAndSchema("cat", "cmp_a")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_b"), new CatalogAndSchema("cat", "cmp_b"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["idxA2"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff matches each comparison index at most once when an unnamed reference index has a wildcard relation"() {
+        given:
+        // A shared snapshot id makes the comparator treat these synthetic objects as the same
+        // index across relations, which is the only way two unnamed references on different
+        // tables can both reach one comparison index.
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def tableA = new Table("cat", "sch", "a_table")
+        def tableB = new Table("cat", "sch", "b_table")
+        def referenceFirst = new Index().setRelation(tableA).addColumn(new Column("firstname"))
+        referenceFirst.setSnapshotId("shared")
+        def referenceSecond = new Index().setRelation(tableB)
+        referenceSecond.setSnapshotId("shared")
+        def comparisonIndex = new Index().setRelation(tableA)
+        comparisonIndex.setSnapshotId("shared")
+        def referenceSnapshot = snapshotWith(reference, [referenceFirst, referenceSecond])
+        def comparisonSnapshot = snapshotWith(comparison, [comparisonIndex])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        referenceSnapshot.get(Index).size() == 2
+        comparisonSnapshot.get(Index).size() == 1
+        result.missingObjects.findAll { it instanceof Index }.size() == 1
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+    }
+
+    def "diff matches a large set of same-column indexes without all-pairs matching"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def indexCount = 2000
+        def referenceIndexes = (1..indexCount).collect {
+            index(String.format("idxRef%05d", it), table(), "firstname")
+        }
+        def comparisonIndexes = (1..indexCount).collect {
+            index(String.format("idxRef%05d", it), table(), "firstname")
+        }.reverse()
+        def referenceSnapshot = snapshotWith(reference, referenceIndexes)
+        def comparisonSnapshot = snapshotWith(comparison, comparisonIndexes)
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff does not report a comparison index matched under another schema comparison as unexpected"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def refTableA = new Table("cat", "ref_a", "person")
+        def refTableB = new Table("cat", "ref_b", "person")
+        def cmpTableA = new Table("cat", "cmp_a", "person")
+        def cmpTableUnderReferenceName = new Table("cat", "ref_a", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxRefA", refTableA, "firstname"),
+                index("idxRefB", refTableB, "lastname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxRefA", cmpTableA, "firstname"),
+                index("idxRefB", cmpTableUnderReferenceName, "lastname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_a"), new CatalogAndSchema("cat", "cmp_a")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_b"), new CatalogAndSchema("cat", "ref_a"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff still pairs a comparison index through a fallback mapping that also matches it"() {
+        given:
+        def reference = new MySQLDatabase()
+        def comparison = new MySQLDatabase()
+        def refTableA = new Table("cat", "ref_a", "person")
+        def refTableC = new Table("cat", "ref_c", "person")
+        def cmpTableUnderRefAName = new Table("cat", "ref_a", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxShared", refTableA, "firstname"),
+                index("idxOnlyReferenceC", refTableC, "lastname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxShared", cmpTableUnderRefAName, "firstname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_a"), new CatalogAndSchema("cat", "cmp_b")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "ref_c"), new CatalogAndSchema("cat", "ref_a"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }*.name == ["idxOnlyReferenceC"]
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff keeps reciprocal schema mappings from reporting a valid counterpart as unexpected"() {
+        given:
+        def reference = new H2Database()
+        def comparison = new H2Database()
+        def refTableA = new Table("cat", "a", "person")
+        def refTableB = new Table("cat", "b", "person")
+        def cmpTableA = new Table("cat", "a", "person")
+        def cmpTableB = new Table("cat", "b", "person")
+        def referenceSnapshot = snapshotWith(reference, [
+                index("idxShared", refTableA, "firstname"),
+                index("idxShared", refTableB, "firstname")])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idxShared", cmpTableA, "firstname"),
+                index("idxShared", cmpTableB, "firstname")])
+        def compareControl = new CompareControl(
+                [new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "a"), new CatalogAndSchema("cat", "b")),
+                 new CompareControl.SchemaComparison(
+                        new CatalogAndSchema("cat", "b"), new CatalogAndSchema("cat", "a"))]
+                        as CompareControl.SchemaComparison[],
+                [Index] as Set)
+
+        when:
+        def result = new StandardDiffGenerator().compare(referenceSnapshot, comparisonSnapshot, compareControl)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.isEmpty()
+    }
+
+    def "diff matches H2 index names using database identifier normalization"() {
+        given:
+        def database = new H2Database()
+        def referenceSnapshot = snapshotWith(database, [
+                index("IDX", table(), "firstname").setUnique(false)])
+        def comparisonSnapshot = snapshotWith(database, [
+                index("\u0131dx", table(), "lastname").setUnique(true)])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["IDX"]
+    }
+
+    def "snapshot lookup matches relation-less H2 index names using database identifier normalization"() {
+        given:
+        def database = new H2Database()
+        def existing = index("IDX", table(), "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(new Index("\u0131dx")).is(existing)
+    }
+
+    def "snapshot lookup matches H2 index names using database identifier normalization"() {
+        given:
+        def database = new H2Database()
+        def table = table()
+        def existing = index("IDX", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(index("\u0131dx", table, "firstname")).is(existing)
+    }
+
+    def "diff matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+        given:
+        def reference = new MSSQLDatabase()
+        reference.setCaseSensitive(false)
+        def comparison = new MSSQLDatabase()
+        comparison.setCaseSensitive(false)
+        def referenceSnapshot = snapshotWith(reference, [
+                index("\u0130DX", table(), "firstname").setUnique(false)])
+        def comparisonSnapshot = snapshotWith(comparison, [
+                index("idx", table(), "lastname").setUnique(true)])
+
+        when:
+        def result = diff(referenceSnapshot, comparisonSnapshot)
+
+        then:
+        result.missingObjects.findAll { it instanceof Index }.isEmpty()
+        result.unexpectedObjects.findAll { it instanceof Index }.isEmpty()
+        result.changedObjects.keySet().findAll { it instanceof Index }*.name == ["\u0130DX"]
+    }
+
+    def "snapshot lookup matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+        given:
+        def database = new MSSQLDatabase()
+        database.setCaseSensitive(false)
+        def table = table()
+        def existing = index("\u0130DX", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        expect:
+        snapshot.get(index("idx", table, "firstname")).is(existing)
+    }
+
+    def "already handled tracking matches case-insensitive MSSQL index names using a compatible case-folded key"() {
+        given:
+        def database = new MSSQLDatabase()
+        database.setCaseSensitive(false)
+        def table = table()
+        def handled = index("\u0130DX", table, "firstname")
+        def lookup = index("idx", table, "firstname")
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+        !control.alreadyHandledMissing(index("idxOther", table, "firstname"), database)
+    }
+
+    def "already handled tracking applies database identifier normalization beyond simple case folding"() {
+        given:
+        def database = new H2Database()
+        def table = table()
+        def handled = index("\u00df", table, "firstname")
+        def lookup = index("SS", table, "firstname")
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+        !control.alreadyHandledMissing(index("SSX", table, "firstname"), database)
+    }
+
+    def "snapshot lookup finds a stored index renamed after it was added"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def existing = index("idxBeforeRename", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        when:
+        existing.setName("idxAfterRename")
+
+        then:
+        snapshot.get(index("idxAfterRename", table, "firstname")).is(existing)
+        snapshot.get(index("idxBeforeRename", table, "firstname")) == null
+    }
+
+    def "snapshot lookup finds a renamed index from a relation-less example"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def existing = index("idxBeforeRename", table, "firstname")
+        def snapshot = snapshotWith(database, [existing])
+
+        when:
+        existing.setName("idxAfterRename")
+
+        then:
+        snapshot.get(new Index("idxAfterRename")).is(existing)
+        snapshot.get(new Index("idxBeforeRename")) == null
+    }
+
+    def "snapshot lookup restricts named index candidates to the example class"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def base = index("idxName1", table, "firstname")
+        def baseSnapshot = snapshotWith(database, [base])
+        def custom = new CustomIndex("idxName1")
+        custom.setRelation(table)
+        custom.addColumn(new Column("firstname"))
+        def customSnapshot = snapshotWith(database, [custom])
+        def customLookup = new CustomIndex("idxName1")
+        customLookup.setRelation(table)
+        customLookup.addColumn(new Column("firstname"))
+
+        expect:
+        baseSnapshot.get(customLookup) == null
+        customSnapshot.get(customLookup).is(custom)
+    }
+
+    def "already handled tracking recognizes index subclasses"() {
+        given:
+        def database = new MySQLDatabase()
+        def table = table()
+        def handled = new CustomIndex("idxName1")
+        handled.setRelation(table)
+        handled.addColumn(new Column("firstname"))
+        def lookup = new CustomIndex("idxName1")
+        lookup.setRelation(table)
+        lookup.addColumn(new Column("firstname"))
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+    }
+
+    def "already handled tracking uses database identifier matching for named indexes"() {
+        given:
+        def database = new H2Database()
+        def table = table()
+        def handled = index("IDX", table, "firstname")
+        def lookup = index("\u0131dx", table, "firstname")
+        def control = new DiffOutputControl()
+        control.setAlreadyHandledMissing(handled)
+        control.setAlreadyHandledUnexpected(handled)
+        control.setAlreadyHandledChanged(handled)
+
+        expect:
+        control.alreadyHandledMissing(lookup, database)
+        control.alreadyHandledUnexpected(lookup, database)
+        control.alreadyHandledChanged(lookup, database)
+    }
+
+    private static Table table() {
+        new Table("cat", "sch", "person")
+    }
+
+    private static Index index(String name, Table table, String... columns) {
+        def index = new Index(name).setRelation(table)
+        columns.each { index.addColumn(new Column(it)) }
+        return index
+    }
+
+    private static Set<String> indexNames(DatabaseSnapshot snapshot) {
+        snapshot.get(Index).collect { it.name } as Set
+    }
+
+    private static DatabaseSnapshot snapshotWith(Database database, List<Index> indexes) {
+        def snapshot = new StandaloneIndexSnapshot(database, indexes)
+        indexes.each { snapshot.includeIndex(it) }
+        return snapshot
+    }
+
+    private static DatabaseSnapshot snapshotWithOrder(Database database, List<Index> indexes, List<Index> iterationOrder) {
+        def snapshot = new OrderedIndexSnapshot(database, indexes, iterationOrder)
+        indexes.each { snapshot.includeIndex(it) }
+        return snapshot
+    }
+
+    private static DiffResult diff(DatabaseSnapshot reference, DatabaseSnapshot comparison) {
+        def schemaComparison = new CompareControl.SchemaComparison(
+                new CatalogAndSchema("cat", "sch"),
+                new CatalogAndSchema("cat", "sch"))
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Index] as Set)
+        return new StandardDiffGenerator().compare(reference, comparison, compareControl)
+    }
+
+    private static List<Change> generateChanges(DatabaseSnapshot reference, DatabaseSnapshot comparison) {
+        def referenceSchema = reference.get(Table).iterator().next().getSchema().toCatalogAndSchema()
+        def comparisonSchema = comparison.get(Table).iterator().next().getSchema().toCatalogAndSchema()
+        def schemaComparison = new CompareControl.SchemaComparison(referenceSchema, comparisonSchema)
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Table, Column, Index, UniqueConstraint] as Set)
+        def result = new StandardDiffGenerator().compare(reference, comparison, compareControl)
+        def changeLog = new DiffToChangeLog(result, new DiffOutputControl())
+        return changeLog.generateChangeSets().collectMany { it.changes }
+    }
+
+    private static DiffResult diffWithSnapshots(DatabaseSnapshot reference, DatabaseSnapshot comparison) {
+        def referenceSchema = reference.get(Index).iterator().next().getSchema().toCatalogAndSchema()
+        def comparisonSchema = comparison.get(Index).iterator().next().getSchema().toCatalogAndSchema()
+        def schemaComparison = new CompareControl.SchemaComparison(referenceSchema, comparisonSchema)
+        def compareControl = new CompareControl(
+                [schemaComparison] as CompareControl.SchemaComparison[],
+                [Index] as Set)
+        return new StandardDiffGenerator().compare(reference, comparison, compareControl)
+    }
+
+    private H2DatabaseHandle h2(String... statements) {
+        def databaseName = "index_test_" + UUID.randomUUID().toString().replace("-", "")
+        def connection = DriverManager.getConnection("jdbc:h2:mem:${databaseName}", "sa", "")
+        connections << connection
+        connection.createStatement().withCloseable { statement ->
+            statements.each { statement.execute(it) }
+        }
+        def database = DatabaseFactory.instance.findCorrectDatabaseImplementation(new JdbcConnection(connection))
+        return new H2DatabaseHandle(connection, database)
+    }
+
+    private static DatabaseSnapshot snapshotH2(H2DatabaseHandle handle, Class<? extends DatabaseObject>... extraTypes) {
+        def types = [Table, Column, Index] as Set<Class<? extends DatabaseObject>>
+        types.addAll(extraTypes as List)
+        def control = new SnapshotControl(handle.database, false, types as Class<? extends DatabaseObject>[])
+        def table = new Table(handle.connection.catalog, "PUBLIC", "PERSON")
+        return SnapshotGeneratorFactory.instance.createSnapshot(
+                [table] as DatabaseObject[], handle.database, control)
+    }
+
+    private static class H2DatabaseHandle {
+        final Connection connection
+        final Database database
+
+        H2DatabaseHandle(Connection connection, Database database) {
+            this.connection = connection
+            this.database = database
+        }
+    }
+
+    private static class CustomIndex extends Index {
+        CustomIndex(String name) {
+            super(name)
+        }
+    }
+
+    private static class StandaloneIndexSnapshot extends DatabaseSnapshot {
+
+        private final List<Index> availableIndexes
+
+        StandaloneIndexSnapshot(Database database, List<Index> availableIndexes)
+                throws DatabaseException, InvalidExampleException {
+            super(new DatabaseObject[0], database, new SnapshotControl(database, false, Index, CustomIndex))
+            this.availableIndexes = availableIndexes
+            snapshotControl.setSearchNestedObjects(false)
+        }
+
+        Index includeIndex(Index example) throws DatabaseException, InvalidExampleException {
+            return include(example)
+        }
+
+        @Override
+        protected SnapshotGeneratorChain createGeneratorChain(Class<? extends DatabaseObject> type, Database database) {
+            def generators = new TreeSet<SnapshotGenerator>()
+            generators.add(new AvailableIndexGenerator(database, availableIndexes))
+            return new SnapshotGeneratorChain(generators)
+        }
+    }
+
+    private static class OrderedIndexSnapshot extends StandaloneIndexSnapshot {
+
+        private final List<Index> iterationOrder
+
+        OrderedIndexSnapshot(Database database, List<Index> availableIndexes, List<Index> iterationOrder) {
+            super(database, availableIndexes)
+            this.iterationOrder = iterationOrder
+        }
+
+        @Override
+        <T extends DatabaseObject> Set<T> get(Class<T> type) {
+            if (type == Index.class) {
+                return new LinkedHashSet<T>(iterationOrder as List<T>)
+            }
+            return super.get(type)
+        }
+    }
+
+    private static class AvailableIndexGenerator implements SnapshotGenerator, Comparable<SnapshotGenerator> {
+
+        private final Database database
+        private final List<Index> availableIndexes
+
+        AvailableIndexGenerator(Database database, List<Index> availableIndexes) {
+            this.database = database
+            this.availableIndexes = availableIndexes
+        }
+
+        @Override
+        int getPriority(Class<? extends DatabaseObject> objectType, Database database) {
+            return Index.isAssignableFrom(objectType) ? PRIORITY_DEFAULT : PRIORITY_NONE
+        }
+
+        @Override
+        <T extends DatabaseObject> T snapshot(T example, DatabaseSnapshot snapshot, SnapshotGeneratorChain chain) {
+            if (!(example instanceof Index)) {
+                return null
+            }
+            Index wanted = (Index) example
+            for (Index candidate : availableIndexes) {
+                if (candidate.is(wanted)) {
+                    return (T) candidate
+                }
+            }
+            for (Index candidate : availableIndexes) {
+                if (wanted.getName() != null) {
+                    if (candidate.getName() == null
+                            || !DefaultDatabaseObjectComparator.nameMatches(candidate, wanted, database)) {
+                        continue
+                    }
+                }
+                if (DatabaseObjectComparatorFactory.instance.isSameObject(candidate, wanted, null, database)) {
+                    return (T) candidate
+                }
+            }
+            return null
+        }
+
+        @Override
+        Class<? extends DatabaseObject>[] addsTo() {
+            return null
+        }
+
+        @Override
+        Class<? extends SnapshotGenerator>[] replaces() {
+            return null
+        }
+
+        @Override
+        int compareTo(SnapshotGenerator other) {
+            return 0
+        }
+    }
+}

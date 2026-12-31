@@ -30,7 +30,7 @@ public class IndexComparator implements DatabaseObjectComparator {
     public String[] hash(DatabaseObject databaseObject, Database accordingTo, DatabaseObjectComparatorChain chain) {
         List<String> hashes = new ArrayList<>();
         if (databaseObject.getName() != null) {
-            hashes.add(databaseObject.getName().toLowerCase());
+            hashes.add(DefaultDatabaseObjectComparator.foldCase(databaseObject.getName()));
         }
 
         Relation table = ((Index) databaseObject).getRelation();
@@ -108,6 +108,7 @@ public class IndexComparator implements DatabaseObjectComparator {
     public ObjectDifferences findDifferences(DatabaseObject databaseObject1, DatabaseObject databaseObject2, Database accordingTo, CompareControl compareControl, DatabaseObjectComparatorChain chain, Set<String> exclude) {
         exclude.add("name");
         exclude.add("columns");
+        exclude.add("associatedWith");
         ObjectDifferences differences = chain.findDifferences(databaseObject1, databaseObject2, accordingTo, compareControl, exclude);
 
         differences.compare("columns", databaseObject1, databaseObject2, (referenceValue, compareToValue) -> {

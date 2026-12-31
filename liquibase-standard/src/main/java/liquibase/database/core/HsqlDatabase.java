@@ -483,6 +483,11 @@ public class HsqlDatabase extends AbstractJdbcDatabase {
     }
 
     @Override
+    public boolean createsIndexesForForeignKeys() {
+        return true;
+    }
+
+    @Override
     public boolean isCaseSensitive() {
         return false;
     }

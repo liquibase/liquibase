@@ -10,6 +10,7 @@ import liquibase.database.core.MariaDBDatabase;
 import liquibase.database.core.MockDatabase;
 import liquibase.database.core.AbstractPostgresDatabase;
 import liquibase.diff.compare.DatabaseObjectComparatorFactory;
+import liquibase.diff.compare.core.DefaultDatabaseObjectComparator;
 import liquibase.exception.DatabaseException;
 import liquibase.exception.UnexpectedLiquibaseException;
 import liquibase.executor.ExecutorService;
@@ -200,6 +201,11 @@ public class SnapshotGeneratorFactory {
         replacedSnapshotControl.setSearchNestedObjects(snapshotControl.shouldSearchNestedObjects());
         DatabaseSnapshot snapshot = createSnapshot(catalogAndSchema, database, replacedSnapshotControl);
         for (DatabaseObject obj : snapshot.get(example.getClass())) {
+            if ((example instanceof Index) && (((Index) example).getName() != null)
+                    && (!(obj instanceof Index)
+                            || !DefaultDatabaseObjectComparator.nameMatches(obj, example, database))) {
+                continue;
+            }
             if (DatabaseObjectComparatorFactory.getInstance().isSameObject(example, obj, null, database)) {
                 return true;
             }
