@@ -32,6 +32,11 @@ import liquibase.exception.LockException;
  * in {@link #releaseLock(java.sql.Connection)}. If that release fails, the lock stays held by the
  * idle pooled connection until the pool discards it or the process exits. Prefer a dedicated,
  * non-pooled connection for Liquibase when using this service; see {@code liquibase.useSessionLock}.
+ * <p>
+ * All Liquibase instances that update the same changelog tables must use the same
+ * {@code liquibase.useSessionLock} setting. Session advisory locks and the
+ * {@code DATABASECHANGELOGLOCK} row do not exclude each other, so mixing the two lock modes
+ * does not provide mutual exclusion between those instances.
  */
 public class PostgreSQLSessionLockService extends SessionLockService {
 
