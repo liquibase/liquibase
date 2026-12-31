@@ -183,6 +183,9 @@ public class SequenceSnapshotGenerator extends JdbcSnapshotGenerator {
             if (catalogName == null || catalogName.isEmpty()) {
                 catalogName = database.getDefaultCatalogName();
             }
+            if (catalogName == null || catalogName.isEmpty()) {
+                catalogName = database.correctObjectName(schema.getName(), Schema.class);
+            }
             StringBuilder sql = new StringBuilder("SELECT SEQUENCE_NAME, \n")
                     .append("MIN_VALUE, \n")
                     .append("MAX_VALUE, \n")
@@ -191,8 +194,8 @@ public class SequenceSnapshotGenerator extends JdbcSnapshotGenerator {
                     .append("ORDER_FLAG AS IS_ORDERED, \n")
                     .append("LAST_NUMBER as START_VALUE, \n")
                     .append("CACHE_SIZE \n")
-                    .append(String.format("FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = '%s'", catalogName));
-            return new RawParameterizedSqlStatement(sql.toString());
+                    .append("FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = ?");
+            return new RawParameterizedSqlStatement(sql.toString(), catalogName);
         } else if (database instanceof PostgresDatabase) {
             int version = 9;
             try {
@@ -209,9 +212,12 @@ public class SequenceSnapshotGenerator extends JdbcSnapshotGenerator {
             }
 
             // Build the query dynamically, only including the attidentity check for PG 10+
+            String schemaFilter = schemaName == null
+                    ? "ns.nspname = current_schema()"
+                    : "ns.nspname = '" + schemaName + "'";
             String pgSequenceQuery = new StringBuilder("JOIN pg_namespace ns on c.relnamespace = ns.oid ")
                     .append("LEFT JOIN pg_depend d ON c.oid = d.objid AND d.deptype IN ('a', 'i') AND d.refobjsubid > 0 ")
-                    .append("WHERE c.relkind = 'S' AND ns.nspname = '").append(schemaName).append("' ")
+                    .append("WHERE c.relkind = 'S' AND ").append(schemaFilter).append(" ")
                     .append("AND (d.objid IS NULL OR EXISTS ( ")
                     .append("SELECT 1 FROM pg_attribute a JOIN pg_class t ON t.oid = d.refobjid AND a.attrelid=t.oid AND a.attnum=d.refobjsubid ")
                     .append("LEFT JOIN pg_catalog.pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum ")
