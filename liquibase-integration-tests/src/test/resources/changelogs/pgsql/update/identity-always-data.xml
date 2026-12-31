@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="create-tables" author="test">
+        <createTable tableName="always_insert">
+            <column name="id" type="int" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(20)"/>
+        </createTable>
+        <createTable tableName="always_load_prepared">
+            <column name="id" type="int" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(20)"/>
+        </createTable>
+        <createTable tableName="always_load_plain">
+            <column name="id" type="int" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(20)"/>
+        </createTable>
+        <createTable tableName="always_load_update">
+            <column name="id" type="int" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="varchar(20)"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="insert" author="test">
+        <insert tableName="always_insert">
+            <column name="id" valueNumeric="10"/>
+            <column name="name" value="a"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="load-prepared" author="test">
+        <loadData tableName="always_load_prepared" file="identity-always-data.csv" relativeToChangelogFile="true" usePreparedStatements="true">
+            <column name="id" type="NUMERIC"/>
+            <column name="name" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+    <changeSet id="load-plain" author="test">
+        <loadData tableName="always_load_plain" file="identity-always-data.csv" relativeToChangelogFile="true" usePreparedStatements="false">
+            <column name="id" type="NUMERIC"/>
+            <column name="name" type="STRING"/>
+        </loadData>
+    </changeSet>
+
+    <changeSet id="load-update" author="test">
+        <loadUpdateData tableName="always_load_update" file="identity-always-data.csv" relativeToChangelogFile="true" primaryKey="id">
+            <column name="id" type="NUMERIC"/>
+            <column name="name" type="STRING"/>
+        </loadUpdateData>
+    </changeSet>
+</databaseChangeLog>

@@ -2,6 +2,7 @@ package liquibase.sqlgenerator.core;
 
 import liquibase.database.Database;
 import liquibase.database.core.HsqlDatabase;
+import liquibase.database.core.PostgresDatabase;
 import liquibase.datatype.DataTypeFactory;
 import liquibase.exception.ValidationErrors;
 import liquibase.sql.Sql;
@@ -61,7 +62,13 @@ public class InsertGenerator extends AbstractSqlGenerator<InsertStatement> {
             sql.deleteCharAt(lastComma);
         }
 
-        sql.append(") VALUES ");
+        sql.append(") ");
+        // Liquibase's own tables (DATABASECHANGELOG, DATABASECHANGELOGLOCK) have no identity columns
+        if (database instanceof PostgresDatabase && ((PostgresDatabase) database).supportsOverridingSystemValue()
+                && !database.isLiquibaseObject(getAffectedTable(statement))) {
+            sql.append("OVERRIDING SYSTEM VALUE ");
+        }
+        sql.append("VALUES ");
     }
 
     public void generateValues(StringBuilder sql,InsertStatement statement, Database database) {

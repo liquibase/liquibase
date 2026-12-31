@@ -136,6 +136,19 @@ public class CockroachDatabase extends PostgresDatabase {
         }
     }
 
+    /**
+     * CockroachDB accepts the clause since 26.3. Older versions reject it with a syntax error.
+     */
+    @Override
+    public boolean supportsOverridingSystemValue() {
+        try {
+            return getDatabaseMajorVersion() > 26 || (getDatabaseMajorVersion() == 26 && getDatabaseMinorVersion() >= 3);
+        } catch (DatabaseException e) {
+            Scope.getCurrentScope().getLog(getClass()).fine("Unable to determine the database server version", e);
+            return false;
+        }
+    }
+
     @Override
     public boolean useSerialDatatypes() {
         try {
