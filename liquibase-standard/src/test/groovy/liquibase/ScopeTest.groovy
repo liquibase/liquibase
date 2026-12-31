@@ -1,9 +1,9 @@
 package liquibase
 
-import liquibase.changelog.OfflineChangeLogHistoryService
 import liquibase.changelog.ChangeLogHistoryServiceFactory
 import liquibase.database.core.HsqlDatabase
 import liquibase.exception.UnexpectedLiquibaseException
+import liquibase.integration.spring.SpringLiquibase
 import liquibase.logging.mdc.CustomMdcObject
 import liquibase.logging.mdc.MdcManager
 import liquibase.logging.mdc.MdcManagerFactory
@@ -180,6 +180,120 @@ class ScopeTest extends Specification {
         then:
         !thread.alive
         orphanRoot.is(mainRoot)
+    }
+
+    def "reading the current scope does not bind the root scope to the thread"() {
+        expect:
+        inUnboundThread {
+            Scope.getCurrentScope()
+            boundManager()
+        } == null
+    }
+
+    def "creating a SpringLiquibase bean does not bind the thread"() {
+        expect:
+        inUnboundThread {
+            new SpringLiquibase()
+            boundManager()
+        } == null
+    }
+
+    def "exiting the outermost scope unbinds the thread"() {
+        when:
+        def bindings = inUnboundThread {
+            def insideOuter = null
+            def insideInner = null
+            Scope.child([outer: "o"], {
+                Scope.child([inner: "i"], { insideInner = boundManager() } as Scope.ScopedRunner)
+                insideOuter = boundManager()
+            } as Scope.ScopedRunner)
+            [insideInner, insideOuter, boundManager()]
+        }
+
+        then:
+        bindings[0] != null
+        bindings[1] != null
+        bindings[2] == null
+    }
+
+    def "a thread started after leaving all scopes does not inherit a scope manager"() {
+        expect:
+        inUnboundThread {
+            Scope.child([key: "value"], {} as Scope.ScopedRunner)
+            inNewThread { boundManager() }
+        } == null
+    }
+
+    def "a scope manager set by the caller stays bound at the root scope: #description"() {
+        expect:
+        inUnboundThread {
+            Scope.setScopeManager(callerManager)
+            Scope.child([key: "value"], {} as Scope.ScopedRunner)
+            boundManager()
+        }.is(callerManager)
+
+        where:
+        description                         | callerManager
+        "subclass of SingletonScopeManager" | new SingletonScopeManager() {}
+        "plain SingletonScopeManager"       | new SingletonScopeManager()
+    }
+
+    def "reading the current scope leaves no entry for new threads to inherit"() {
+        given: "a thread local that, like the Quarkus native substitution, does not expect null"
+        Scope.getCurrentScope()
+        def originalThreadLocal = Scope.getScopeManagerThreadLocal()
+        Scope.@scopeManager = new NullRejectingThreadLocal()
+
+        expect:
+        inNewThread {
+            Scope.getCurrentScope()
+            inNewThread { THREAD_STARTED }
+        } == THREAD_STARTED
+
+        cleanup:
+        Scope.@scopeManager = originalThreadLocal
+    }
+
+    private static final String THREAD_STARTED = "started"
+
+    private static class NullRejectingThreadLocal extends InheritableThreadLocal<ScopeManager> {
+        @Override
+        protected ScopeManager childValue(ScopeManager parentValue) {
+            return Objects.requireNonNull(parentValue, "childValue called with null")
+        }
+    }
+
+    private static ScopeManager boundManager() {
+        return Scope.getScopeManagerThreadLocal().get()
+    }
+
+    /**
+     * Runs the closure in a new thread without a scope manager, like a container thread that never used Liquibase.
+     */
+    private static Object inUnboundThread(Closure closure) {
+        return inNewThread { Scope.setScopeManager(null); closure.call() }
+    }
+
+    /**
+     * Runs the closure in a new thread that inherits the caller's thread locals.
+     */
+    private static Object inNewThread(Closure closure) {
+        def result = null
+        Throwable failure = null
+        def thread = new Thread({
+            try {
+                result = closure.call()
+            } catch (Throwable t) {
+                failure = t
+            }
+        })
+        thread.start()
+        thread.join(30_000)
+        assert !thread.alive
+        if (failure != null) {
+            throw failure
+        }
+        return result
     }
 
     private static Scope rootOf(Scope scope) {
