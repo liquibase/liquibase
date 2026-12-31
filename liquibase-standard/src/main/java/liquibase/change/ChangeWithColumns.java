@@ -19,7 +19,4 @@ public interface ChangeWithColumns<T extends ColumnConfig> {
 
     void setColumns(List<T> columns);
 
-    default boolean allColumnsAreNull () {
-        return getColumns().stream().allMatch(c -> null == c.getValue());
-    }
 }

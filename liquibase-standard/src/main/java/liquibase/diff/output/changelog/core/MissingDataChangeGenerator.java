@@ -159,7 +159,7 @@ public class MissingDataChangeGenerator extends AbstractChangeGenerator implemen
                     change.addColumn(column);
                 }
 
-                if (change.allColumnsAreNull()) {
+                if (change.getColumns().isEmpty()) {
                     change.setColumns(nullColumns);
                 }
 

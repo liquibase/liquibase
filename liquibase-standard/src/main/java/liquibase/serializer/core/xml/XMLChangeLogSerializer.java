@@ -1,6 +1,5 @@
 package liquibase.serializer.core.xml;
 
-import liquibase.change.ChangeWithColumns;
 import liquibase.change.ColumnConfig;
 import liquibase.change.ConstraintsConfig;
 import liquibase.changelog.ChangeLogChild;
@@ -14,7 +13,6 @@ import liquibase.parser.core.xml.LiquibaseEntityResolver;
 import liquibase.serializer.ChangeLogSerializer;
 import liquibase.serializer.LiquibaseSerializable;
 import liquibase.serializer.LiquibaseSerializable.SerializationType;
-import liquibase.structure.core.Column;
 import liquibase.util.ISODateFormat;
 import liquibase.util.StreamUtil;
 import liquibase.util.XMLUtil;
@@ -189,8 +187,7 @@ public class XMLChangeLogSerializer implements ChangeLogSerializer {
 
         try {
             for (String field : object.getSerializableFields()) {
-
-                setValueOnNode(node, object.getSerializableFieldNamespace(field), field, object.getSerializableFieldValue(field), object.getSerializableFieldType(field), namespace, false);
+                setValueOnNode(node, object.getSerializableFieldNamespace(field), field, object.getSerializableFieldValue(field), object.getSerializableFieldType(field), namespace);
             }
         } catch (UnexpectedLiquibaseException e) {
             if (object instanceof ChangeSet && e.getMessage().startsWith(INVALID_STRING_ENCODING_MESSAGE)) {
@@ -202,36 +199,26 @@ public class XMLChangeLogSerializer implements ChangeLogSerializer {
         return node;
     }
 
-    private void setValueOnNode(Element node, String objectNamespace, String objectName, Object value, LiquibaseSerializable.SerializationType serializationType, String parentNamespace, boolean allNulls) {
+    private void setValueOnNode(Element node, String objectNamespace, String objectName, Object value, LiquibaseSerializable.SerializationType serializationType, String parentNamespace) {
         if (value == null) {
             return;
         }
 
         if (value instanceof Collection) {
-            if ("columns".equals(objectName)) {
-                List<ColumnConfig> columns = (List<ColumnConfig>) value;
-                allNulls = columns.stream().allMatch(c-> null == c.getValue());
-            }
             for (Object child : (Collection) value) {
-                setValueOnNode(node, objectNamespace, objectName, child, serializationType, parentNamespace, allNulls);
+                setValueOnNode(node, objectNamespace, objectName, child, serializationType, parentNamespace);
             }
         } else if (value instanceof Map) {
             for (Map.Entry entry : (Set<Map.Entry>) ((Map) value).entrySet()) {
                 Element mapNode = currentChangeLogFileDOM.createElementNS(LiquibaseSerializable.STANDARD_CHANGELOG_NAMESPACE, qualifyName(objectName, objectNamespace, parentNamespace));
                 if (serializationType == SerializationType.NESTED_OBJECT) {
-                    setValueOnNode(mapNode, objectNamespace, (String) entry.getKey(), entry.getValue(), serializationType, objectNamespace, allNulls);
+                    setValueOnNode(mapNode, objectNamespace, (String) entry.getKey(), entry.getValue(), serializationType, objectNamespace);
                 } else {
-                    setValueOnNode(mapNode, objectNamespace, "name", entry.getKey(), SerializationType.NAMED_FIELD, objectNamespace, allNulls);
-                    setValueOnNode(mapNode, objectNamespace, "value", entry.getValue(), serializationType, objectNamespace, allNulls);
+                    setValueOnNode(mapNode, objectNamespace, "name", entry.getKey(), SerializationType.NAMED_FIELD, objectNamespace);
+                    setValueOnNode(mapNode, objectNamespace, "value", entry.getValue(), serializationType, objectNamespace);
                 }
                 node.appendChild(mapNode);
             }
-        } else if (value instanceof ColumnConfig) {
-            if (allNulls) {
-                ColumnConfig columnConfig = (ColumnConfig) value;
-                columnConfig.setValue("null");
-            }
-            node.appendChild(createNode((LiquibaseSerializable) value));
         } else if (value instanceof LiquibaseSerializable) {
             node.appendChild(createNode((LiquibaseSerializable) value));
         } else if (value instanceof Object[]) {
@@ -239,12 +226,12 @@ public class XMLChangeLogSerializer implements ChangeLogSerializer {
                 String namespace = LiquibaseSerializable.STANDARD_CHANGELOG_NAMESPACE;
                 Element newNode = createNode(namespace, objectName, "");
                 for (Object child : (Object[]) value) {
-                    setValueOnNode(newNode, namespace, objectName, child, serializationType, parentNamespace, allNulls);
+                    setValueOnNode(newNode, namespace, objectName, child, serializationType, parentNamespace);
                 }
                 node.appendChild(newNode);
             } else {
                 for (Object child : (Object[]) value) {
-                    setValueOnNode(node, objectNamespace, objectName, child, serializationType, parentNamespace, allNulls);
+                    setValueOnNode(node, objectNamespace, objectName, child, serializationType, parentNamespace);
                 }
             }
         } else {
