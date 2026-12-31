@@ -324,17 +324,26 @@ public class OracleIntegrationTest extends AbstractIntegrationTest {
                     "DISABLED_NN INT NOT NULL DISABLE, " +
                     "NOVALIDATE_NN INT, " +
                     "BOTH_NN INT CONSTRAINT NULLABLE_TEST_DIS NOT NULL DISABLE, " +
+                    "UNQUOTED_NN INT NOT NULL DISABLE, " +
+                    "PK_NN INT NOT NULL DISABLE, " +
                     "NULLABLE_COL INT)"));
             executor.execute(new RawParameterizedSqlStatement("INSERT INTO NULLABLE_TEST (ID, ENABLED_NN) VALUES (1, 1)"));
             executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST MODIFY NOVALIDATE_NN NOT NULL ENABLE NOVALIDATE"));
             executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST ADD CONSTRAINT NULLABLE_TEST_EN CHECK (\"BOTH_NN\" IS NOT NULL) ENABLE NOVALIDATE"));
+            // Oracle keeps the condition of a check constraint as it was written
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST ADD CONSTRAINT NULLABLE_TEST_UNQ CHECK (unquoted_nn  is not null) ENABLE NOVALIDATE"));
+            executor.execute(new RawParameterizedSqlStatement("CREATE INDEX NULLABLE_TEST_IX ON NULLABLE_TEST (PK_NN)"));
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST ADD CONSTRAINT NULLABLE_TEST_PK PRIMARY KEY (PK_NN) USING INDEX NULLABLE_TEST_IX ENABLE NOVALIDATE"));
 
             checkColumnIsNullable("DISABLED_NN");
             checkColumnIsNullable("NULLABLE_COL");
-            for (String columnName : new String[]{"ENABLED_NN", "NOVALIDATE_NN", "BOTH_NN"}) {
+            for (String columnName : new String[]{"ENABLED_NN", "NOVALIDATE_NN", "BOTH_NN", "UNQUOTED_NN", "PK_NN"}) {
                 PreconditionFailedException e = Assert.assertThrows(columnName, PreconditionFailedException.class, () -> checkColumnIsNullable(columnName));
                 Assert.assertEquals("Column 'NULLABLE_TEST." + columnName + "' is not nullable", e.getFailedPreconditions().get(0).getMessage());
             }
+
+            executor.execute(new RawParameterizedSqlStatement("ALTER TABLE NULLABLE_TEST MODIFY CONSTRAINT NULLABLE_TEST_PK DISABLE"));
+            checkColumnIsNullable("PK_NN");
         } finally {
             clearDatabase();
         }

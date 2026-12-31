@@ -25,6 +25,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.sql.SQLException;
+import java.util.regex.Pattern;
 
 /**
  * Checks that a column exists and accepts null values.
@@ -108,15 +109,27 @@ public class ColumnIsNullablePrecondition extends AbstractPrecondition {
             return false;
         }
         Schema schema = column.getSchema();
-        for (CachedRow row : snapshot.getMetaDataFromCache().getNotNullConst(database.getJdbcCatalogName(schema), database.getJdbcSchemaName(schema), column.getRelation().getName())) {
+        String catalogName = database.getJdbcCatalogName(schema);
+        String schemaName = database.getJdbcSchemaName(schema);
+        String relationName = column.getRelation().getName();
+        // Oracle quotes the name in the condition of a NOT NULL constraint, but keeps a CHECK condition as it was written
+        Pattern notNullCondition = Pattern.compile("\\s*(\"?)" + Pattern.quote(column.getName()) + "\\1\\s+IS\\s+NOT\\s+NULL\\s*", Pattern.CASE_INSENSITIVE);
+        for (CachedRow row : snapshot.getMetaDataFromCache().getNotNullConst(catalogName, schemaName, relationName)) {
             String searchCondition = row.getString("SEARCH_CONDITION");
-            if (column.getName().equals(row.getString("COLUMN_NAME"))
-                    && "ENABLED".equalsIgnoreCase(row.getString("STATUS"))
-                    && searchCondition != null && searchCondition.trim().equalsIgnoreCase("\"" + column.getName() + "\" IS NOT NULL")) {
+            if (isEnabledConstraintOn(column, row) && searchCondition != null && notNullCondition.matcher(searchCondition).matches()) {
+                return false;
+            }
+        }
+        for (CachedRow row : snapshot.getMetaDataFromCache().getPrimaryKeys(catalogName, schemaName, relationName)) {
+            if (isEnabledConstraintOn(column, row)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean isEnabledConstraintOn(Column column, CachedRow row) {
+        return column.getName().equals(row.getString("COLUMN_NAME")) && "ENABLED".equalsIgnoreCase(row.getString("STATUS"));
     }
 
     /**
