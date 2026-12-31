@@ -16,6 +16,7 @@ import liquibase.serializer.ChangeLogSerializer;
 import liquibase.serializer.LiquibaseSerializable;
 import liquibase.sql.Sql;
 import liquibase.sqlgenerator.SqlGeneratorFactory;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -87,8 +88,12 @@ public class FormattedSqlChangeLogSerializer  implements ChangeLogSerializer {
      *
      */
     public void createChangeSetInfo(ChangeSet changeSet, StringBuilder builder) {
-        String author = (changeSet.getAuthor()).replaceAll("\\s+", "_");
-        author = author.replace("_(generated)", "");
+        String author = changeSet.getAuthor();
+        if (author == null || author.isEmpty()) {
+            author = "generated";
+        } else {
+            author = author.replaceAll("\\s+", "_").replace("_(generated)", "");
+        }
         builder.append("-- changeset ").append(author).append(":").append(changeSet.getId());
         Labels labels = changeSet.getLabels();
         if (labels != null && ! labels.isEmpty()) {
