@@ -319,7 +319,11 @@ public class CreateTableGenerator extends AbstractSqlGenerator<CreateTableStatem
                         existingConstraint.setValidateUnique(true);
                     }
 
-                    existingConstraint.getColumns().addAll(uniqueConstraint.getColumns());
+                    for (String column : uniqueConstraint.getColumns()) {
+                        if (!existingConstraint.getColumns().contains(column)) {
+                            existingConstraint.getColumns().add(column);
+                        }
+                    }
                 } else {
                     // if we haven't seen the constraint before put it in the map.
                     namedUniqueConstraints.put(constraintName, uniqueConstraint);

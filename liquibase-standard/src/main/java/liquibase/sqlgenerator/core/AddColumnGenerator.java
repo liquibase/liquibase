@@ -274,12 +274,16 @@ public class AddColumnGenerator extends AbstractSqlGenerator<AddColumnStatement>
                     refColName = ((ForeignKeyConstraint) constraint).getReferencedColumnNames();
                 }
 
-                if (refSchemaName == null && refTableName.indexOf(".") > 0) {
+                if (refSchemaName == null && refTableName != null && refTableName.indexOf(".") > 0) {
                     refSchemaName = refTableName.split("\\.")[0];
                     refTableName = refTableName.split("\\.")[1];
                 }
 
 
+                if (refTableName == null) {
+                    throw new UnexpectedLiquibaseException("Foreign key constraint " + fkConstraint.getForeignKeyName()
+                            + " does not specify a referenced table");
+                }
                 AddForeignKeyConstraintStatement addForeignKeyConstraintStatement = new AddForeignKeyConstraintStatement(fkConstraint.getForeignKeyName(), statement.getCatalogName(), statement.getSchemaName(), statement.getTableName(), ColumnConfig.arrayFromNames(statement.getColumnName()), null, refSchemaName, refTableName, ColumnConfig.arrayFromNames(refColName));
                 if (fkConstraint.isDeleteCascade()) {
                     addForeignKeyConstraintStatement.setOnDelete("CASCADE");
