@@ -53,7 +53,7 @@ public abstract class AbstractJdbcDatabase implements Database {
     private static final String STARTS_WITH_NUMBER_REGEX = "^[0-9].*";
     private static final Pattern STARTS_WITH_NUMBER_PATTERN = Pattern.compile(STARTS_WITH_NUMBER_REGEX);
 
-    private static final String NON_WORD_REGEX = ".*\\W.*";
+    private static final String NON_WORD_REGEX = "\\W";
     private static final Pattern NON_WORD_PATTERN = Pattern.compile(NON_WORD_REGEX);
 
     private static final String CREATE_VIEW_AS_REGEX = "^CREATE\\s+.*?VIEW\\s+.*?\\s+AS(?:\\s+|(?=\\())";
@@ -956,7 +956,7 @@ public abstract class AbstractJdbcDatabase implements Database {
         if (isCatalogOrSchemaType(objectType) && preserveCaseIfRequested() == CatalogAndSchema.CatalogAndSchemaCase.ORIGINAL_CASE) {
             return true;
         }
-        return objectName.contains("-") || startsWithNumeric(objectName) || isReservedWord(objectName) || NON_WORD_PATTERN.matcher(objectName).matches();
+        return objectName.contains("-") || startsWithNumeric(objectName) || isReservedWord(objectName) || NON_WORD_PATTERN.matcher(objectName).find();
     }
 
     protected String getQuotingStartCharacter() {
