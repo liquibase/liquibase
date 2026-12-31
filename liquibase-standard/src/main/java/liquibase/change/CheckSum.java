@@ -12,6 +12,7 @@ import org.apache.commons.lang3.StringUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.Normalizer;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +36,7 @@ public final class CheckSum {
     private int version;
     private String storedCheckSum;
 
-    private static final char DELIMITER = ':';
+    private static final String DELIMITER = ":";
     private static final String CHECKSUM_REGEX = "(^\\d++)" + DELIMITER + "([a-zA-Z0-9]++)";
     private static final Pattern CHECKSUM_PATTERN = Pattern.compile(CHECKSUM_REGEX);
 
@@ -122,16 +123,18 @@ public final class CheckSum {
 
     @Override
     public String toString() {
-        return version + String.valueOf(DELIMITER) + storedCheckSum;
+        return version + DELIMITER + storedCheckSum;
     }
 
     @Override
     public int hashCode() {
-        return toString().hashCode();
+        return 31 * version + Objects.hashCode(storedCheckSum);
     }
 
     @Override
     public boolean equals(Object obj) {
-        return (obj instanceof CheckSum) && this.toString().equals(obj.toString());
+        return this == obj || (obj instanceof CheckSum other) &&
+                version == other.version &&
+                Objects.equals(storedCheckSum, other.storedCheckSum);
     }
 }
