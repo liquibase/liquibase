@@ -192,7 +192,11 @@ public class UniqueConstraint extends AbstractDatabaseObject {
 			return false;
 		UniqueConstraint that = (UniqueConstraint) o;
 		boolean result = false;
-        result = !((getColumnNames() != null) ? !getColumnNames().equalsIgnoreCase(that.getColumnNames()) : (that
+        // the name is part of the identity: constraints that share table and columns but have
+        // different names are distinct database objects (DatabaseObjectCollection is hash-based)
+        boolean namesEqual = (getName() == null) ? (that.getName() == null)
+                : (that.getName() != null) && getName().equalsIgnoreCase(that.getName());
+        result = namesEqual && !((getColumnNames() != null) ? !getColumnNames().equalsIgnoreCase(that.getColumnNames()) : (that
             .getColumnNames() != null)) && (isDeferrable() == that.isDeferrable()) && (isInitiallyDeferred() == that
             .isInitiallyDeferred()) && (isDisabled() == that.isDisabled());
 		// Need check for nulls here due to NullPointerException using
@@ -248,10 +252,10 @@ public class UniqueConstraint extends AbstractDatabaseObject {
 			result = relation.hashCode();
 		}
 		if (name != null) {
-            result = (31 * result) + name.toUpperCase().hashCode();
+            result = (31 * result) + name.toUpperCase(java.util.Locale.ROOT).hashCode();
 		}
 		if (columnNames != null) {
-            result = (31 * result) + columnNames.hashCode();
+            result = (31 * result) + columnNames.toUpperCase(java.util.Locale.ROOT).hashCode();
 		}
 		return result;
 	}
