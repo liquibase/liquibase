@@ -97,6 +97,14 @@ public class VerifyChangeClassesTest extends AbstractVerifyTest {
                     }
                 }
 
+                // These SQL-only tests have no column snapshot from which to infer an omitted type.
+                if (("addNotNullConstraint".equalsIgnoreCase(changeName)
+                        || "dropNotNullConstraint".equalsIgnoreCase(changeName))
+                        && ("mssql".equals(database.getShortName()) || "mysql".equals(database.getShortName())
+                        || "mariadb".equals(database.getShortName()) || "informix".equals(database.getShortName()))) {
+                    requiredParams.add("columnDataType");
+                }
+
                 if (database instanceof Db2zDatabase && "addLookupTable".equalsIgnoreCase(changeName)) {
                     requiredParams.add("newColumnDataType");
                 }

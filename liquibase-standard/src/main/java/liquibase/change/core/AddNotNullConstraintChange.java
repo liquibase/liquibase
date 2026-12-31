@@ -105,7 +105,8 @@ public class AddNotNullConstraintChange extends AbstractChange {
         return defaultNullValue;
     }
 
-    @DatabaseChangeProperty(description = "Current data type of the column")
+    @DatabaseChangeProperty(description = "Current data type of the column. If omitted, it is read from the database " +
+            "when required. Specify explicitly for offline SQL generation or when the column does not yet exist.")
     public String getColumnDataType() {
         return columnDataType;
     }
