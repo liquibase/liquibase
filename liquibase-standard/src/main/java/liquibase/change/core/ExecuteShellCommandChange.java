@@ -138,8 +138,11 @@ public class ExecuteShellCommandChange extends AbstractChange {
     public void finishInitialization() throws SetupException {
         shouldRunOnOs = true;
         if ((os != null) && (!os.isEmpty())) {
-            String currentOS = System.getProperty("os.name");
-            if (!os.contains(currentOS)) {
+            String currentOS = System.getProperty("os.name").toLowerCase(Locale.US);
+            boolean matches = os.stream()
+                    .filter(StringUtils::isNotBlank)
+                    .anyMatch(osName -> currentOS.startsWith(osName.trim().toLowerCase(Locale.US)));
+            if (!matches) {
                 shouldRunOnOs = false;
                 Scope.getCurrentScope().getLog(getClass()).info("Not executing on os " + currentOS + " when " + os + " was " +
                         "specified");

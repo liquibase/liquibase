@@ -49,7 +49,7 @@ public class AddDefaultValueGeneratorMySQL extends AddDefaultValueGenerator {
                 if (database.getDatabaseMajorVersion() == 5 && database.getDatabaseMinorVersion() >= 7) {
                     finalDefaultValue = defaultValue.toString();
                     return new Sql[]{
-                            new UnparsedSql("ALTER TABLE " + database.escapeTableName(statement.getCatalogName(), statement.getSchemaName(), statement.getTableName()) + " MODIFY COLUMN " + database.escapeColumnName(statement.getCatalogName(), statement.getSchemaName(), statement.getTableName(), statement.getColumnName()) + " " + DataTypeFactory.getInstance().fromDescription(statement.getColumnDataType(), database).toDatabaseDataType(database) + " DEFAULT " + finalDefaultValue,
+                            new UnparsedSql("ALTER TABLE " + database.escapeTableName(statement.getCatalogName(), statement.getSchemaName(), statement.getTableName()) + " MODIFY COLUMN " + database.escapeColumnName(statement.getCatalogName(), statement.getSchemaName(), statement.getTableName(), statement.getColumnName()) + " " + DataTypeFactory.getInstance().fromDescription(statement.getColumnDataType(), database).toDatabaseDataType(database) + (Boolean.TRUE.equals(statement.getNotNull()) ? " NOT NULL" : "") + " DEFAULT " + finalDefaultValue,
                                     getAffectedColumn(statement))
                     };
                 }

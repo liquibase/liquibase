@@ -90,6 +90,9 @@ public class CreateIndexChange extends AbstractChange implements ChangeWithColum
 
     @Override
     public void addColumn(AddColumnConfig column) {
+        if (columns == null) {
+            columns = new ArrayList<>();
+        }
         columns.add(column);
     }
 

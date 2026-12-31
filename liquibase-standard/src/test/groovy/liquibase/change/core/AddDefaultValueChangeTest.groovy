@@ -46,6 +46,66 @@ public class AddDefaultValueChangeTest extends StandardChangeTest {
         assert defaultValueStatement.schemaName == change.schemaName
     }
 
+    def "only one default value type may be specified"() {
+        given:
+        def change = new AddDefaultValueChange()
+        change.tableName = "account"
+        change.columnName = "status"
+        change.defaultValue = "active"
+        change.defaultValueBoolean = true
+
+        when:
+        def errors = change.validate(new MockDatabase())
+
+        then:
+        errors.hasErrors()
+        errors.errorMessages.any { it.contains("Only one defaultValue") }
+    }
+
+    @Unroll
+    def "invalid #type default becomes a database function"() {
+        given:
+        def change = new AddDefaultValueChange()
+        change.tableName = "account"
+        change.columnName = "status"
+        change."$type" = value
+
+        when:
+        def statement = (AddDefaultValueStatement) change.generateStatements(new MockDatabase())[0]
+
+        then:
+        statement.defaultValue instanceof DatabaseFunction
+        ((DatabaseFunction) statement.defaultValue).value == value
+
+        where:
+        type                 | value
+        "defaultValueNumeric"| "not-a-number"
+        "defaultValueDate"   | "not-a-date"
+    }
+
+    def "default constraint name is forwarded to the statement"() {
+        given:
+        def change = new AddDefaultValueChange()
+        change.catalogName = "cat"
+        change.schemaName = "app"
+        change.tableName = "account"
+        change.columnName = "status"
+        change.columnDataType = "varchar(20)"
+        change.defaultValue = "active"
+        change.defaultValueConstraintName = "df_account_status"
+
+        when:
+        def statement = (AddDefaultValueStatement) change.generateStatements(new MockDatabase())[0]
+
+        then:
+        statement.catalogName == "cat"
+        statement.schemaName == "app"
+        statement.tableName == "account"
+        statement.columnName == "status"
+        statement.columnDataType == "varchar(20)"
+        statement.defaultValueConstraintName == "df_account_status"
+    }
+
     @Unroll
     def "checkStatus"() {
         when:
