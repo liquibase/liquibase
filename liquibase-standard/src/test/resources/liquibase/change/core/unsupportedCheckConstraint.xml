@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="create-with-check" author="test">
+        <createTable tableName="my_table">
+            <column name="my_col" type="varchar(50)">
+                <constraints checkConstraint="CHECK (my_col IN ('FOO', 'BAR', 'BAZ'))"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="add-with-check" author="test">
+        <addColumn tableName="my_table">
+            <column name="my_col" type="varchar(50)">
+                <constraints checkConstraint="CHECK (my_col IN ('FOO', 'BAR', 'BAZ'))"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

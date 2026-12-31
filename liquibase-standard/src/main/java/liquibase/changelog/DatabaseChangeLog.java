@@ -363,6 +363,15 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
 
     public void validate(Database database, Contexts contexts, LabelExpression labelExpression)
             throws LiquibaseException {
+        validate(database, contexts, labelExpression, true);
+    }
+
+    /**
+     * Validates the changelog, optionally reporting change warnings. Internal checks that repeat validation
+     * after command validation can disable warning reporting without skipping validation itself.
+     */
+    public void validate(Database database, Contexts contexts, LabelExpression labelExpression, boolean logWarnings)
+            throws LiquibaseException {
 
         database.setObjectQuotingStrategy(objectQuotingStrategy);
 
@@ -380,8 +389,10 @@ public class DatabaseChangeLog implements Comparable<DatabaseChangeLog>, Conditi
         logIterator.run(validatingVisitor, new RuntimeEnvironment(database, contexts, labelExpression));
 
         final Logger log = Scope.getCurrentScope().getLog(getClass());
-        for (String message : validatingVisitor.getWarnings().getMessages()) {
-            log.warning(message);
+        if (logWarnings) {
+            for (String message : validatingVisitor.getWarnings().getMessages()) {
+                log.warning(message);
+            }
         }
 
         if (!validatingVisitor.validationPassed()) {

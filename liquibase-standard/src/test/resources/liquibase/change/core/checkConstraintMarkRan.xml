@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="create-with-check-mark-ran" author="test" onValidationFail="MARK_RAN">
+        <createTable tableName="check_constraint_mark_ran">
+            <column name="first_col" type="int">
+                <constraints checkConstraint="CHECK (first_col > 0)"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="add-with-check-mark-ran" author="test" onValidationFail="MARK_RAN">
+        <addColumn tableName="check_constraint_mark_ran">
+            <column name="second_col" type="int">
+                <constraints checkConstraint="CHECK (second_col > 0)"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>
