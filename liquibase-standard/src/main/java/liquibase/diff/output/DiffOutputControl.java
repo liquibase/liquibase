@@ -19,7 +19,6 @@ import lombok.Setter;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 public class DiffOutputControl {
 
@@ -39,6 +38,9 @@ public class DiffOutputControl {
     @Getter
     @Setter
     private String includeObjects;
+    @Getter
+    @Setter
+    private boolean preserveNullValues = true;
 
     private CompareControl.SchemaComparison[] schemaComparisons;
 

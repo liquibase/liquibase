@@ -18,4 +18,5 @@ public interface ChangeWithColumns<T extends ColumnConfig> {
     List<T> getColumns();
 
     void setColumns(List<T> columns);
+
 }
