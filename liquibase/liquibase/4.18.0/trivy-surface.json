@@ -3,8 +3,8 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a2cb8f-dab8-7c3e-920b-8002759b740f",
-  "CreatedAt": "2026-12-31T10:05:32.216804762Z",
+  "ReportID": "01a2d0b6-5b84-7e33-8f55-97dd2d9d0916",
+  "CreatedAt": "2027-01-01T10:05:41.636933258Z",
   "ArtifactID": "sha256:0a920cf9fa3141f7133fb9e7f55d111c14a01d6674cbadbd6086bb8d27c82ea5",
   "ArtifactName": "liquibase/liquibase:4.18.0",
   "ArtifactType": "container_image",
@@ -13737,6 +13737,12 @@
           },
           "References": [
             "http://www.openwall.com/lists/oss-security/2026/12/29/12",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/10",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/17",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/6",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/7",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/8",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/9",
             "https://access.redhat.com/errata/RHSA-2026:110773",
             "https://access.redhat.com/errata/RHSA-2026:110819",
             "https://access.redhat.com/security/cve/CVE-2026-136270",
@@ -13759,7 +13765,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-136270"
           ],
           "PublishedDate": "2026-12-08T18:22:36.737Z",
-          "LastModifiedDate": "2026-12-30T01:18:05.157Z"
+          "LastModifiedDate": "2026-12-31T01:18:16.357Z"
         },
         {
           "VulnerabilityID": "CVE-2023-4911",
@@ -13922,6 +13928,12 @@
           },
           "References": [
             "http://www.openwall.com/lists/oss-security/2026/12/29/12",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/10",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/17",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/6",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/7",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/8",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/9",
             "https://access.redhat.com/errata/RHSA-2026:110773",
             "https://access.redhat.com/errata/RHSA-2026:110819",
             "https://access.redhat.com/security/cve/CVE-2026-136270",
@@ -13944,7 +13956,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-136270"
           ],
           "PublishedDate": "2026-12-08T18:22:36.737Z",
-          "LastModifiedDate": "2026-12-30T01:18:05.157Z"
+          "LastModifiedDate": "2026-12-31T01:18:16.357Z"
         },
         {
           "VulnerabilityID": "CVE-2023-38545",
@@ -14871,6 +14883,12 @@
           },
           "References": [
             "http://www.openwall.com/lists/oss-security/2026/12/29/12",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/10",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/17",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/6",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/7",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/8",
+            "http://www.openwall.com/lists/oss-security/2026/12/30/9",
             "https://access.redhat.com/errata/RHSA-2026:110773",
             "https://access.redhat.com/errata/RHSA-2026:110819",
             "https://access.redhat.com/security/cve/CVE-2026-136270",
@@ -14893,7 +14911,7 @@
             "https://www.cve.org/CVERecord?id=CVE-2026-136270"
           ],
           "PublishedDate": "2026-12-08T18:22:36.737Z",
-          "LastModifiedDate": "2026-12-30T01:18:05.157Z"
+          "LastModifiedDate": "2026-12-31T01:18:16.357Z"
         },
         {
           "VulnerabilityID": "CVE-2023-0286",
