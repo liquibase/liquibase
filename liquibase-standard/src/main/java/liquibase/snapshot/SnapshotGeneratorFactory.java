@@ -5,6 +5,7 @@ import liquibase.GlobalConfiguration;
 import liquibase.Scope;
 import liquibase.SupportsMethodValidationLevelsEnum;
 import liquibase.database.*;
+import liquibase.database.core.H2Database;
 import liquibase.database.core.MSSQLDatabase;
 import liquibase.database.core.MariaDBDatabase;
 import liquibase.database.core.MockDatabase;
@@ -160,6 +161,18 @@ public class SnapshotGeneratorFactory {
                     List<Map<String, ?>> res = Scope.getCurrentScope().getSingleton(ExecutorService.class)
                             .getExecutor("jdbc", database)
                             .queryForList(new RawParameterizedSqlStatement(sql, database.getLiquibaseCatalogName(), example.getName()));
+                    return !res.isEmpty();
+                }
+                if (database instanceof H2Database) {
+                    // Handle H2 differently: probing a missing table with a SELECT makes H2 log the
+                    // exception to a .trace.db file next to the database file, which looks like an
+                    // error to end users. Ask information_schema instead; a miss here (for example a
+                    // differently-cased schema or table name) still falls through to the snapshot
+                    // check in checkExistence.
+                    String sql = "select table_name from information_schema.TABLES where TABLE_SCHEMA = ? and TABLE_NAME = ?";
+                    List<Map<String, ?>> res = Scope.getCurrentScope().getSingleton(ExecutorService.class)
+                            .getExecutor("jdbc", database)
+                            .queryForList(new RawParameterizedSqlStatement(sql, database.getLiquibaseSchemaName(), example.getName()));
                     return !res.isEmpty();
                 }
                 // Does the query concern the DATABASECHANGELOG / DATABASECHANGELOGLOCK table? If so, we do a quick & dirty
